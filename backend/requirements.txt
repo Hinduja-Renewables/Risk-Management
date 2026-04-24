@@ -1,0 +1,9 @@
+django>=5.0
+djangorestframework
+django-cors-headers
+psycopg2-binary
+python-decouple
+gunicorn
+pytest
+pytest-django
+whitenoise

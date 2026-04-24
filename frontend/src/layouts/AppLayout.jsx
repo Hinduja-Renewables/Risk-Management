@@ -1,0 +1,21 @@
+import { Outlet } from 'react-router-dom';
+import AppHeader from '../components/layout/AppHeader';
+import MobileNav from '../components/layout/MobileNav';
+import AppSidebar from '../components/layout/AppSidebar';
+
+const AppLayout = () => (
+  <div className="h-screen overflow-hidden bg-transparent text-enterprise-text">
+    <div className="flex h-full">
+      <AppSidebar />
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <AppHeader />
+        <MobileNav />
+        <main className="mx-auto w-full flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  </div>
+);
+
+export default AppLayout;

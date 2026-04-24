@@ -1,0 +1,27 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Node
+node_modules/
+dist/
+dist-ssr
+*.local
+
+# Environment variables
+.env
+
+# Docker
+.docker
+
+# OS files
+.DS_Store
+Thumbs.db
