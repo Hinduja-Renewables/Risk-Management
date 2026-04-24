@@ -1,0 +1,265 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Emerald Green Enterprise Palette */
+  --primary: #10b981;
+  --primary-hover: #059669;
+  --secondary: #64748b;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #0ea5e9;
+
+  /* Risk Level Colors (Soft & Premium) */
+  --risk-high: #fee2e2;
+  --risk-high-text: #991b1b;
+  --risk-medium: #fef3c7;
+  --risk-medium-text: #92400e;
+  --risk-low: #dcfce7;
+  --risk-low-text: #166534;
+
+  /* Backgrounds & Text */
+  --bg-main: #f8fafc;
+  --bg-card: #ffffff;
+  --text-main: #000000;
+  --text-muted: #64748b;
+  --border-light: #e2e8f0;
+  --graph-text: #64748b;
+  
+  /* Sidebar */
+  --sidebar-bg: #1e293b;
+  --sidebar-text: #f1f5f9;
+  --sidebar-active: #334155;
+  
+  /* Excel-Like Taxonomy Overrides (Modernized) */
+  --tax-header: #334155;
+  --tax-category: #475569;
+  --tax-zebra: #f1f5f9;
+}
+
+.dark {
+  --bg-main: #020617; /* slate-950 */
+  --bg-card: #0f172a; /* slate-900 */
+  --text-main: #ffffff; /* pure white */
+  --text-muted: #64748b; /* slate-500 */
+  --border-light: #1e293b; /* slate-800 */
+  --sidebar-bg: #020617;
+  --tax-header: #020617;
+  --tax-category: #0f172a;
+  --tax-zebra: #020617;
+  --graph-text: #cbd5e1;
+}
+
+/* Global SVG tick override for Recharts elements across dark/light mode */
+.recharts-cartesian-axis-tick text {
+  fill: var(--graph-text) !important;
+}
+
+/* Global Recharts legend text dynamic color override */
+.recharts-legend-item-text {
+  color: var(--graph-text) !important;
+}
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+  }
+
+  html {
+    zoom: 80%;
+  }
+  
+  body {
+    @apply bg-slate-50 dark:bg-slate-950 text-black dark:text-white antialiased;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.875rem; /* 14px */
+    line-height: 1.6;
+  }
+
+  /* Scoped App Styles to ensure Login Screen remains untouched */
+  #app-main-layout {
+    font-family: 'Inter', sans-serif;
+  }
+
+  #app-main-layout h1, 
+  #app-main-layout h2, 
+  #app-main-layout h3, 
+  #app-main-layout h4, 
+  #app-main-layout h5, 
+  #app-main-layout h6 {
+    @apply font-semibold tracking-tight text-black dark:text-white;
+    font-family: 'Inter', sans-serif;
+  }
+
+  #app-main-layout h1 { @apply text-xl mb-3; }
+  #app-main-layout h2 { @apply text-lg mb-2; }
+  #app-main-layout h3 { @apply text-base mb-2; }
+  #app-main-layout h4 { @apply text-sm mb-1.5; }
+  #app-main-layout h5 { @apply text-xs mb-1; }
+  #app-main-layout h6 { @apply text-[0.625rem] mb-1; }
+
+  #app-main-layout p:not(.text-slate-500):not(.text-slate-400):not(.text-muted):not(.text-caption):not(.field-label) {
+    @apply text-black dark:text-white mb-2 font-normal;
+  }
+
+  /* Global Weight Normalization Overrides (Scoped to App) */
+  #app-main-layout .font-bold { font-weight: 600 !important; }
+  #app-main-layout .font-semibold { font-weight: 500 !important; }
+  #app-main-layout .font-black, 
+  #app-main-layout .font-extrabold { font-weight: 600 !important; }
+  #app-main-layout .font-medium { font-weight: 500 !important; }
+  #app-main-layout .font-normal { font-weight: 400 !important; }
+
+  /* Compact Typography System */
+  .text-h1 { @apply text-2xl font-bold tracking-tight text-black dark:text-white; }
+  .text-h2 { @apply text-xl font-semibold tracking-tight text-black dark:text-white; }
+  .text-h3 { @apply text-lg font-semibold tracking-tight text-black dark:text-white; }
+  .text-body { @apply text-sm text-black dark:text-white leading-relaxed font-normal; }
+  .text-caption { @apply text-xs text-slate-500 font-medium; }
+}
+
+@layer components {
+  .btn-primary {
+    @apply h-10 px-5 bg-[var(--primary)] text-white font-semibold rounded-lg shadow-md shadow-emerald-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 disabled:opacity-50 text-sm;
+  }
+  
+  .btn-secondary {
+    @apply h-10 px-5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 font-semibold rounded-lg shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 text-sm;
+  }
+
+  .card {
+    @apply bg-[var(--bg-card)] border border-[var(--border-light)] rounded-xl shadow-sm overflow-hidden;
+  }
+
+  .panel {
+    @apply bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.02)] overflow-hidden;
+  }
+  
+  .panel-heading {
+    @apply px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-transparent;
+  }
+
+  .field-label {
+    @apply block text-xs font-semibold text-slate-400 mb-1.5 px-1;
+  }
+
+  .field-input {
+    @apply w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-sm font-normal text-slate-700 dark:text-slate-200;
+  }
+  
+  .badge {
+    @apply px-2 py-0.5 rounded-md text-[10px] font-semibold;
+  }
+
+  /* Taxonomy Table Compact */
+  .risk-table {
+    @apply w-full border-separate border-spacing-0 text-sm;
+  }
+  .risk-table th {
+    @apply bg-[var(--tax-header)] text-white p-3 font-semibold border-r border-b border-white/5 text-xs;
+  }
+  .risk-table td {
+    @apply p-2.5 border-r border-b border-[var(--border-light)] text-black dark:text-white font-normal;
+  }
+  .risk-table tr.category-row {
+    @apply bg-[var(--tax-category)] text-white font-semibold text-xs;
+  }
+
+  /* Premium Background Tints */
+  .bg-tint-emerald { @apply bg-white dark:bg-emerald-500/5; }
+  .bg-tint-blue { @apply bg-white dark:bg-blue-500/5; }
+  .bg-tint-indigo { @apply bg-white dark:bg-indigo-500/5; }
+  .bg-tint-rose { @apply bg-white dark:bg-rose-500/5; }
+  .bg-tint-amber { @apply bg-white dark:bg-amber-500/5; }
+}
+
+/* Global utility overrides for text slate shades to be pure black in light mode and white in dark mode */
+#app-main-layout .text-slate-900,
+#app-main-layout .text-slate-850,
+#app-main-layout .text-slate-800,
+#app-main-layout .text-slate-700,
+#app-main-layout .text-slate-600 {
+  color: #000000 !important;
+}
+
+.dark #app-main-layout .text-slate-900,
+.dark #app-main-layout .text-slate-850,
+.dark #app-main-layout .text-slate-800,
+.dark #app-main-layout .text-slate-700,
+.dark #app-main-layout .text-slate-600 {
+  color: #ffffff !important;
+}
+
+/* Sidebar Nav Inactive Links Typography Override to prevent cramping and keep it elegant */
+#app-main-layout aside a:not(.active) {
+  color: #64748b !important; /* slate-500 */
+}
+#app-main-layout aside a:not(.active) svg {
+  color: #94a3b8 !important; /* slate-400 */
+}
+#app-main-layout aside a:not(.active):hover {
+  color: #0f172a !important; /* slate-900 */
+  background-color: #f8fafc !important; /* slate-50 */
+}
+#app-main-layout aside a:not(.active):hover svg {
+  color: #475569 !important; /* slate-600 */
+}
+
+/* Dark Mode Sidebar Nav Inactive Links Override */
+.dark #app-main-layout aside a:not(.active) {
+  color: #94a3b8 !important; /* slate-400 */
+}
+.dark #app-main-layout aside a:not(.active) svg {
+  color: #475569 !important; /* slate-600 */
+}
+.dark #app-main-layout aside a:not(.active):hover {
+  color: #ffffff !important; /* white */
+  background-color: #1e293b !important; /* slate-800 */
+}
+.dark #app-main-layout aside a:not(.active):hover svg {
+  color: #94a3b8 !important; /* slate-400 */
+}
+
+/* Animations */
+.animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+.animate-slide-in { animation: slideIn 0.4s ease-out forwards; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-300 dark:bg-slate-700 rounded-full hover:bg-slate-400 transition-colors;
+}
+
+/* Hide default Edge password reveal and clear buttons */
+
+/* Custom infinite sliding loading bar animation */
+@keyframes loadingBar {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(0%); }
+  100% { transform: translateX(100%); }
+}
+.animate-loading-bar {
+  animation: loadingBar 2s infinite ease-in-out;
+}
+
+

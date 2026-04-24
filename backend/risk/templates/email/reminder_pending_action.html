@@ -1,0 +1,37 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}Pending Action Reminder{% endblock %}
+{% block header_title %}⚠ Pending Action Reminder{% endblock %}
+{% block header_subtitle %}Change requests awaiting your action{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+<p>The following change request{{ requests|length|pluralize }} {{ requests|length|pluralize:"has,have" }} been pending for <strong>more than 2 days</strong> without any action. Please review {{ requests|length|pluralize:"it,them" }} at your earliest convenience.</p>
+
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th>Project</th>
+        <th>Risk</th>
+        <th>Type</th>
+        <th>Requested By</th>
+        <th>Pending Since</th>
+    </tr>
+    {% for req in requests %}
+    <tr>
+        <td>{{ req.project_code }}</td>
+        <td>{{ req.risk_name|default:"New Risk" }}</td>
+        <td><span class="badge {% if req.request_type == 'CREATE' %}badge-create{% else %}badge-update{% endif %}">{{ req.request_type }}</span></td>
+        <td>{{ req.requested_by }}</td>
+        <td style="color: #dc3545; font-weight: 600;">{{ req.created_at }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<p style="text-align: center;">
+    <a href="{{ portal_url }}" class="cta-btn">Review Pending Requests →</a>
+</p>
+
+<hr class="separator">
+<p style="font-size: 12px; color: #888;">This is an automated reminder. Change requests older than 2 days trigger reminders to Admin and Super Admin.</p>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}{{ edit_type|title }} Edit Alert{% endblock %}
+{% block header_title %}{{ edit_type|title }} Modified{% endblock %}
+{% block header_subtitle %}A {{ edit_type }} has been updated in the system{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+{% if edit_type == 'user' %}
+<p>This is to notify you that the user account for <strong>{{ edited_user_name }}</strong> has been updated by <strong>{{ updated_by }}</strong>.</p>
+
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th width="40%">Field</th>
+        <th width="60%">Details</th>
+    </tr>
+    <tr>
+        <td><strong>Username</strong></td>
+        <td>{{ edited_username }}</td>
+    </tr>
+    <tr>
+        <td><strong>Email Address</strong></td>
+        <td>{{ edited_email }}</td>
+    </tr>
+    <tr>
+        <td><strong>Modified By</strong></td>
+        <td>{{ updated_by }}</td>
+    </tr>
+</table>
+
+<p style="text-align: center; margin-top: 24px;">
+    <a href="{{ portal_url }}/system-settings" class="cta-btn">Go to User Management →</a>
+</p>
+
+{% elif edit_type == 'project' %}
+<p>This is to notify you that the project <strong>{{ project_name }}</strong> has been updated by <strong>{{ updated_by }}</strong>.</p>
+
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th width="40%">Field</th>
+        <th width="60%">Details</th>
+    </tr>
+    <tr>
+        <td><strong>Project Name</strong></td>
+        <td>{{ project_name }}</td>
+    </tr>
+    <tr>
+        <td><strong>Project Code</strong></td>
+        <td>{{ project_code }}</td>
+    </tr>
+    <tr>
+        <td><strong>Stage</strong></td>
+        <td>{{ project_stage }}</td>
+    </tr>
+    <tr>
+        <td><strong>Modified By</strong></td>
+        <td>{{ updated_by }}</td>
+    </tr>
+</table>
+
+<p style="text-align: center; margin-top: 24px;">
+    <a href="{{ portal_url }}/projects" class="cta-btn">Go to Projects →</a>
+</p>
+
+{% elif edit_type == 'risk' %}
+<p>This is to notify you that the risk <strong>{{ risk_name }}</strong> in project <strong>{{ project_code }}</strong> has been updated by <strong>{{ updated_by }}</strong>.</p>
+
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th width="40%">Field</th>
+        <th width="60%">Details</th>
+    </tr>
+    <tr>
+        <td><strong>Risk</strong></td>
+        <td>{{ risk_name }}</td>
+    </tr>
+    <tr>
+        <td><strong>Project Code</strong></td>
+        <td>{{ project_code }}</td>
+    </tr>
+    <tr>
+        <td><strong>Category</strong></td>
+        <td>{{ risk_category }}</td>
+    </tr>
+    <tr>
+        <td><strong>Score</strong></td>
+        <td>{{ risk_score }}</td>
+    </tr>
+    <tr>
+        <td><strong>Modified By</strong></td>
+        <td>{{ updated_by }}</td>
+    </tr>
+</table>
+
+<p style="text-align: center; margin-top: 24px;">
+    <a href="{{ portal_url }}/projects/{{ project_id }}/risks" class="cta-btn">View in Portal →</a>
+</p>
+
+{% endif %}
+
+{% if changes %}
+<h3 style="margin-top: 24px; color: #006666; font-size: 15px; font-weight: 600; border-bottom: 2px solid #e8f0f0; padding-bottom: 8px;">History of Changes</h3>
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <thead>
+        <tr style="background-color: #006666; color: #ffffff;">
+            <th width="30%" style="padding: 10px 14px; font-size: 12px; font-weight: 600; text-align: left; text-transform: uppercase;">Field</th>
+            <th width="35%" style="padding: 10px 14px; font-size: 12px; font-weight: 600; text-align: left; text-transform: uppercase;">Old Value</th>
+            <th width="35%" style="padding: 10px 14px; font-size: 12px; font-weight: 600; text-align: left; text-transform: uppercase;">New Value</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for change in changes %}
+        <tr>
+            <td style="padding: 10px 14px; font-size: 13px; font-weight: bold;">{{ change.field }}</td>
+            <td style="padding: 10px 14px; font-size: 13px; color: #721c24; text-decoration: line-through;">{{ change.old }}</td>
+            <td style="padding: 10px 14px; font-size: 13px; color: #155724; font-weight: bold;">{{ change.new }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}
