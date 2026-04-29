@@ -10,7 +10,7 @@ const SectionCard = ({
   onToggle,
   isCompleted = false,
 }) => (
-  <section className={`panel ${className}`}>
+  <section className={`panel flex flex-col ${className}`}>
     <div
       className={`panel-heading flex items-center justify-between gap-2 ${
         isCollapsible ? 'cursor-pointer select-none transition-colors hover:bg-slate-100 dark:hover:bg-slate-800' : ''
@@ -32,7 +32,7 @@ const SectionCard = ({
         ) : null}
       </div>
     </div>
-    {(!isCollapsible || isExpanded) && <div className="p-3">{children}</div>}
+    {(!isCollapsible || isExpanded) && <div className="p-3 pb-0 flex-1 flex flex-col">{children}</div>}
   </section>
 );
 

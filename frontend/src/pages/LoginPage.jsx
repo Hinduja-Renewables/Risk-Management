@@ -1,88 +1,97 @@
-import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ROUTES } from "../constants/routes";
-import { useAuth } from "../contexts/AuthContext";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
+import { Shield, Lock, User, ArrowRight } from 'lucide-react';
+import CompanyLogo from '../utils/images/companylogo.svg';
 
 const LoginPage = () => {
-  const { isAuthenticated, login } = useAuth();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const { pushToast } = useToast();
   const navigate = useNavigate();
-  const location = useLocation();
 
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
-
-  if (isAuthenticated) {
-    return <Navigate to={ROUTES.DASHBOARD} replace />;
-  }
-
-  const onLogin = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
-    
-    if (!username || !password) {
-      setError("Username and password are required.");
-      return;
-    }
-
-    setIsSubmitting(true);
+    setLoading(true);
     try {
-      await login({ username, password });
-      navigate(location.state?.from || ROUTES.DASHBOARD, { replace: true });
+      await login(username, password);
+      pushToast({ type: 'success', title: 'Welcome back!', message: 'Login successful.' });
+      navigate('/dashboard');
     } catch (err) {
-      setError(err.message || "Login failed");
+      pushToast({ 
+        type: 'error', 
+        title: 'Login Failed', 
+        message: err.response?.data?.detail || 'Invalid username or password.' 
+      });
     } finally {
-      setIsSubmitting(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="grid min-h-screen place-items-center bg-slate-50 px-4 py-5 dark:bg-slate-950">
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="p-8">
-          <div className="mb-8 text-center">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">Risk Register</h1>
-            <p className="mt-2 text-sm text-slate-500">Sign in to manage project risks.</p>
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 bg-[radial-gradient(circle_at_top_right,rgba(51,102,153,0.1),transparent)]">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-10">
+          <div className="inline-flex h-16 w-16 items-center justify-center rounded-md bg-white shadow-md mb-6 p-3">
+            <img src={CompanyLogo} alt="Logo" className="h-full w-full object-contain" />
           </div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Risk Management Portal</h1>
+          <p className="text-slate-500 text-sm mt-1">Sign in to access the risk register</p>
+        </div>
 
-          <form onSubmit={onLogin} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Username</label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-800"
-                placeholder="admin"
-                autoFocus
-              />
+        <div className="bg-white rounded-md shadow-xl border border-slate-100 overflow-hidden">
+          <form onSubmit={handleSubmit} className="p-8 space-y-6">
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 px-1">Username</label>
+                <div className="relative group">
+                  <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                  <input 
+                    type="text" 
+                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
+                    placeholder="Enter your username"
+                    value={username}
+                    onChange={e => setUsername(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 px-1">Password</label>
+                <div className="relative group">
+                  <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                  <input 
+                    type="password" 
+                    className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-800"
-                placeholder="••••••••"
-              />
-            </div>
-
-            {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-bold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50"
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="w-full bg-slate-900 hover:bg-black text-white font-bold py-3.5 rounded-md transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 group"
             >
-              {isSubmitting ? "Signing in..." : "Sign In"}
+              {loading ? 'Authenticating...' : (
+                <>
+                  Access Portal
+                  <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                </>
+              )}
             </button>
           </form>
           
-          <div className="mt-6 text-center text-xs text-slate-400">
-            Use admin/admin for full access.
+          <div className="p-4 bg-slate-50 border-t border-slate-100 text-center">
+            <p className="text-[10px] text-slate-400 font-medium">© 2026 Hinduja Renewables • Enterprise Risk Management</p>
           </div>
         </div>
       </div>

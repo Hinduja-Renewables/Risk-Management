@@ -1,0 +1,75 @@
+from rest_framework.test import APITestCase
+from rest_framework import status
+from django.contrib.auth.models import User
+from risk.models import Department, Role, Project, UserProfile, RiskCategory, SubRisk, RiskEntry
+
+class RiskAPITest(APITestCase):
+    def setUp(self):
+        # Setup hierarchy
+        self.dept = Department.objects.create(name="Finance")
+        self.admin_role = Role.objects.create(
+            name="Admin", 
+            department=self.dept,
+            module_permissions={"dashboard": "view", "projects": "edit"},
+            column_permissions={"likelihood": "edit", "impact": "edit"}
+        )
+        self.viewer_role = Role.objects.create(
+            name="Viewer", 
+            department=self.dept,
+            module_permissions={"dashboard": "view", "projects": "view"},
+            column_permissions={"likelihood": "view", "impact": "view"}
+        )
+        
+        # Setup users
+        self.admin_user = User.objects.create_user(username="admin", password="password")
+        self.admin_profile = UserProfile.objects.create(user=self.admin_user, department=self.dept, role=self.admin_role)
+        
+        self.viewer_user = User.objects.create_user(username="viewer", password="password")
+        self.viewer_profile = UserProfile.objects.create(user=self.viewer_user, department=self.dept, role=self.viewer_role)
+        
+        # Setup data
+        self.project = Project.objects.create(name="P1", code="P1", stage="Pipeline")
+        self.admin_profile.assigned_projects.add(self.project)
+        
+        self.category = RiskCategory.objects.create(name="C1")
+        self.sub_risk = SubRisk.objects.create(category=self.category, name="S1")
+
+    def test_jwt_login(self):
+        """Test obtaining JWT tokens"""
+        response = self.client.post('/api/auth/login/', {
+            'username': 'admin',
+            'password': 'password'
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+
+    def test_unauthenticated_access_denied(self):
+        """Test that unauthenticated requests are rejected"""
+        response = self.client.get('/api/projects/')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_project_assignment_restriction(self):
+        """Test that users can only see projects they are assigned to"""
+        # Admin is assigned P1
+        self.client.force_authenticate(user=self.admin_user)
+        response = self.client.get('/api/projects/')
+        self.assertEqual(len(response.data), 1)
+        
+        # Viewer is not assigned any projects
+        self.client.force_authenticate(user=self.viewer_user)
+        response = self.client.get('/api/projects/')
+        self.assertEqual(len(response.data), 0)
+
+    def test_dashboard_aggregation(self):
+        """Test the dashboard custom action data"""
+        RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk,
+            likelihood=5, impact=5, weightage=1.0, description="H"
+        ) # Score 5.0
+        
+        self.client.force_authenticate(user=self.admin_user)
+        response = self.client.get('/api/dashboard/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data['portfolio_summary']), 1)
+        self.assertEqual(response.data['portfolio_summary'][0]['avg_score'], 5.0)

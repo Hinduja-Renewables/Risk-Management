@@ -18,6 +18,7 @@ dist-ssr
 
 # Environment variables
 .env
+db.sqlite3
 
 # Docker
 .docker
@@ -25,3 +26,4 @@ dist-ssr
 # OS files
 .DS_Store
 Thumbs.db
+HREPL_RiskRegister_Apr2026.xlsm

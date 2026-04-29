@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import Tooltip from '../common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUi } from '../../contexts/UiContext';
-import CompanyLogoLight from '../../utils/images/companylogo.svg';
-import CompanyLogoDark from '../../utils/images/company_logo_dark.png';
 import ProfileSettingsModal from './ProfileSettingsModal';
 
 const initialsFromName = (name = '') =>
@@ -20,6 +18,7 @@ const AppHeader = () => {
   const { darkMode, toggleDarkMode } = useUi();
   const [profileOpen, setProfileOpen] = useState(false);
   const panelRef = useRef(null);
+
 
   useEffect(() => {
     const onDocumentClick = (event) => {
@@ -41,16 +40,9 @@ const AppHeader = () => {
       <div className="mx-auto flex h-full w-full items-center justify-between gap-3 px-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-44 shrink-0 items-center rounded-lg bg-white px-3 shadow-sm dark:bg-slate-950">
-              <img
-                src={darkMode ? CompanyLogoDark : CompanyLogoLight}
-                alt="Hinduja Renewables"
-                className="h-7 w-full object-contain object-left"
-              />
-            </div>
             <div className="min-w-0">
               <h1 className="truncate text-[18px] font-semibold tracking-[-0.01em] text-enterprise-text">Risk Register</h1>
-              <p className="hidden text-[11px] text-enterprise-muted sm:block">Finance Department MVP</p>
+              <p className="hidden text-[11px] text-enterprise-muted sm:block">Hinduja Renewables Enterprise Risk Management</p>
             </div>
           </div>
         </div>
@@ -77,18 +69,18 @@ const AppHeader = () => {
                 onClick={() => {
                   setProfileOpen((prev) => !prev);
                 }}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-enterprise-line bg-slate-50 align-middle transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-enterprise-line bg-slate-50 align-middle transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 overflow-hidden"
                 aria-label="Open profile settings"
               >
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    className="h-8 w-8 rounded-full object-cover"
+                {user?.profile_picture ? (
+                  <img 
+                    src={user.profile_picture} 
+                    alt="Profile" 
+                    className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">
-                    {initialsFromName(user.name)}
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white shadow-sm">
+                    {initialsFromName(user?.user?.first_name ? `${user.user.first_name} ${user.user.last_name || ''}` : user?.user?.username || '')}
                   </span>
                 )}
               </button>

@@ -1,250 +1,117 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --enfa-bg: #f8fafc;
-  --enfa-bg-top: #ffffff;
-  --enfa-bg-bottom: #f1f5f9;
-  --enfa-panel: #ffffff;
-  --enfa-border: #d5deea;
-  --enfa-text: #111827;
-  --enfa-muted: #4b5563;
-  --enfa-accent: #059669;
-  --enfa-accent-soft: #d1fae5;
-  --enfa-accent-dark: #047857;
-  --enfa-table-zebra: rgba(241, 245, 249, 0.5);
-  --enfa-shadow: 0 1px 3px rgba(9, 30, 66, 0.08), 0 6px 16px rgba(9, 30, 66, 0.06);
+  /* Modern Enterprise Palette */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --secondary: #64748b;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #0ea5e9;
+
+  /* Risk Level Colors (Soft & Premium) */
+  --risk-high: #fee2e2;
+  --risk-high-text: #991b1b;
+  --risk-medium: #fef3c7;
+  --risk-medium-text: #92400e;
+  --risk-low: #dcfce7;
+  --risk-low-text: #166534;
+
+  /* Backgrounds & Text */
+  --bg-main: #f8fafc;
+  --bg-card: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --border-light: #e2e8f0;
+  
+  /* Sidebar */
+  --sidebar-bg: #1e293b;
+  --sidebar-text: #f1f5f9;
+  --sidebar-active: #334155;
+  
+  /* Excel-Like Taxonomy Overrides (Modernized) */
+  --tax-header: #334155;
+  --tax-category: #475569;
+  --tax-zebra: #f1f5f9;
 }
 
-html.dark {
-  color-scheme: dark;
-  --enfa-bg: #0f172a;
-  --enfa-bg-top: #162032;
-  --enfa-bg-bottom: #0b1121;
-  --enfa-panel: #111827;
-  --enfa-border: #334155;
-  --enfa-text: #e2e8f0;
-  --enfa-muted: #94a3b8;
-  --enfa-accent: #10b981;
-  --enfa-accent-soft: rgba(16, 185, 129, 0.15);
-  --enfa-accent-dark: #059669;
-  --enfa-table-zebra: rgba(30, 41, 59, 0.4);
-  --enfa-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+.dark {
+  --bg-main: #0f172a;
+  --bg-card: #1e293b;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border-light: #334155;
+  --sidebar-bg: #020617;
+  --tax-header: #020617;
+  --tax-category: #1e293b;
+  --tax-zebra: #111827;
 }
 
-body {
-  margin: 0;
-  background: var(--enfa-bg);
-  background-attachment: fixed;
-  color: var(--enfa-text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", system-ui, -apple-system, sans-serif;
-  font-size: 13.5px;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.011em;
-  line-height: 1.5;
-  min-height: 100vh;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
+@layer base {
+  body {
+    @apply bg-[var(--bg-main)] text-[var(--text-main)] antialiased;
+    font-family: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-slide-in {
-  animation: slideIn 0.18s ease-out;
-}
-
-table tbody tr:nth-child(even) {
-  background-color: var(--enfa-table-zebra);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--enfa-border);
-  border: 2px solid var(--enfa-bg);
-  border-radius: 99px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--enfa-muted);
 }
 
 @layer components {
-  .panel {
-    @apply rounded-lg;
-    border: 1px solid var(--enfa-border);
-    background: var(--enfa-panel);
-    box-shadow: var(--enfa-shadow);
+  .btn-primary {
+    @apply px-4 py-2 bg-[var(--primary)] text-white font-semibold rounded-sm shadow-sm hover:bg-[var(--primary-hover)] transition-all duration-200 active:scale-95 disabled:opacity-50;
+  }
+  
+  .btn-secondary {
+    @apply px-4 py-2 bg-white text-slate-700 border border-slate-200 font-semibold rounded-sm shadow-sm hover:bg-slate-50 transition-all duration-200 active:scale-95;
   }
 
-  .panel-heading {
-    @apply px-3 py-2 text-[13px] font-semibold tracking-wide;
-    border-bottom: 1px solid var(--enfa-border);
-    color: var(--enfa-text);
+  .card {
+    @apply bg-[var(--bg-card)] border border-[var(--border-light)] rounded-md shadow-sm overflow-hidden;
   }
 
   .field-label {
-    @apply mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em];
-    color: var(--enfa-muted);
+    @apply block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1;
   }
 
   .field-input {
-    @apply w-full rounded-md px-3 py-2 text-[13px] outline-none transition;
-    border: 1px solid var(--enfa-border);
-    background: var(--enfa-panel);
-    color: var(--enfa-text);
+    @apply w-full px-3 py-2 bg-white border border-slate-200 rounded-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all;
+  }
+  
+  .badge {
+    @apply px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider;
   }
 
-  .field-input:focus {
-    border-color: var(--enfa-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--enfa-accent-soft) 65%, transparent 35%);
+  /* Taxonomy Table Modernization */
+  .risk-table {
+    @apply w-full border-collapse text-xs;
   }
-
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-1 rounded-md px-3 py-2 text-[12px] font-semibold text-white transition;
-    background: var(--enfa-accent);
+  .risk-table th {
+    @apply bg-[var(--tax-header)] text-white p-3 font-bold border border-white/10;
   }
-
-  .btn-primary:hover {
-    background: var(--enfa-accent-dark);
+  .risk-table td {
+    @apply p-2 border border-[var(--border-light)];
   }
-
-  .btn-primary:disabled {
-    @apply cursor-not-allowed opacity-60;
-  }
-
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-1 rounded-md px-3 py-2 text-[12px] font-semibold transition;
-    border: 1px solid var(--enfa-border);
-    background: var(--enfa-panel);
-    color: var(--enfa-text);
-  }
-
-  .btn-secondary:hover {
-    background: color-mix(in srgb, var(--enfa-panel) 65%, var(--enfa-bg) 35%);
-  }
-
-  .btn-danger {
-    @apply inline-flex items-center justify-center gap-1 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 transition hover:bg-red-100;
+  .risk-table tr.category-row {
+    @apply bg-[var(--tax-category)] text-white font-bold uppercase tracking-wider;
   }
 }
 
-.dark .bg-white,
-.dark .bg-enterprise-panel {
-  background-color: #111827 !important;
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
-
-.dark .bg-white\/90 {
-  background-color: rgba(17, 24, 39, 0.9) !important;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
-
-.dark .bg-white\/95 {
-  background-color: rgba(17, 24, 39, 0.95) !important;
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 99px;
 }
-
-.dark .bg-slate-50 {
-  background-color: #1f2937 !important;
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
-
-.dark .bg-slate-100 {
-  background-color: #1e293b !important;
-}
-
-.dark .bg-slate-900\/95 {
-  background-color: rgba(15, 23, 42, 0.95) !important;
-}
-
-.dark .bg-slate-900\/90 {
-  background-color: rgba(15, 23, 42, 0.9) !important;
-}
-
-.dark .bg-slate-950 {
-  background-color: #020617 !important;
-}
-
-.dark .bg-slate-800 {
-  background-color: #1e293b !important;
-}
-
-.dark .hover\:bg-slate-700:hover {
-  background-color: #334155 !important;
-}
-
-.dark .text-enterprise-text {
-  color: #e2e8f0 !important;
-}
-
-.dark .text-enterprise-muted {
-  color: #94a3b8 !important;
-}
-
-.dark .border-enterprise-line {
-  border-color: #334155 !important;
-}
-
-.dark .hover\:bg-white:hover {
-  background-color: #1f2937 !important;
-}
-
-.dark .shadow-panel {
-  box-shadow: var(--enfa-shadow) !important;
-}
-
-.dark .text-brand-700,
-.dark .text-brand-900 {
-  color: var(--enfa-accent) !important;
-}
-
-.dark .bg-brand-100 {
-  background-color: color-mix(in srgb, var(--enfa-accent) 18%, transparent 82%) !important;
-}
-
-.dark .bg-brand-50 {
-  background-color: color-mix(in srgb, var(--enfa-accent) 10%, transparent 90%) !important;
-}
-
-.dark .border-brand-100,
-.dark .border-brand-200 {
-  border-color: color-mix(in srgb, var(--enfa-accent) 35%, transparent 65%) !important;
-}
-
-.dark input,
-.dark select,
-.dark textarea {
-  color: #e2e8f0;
-}
-
-.dark input::placeholder,
-.dark textarea::placeholder {
-  color: #94a3b8;
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
 }

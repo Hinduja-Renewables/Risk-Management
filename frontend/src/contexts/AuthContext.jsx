@@ -1,61 +1,103 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { loginWithPassword, logout as logoutApi } from '../services/authService';
+import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react';
+import axios from 'axios';
 
-const AUTH_KEY = 'risk.session.user';
 const AuthContext = createContext(null);
+const AUTH_KEY = 'risk.session.tokens';
 
-const readSession = () => {
-  try {
-    const raw = localStorage.getItem(AUTH_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (_error) {
-    return null;
-  }
+const AuthProvider = ({ children }) => {
+    const [tokens, setTokens] = useState(() => {
+        const saved = localStorage.getItem(AUTH_KEY);
+        return saved ? JSON.parse(saved) : null;
+    });
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    const fetchMe = useCallback(async (accessToken) => {
+        try {
+            const res = await axios.get('/api/profiles/me/', {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            setUser(res.data);
+        } catch (err) {
+            console.error("Failed to fetch user profile", err);
+            logout();
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (tokens?.access) {
+            fetchMe(tokens.access);
+            // Set global axios auth header
+            axios.defaults.headers.common['Authorization'] = `Bearer ${tokens.access}`;
+        } else {
+            setLoading(false);
+        }
+    }, [tokens, fetchMe]);
+
+    const login = async (username, password) => {
+        const res = await axios.post('/api/auth/login/', { username, password });
+        const newTokens = res.data;
+        setTokens(newTokens);
+        localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
+        axios.defaults.headers.common['Authorization'] = `Bearer ${newTokens.access}`;
+        await fetchMe(newTokens.access);
+        return res.data;
+    };
+
+    const logout = useCallback(() => {
+        setTokens(null);
+        setUser(null);
+        localStorage.removeItem(AUTH_KEY);
+        delete axios.defaults.headers.common['Authorization'];
+    }, []);
+
+    const refreshUser = useCallback(async () => {
+        if (tokens?.access) {
+            await fetchMe(tokens.access);
+        }
+    }, [tokens, fetchMe]);
+
+    // Check permissions
+    const canView = (moduleName) => {
+        if (user?.user?.is_superuser) return true;
+        return user?.role_details?.module_permissions?.[moduleName] !== 'none';
+    };
+
+    const canEdit = (moduleName) => {
+        if (user?.user?.is_superuser) return true;
+        return user?.role_details?.module_permissions?.[moduleName] === 'edit';
+    };
+
+    const canEditColumn = (columnName) => {
+        if (user?.user?.is_superuser) return true;
+        return user?.role_details?.column_permissions?.[columnName] === 'edit';
+    };
+
+    const value = useMemo(() => ({
+        user,
+        loading,
+        isAuthenticated: !!tokens?.access,
+        login,
+        logout,
+        refreshUser,
+        canView,
+        canEdit,
+        canEditColumn
+    }), [user, loading, tokens, logout, refreshUser]);
+
+    return (
+        <AuthContext.Provider value={value}>
+            {!loading && children}
+        </AuthContext.Provider>
+    );
 };
 
-const writeSession = (user) => {
-  if (!user) {
-    localStorage.removeItem(AUTH_KEY);
-    return;
-  }
-  localStorage.setItem(AUTH_KEY, JSON.stringify(user));
+const useAuth = () => {
+    const context = useContext(AuthContext);
+    if (!context) throw new Error('useAuth must be used within AuthProvider');
+    return context;
 };
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(readSession);
-
-  const login = useCallback(async (credentials) => {
-    const response = await loginWithPassword(credentials);
-    setUser(response.user);
-    writeSession(response.user);
-    return response;
-  }, []);
-
-  const logout = useCallback(() => {
-    logoutApi();
-    setUser(null);
-    writeSession(null);
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      user,
-      isAuthenticated: Boolean(user),
-      login,
-      logout,
-    }),
-    [user, login, logout],
-  );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
-  }
-  return context;
-};
-
-export { AuthContext };
+export { AuthProvider, useAuth };

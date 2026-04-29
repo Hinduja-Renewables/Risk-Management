@@ -2,30 +2,139 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 
-class Project(models.Model):
+class Department(models.Model):
     name = models.CharField(max_length=255)
-    department = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.name} ({self.department})"
+        return self.name
+
+class Role(models.Model):
+    name = models.CharField(max_length=255)
+    department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='roles')
+    description = models.TextField(blank=True)
+    # Granular permissions: column level (view/edit/hidden) and module level (view/edit/none)
+    column_permissions = models.JSONField(default=dict)
+    module_permissions = models.JSONField(default=dict)
+
+    def __str__(self):
+        return f"{self.name} ({self.department.name})"
+
+class Project(models.Model):
+    STAGE_CHOICES = [
+        ('Pipeline', 'Pipeline'),
+        ('Under Construction', 'Under Construction'),
+        ('Operational', 'Operational'),
+    ]
+    name = models.CharField(max_length=255)
+    code = models.CharField(max_length=50, unique=True)
+    stage = models.CharField(max_length=50, choices=STAGE_CHOICES)
+    location = models.CharField(max_length=255, blank=True)
+    technology = models.CharField(max_length=255, blank=True)
+    capacity_mw = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    assessment_date = models.DateField(null=True, blank=True)
+    next_review_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
+    role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, blank=True)
+    assigned_projects = models.ManyToManyField(Project, blank=True, related_name='assigned_users')
+    designation = models.CharField(max_length=255, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    is_active = models.BooleanField(default=True)
+    profile_picture = models.TextField(blank=True, null=True)
+
+    def __str__(self):
+        return self.user.username
+
+class RiskCategory(models.Model):
+    name = models.CharField(max_length=255, unique=True)
+    display_order = models.IntegerField(default=0)
+    color_code = models.CharField(max_length=20, default='#006666')
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name_plural = "Risk Categories"
+
+class SubRisk(models.Model):
+    category = models.ForeignKey(RiskCategory, on_delete=models.CASCADE, related_name='sub_risks')
+    name = models.CharField(max_length=255)
+    default_description = models.TextField(blank=True)
+    display_order = models.IntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.category.name} - {self.name}"
 
 class RiskEntry(models.Model):
+    TREND_CHOICES = [
+        ('up', 'Up'),
+        ('down', 'Down'),
+        ('stable', 'Stable'),
+        ('new', 'New'),
+    ]
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='risk_entries')
-    hod_spoc = models.ForeignKey(User, on_delete=models.CASCADE, related_name='risk_entries')
-    risk_title = models.CharField(max_length=255)
+    sub_risk = models.ForeignKey(SubRisk, on_delete=models.CASCADE, related_name='entries')
     description = models.TextField()
-    impact_score = models.IntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
-    probability_score = models.IntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
-    risk_score = models.IntegerField(editable=False)
-    captured_at = models.DateTimeField(auto_now_add=True)
+    likelihood = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    impact = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    weightage = models.DecimalField(max_digits=5, decimal_places=2, default=1.0)
+    risk_score = models.DecimalField(max_digits=10, decimal_places=2, editable=False)
+    trend = models.CharField(max_length=20, choices=TREND_CHOICES, default='new')
+    justification = models.TextField(blank=True)
+    existing_control = models.TextField(blank=True)
+    mitigation_action = models.TextField(blank=True)
+    owner = models.CharField(max_length=255, blank=True)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
-        self.risk_score = self.impact_score * self.probability_score
+        # Calculation: (L * I * W) / 5
+        self.risk_score = (self.likelihood * self.impact * float(self.weightage)) / 5.0
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.risk_title} - {self.project.name}"
+        return f"{self.project.code} - {self.sub_risk.name}"
+
+class RiskSnapshot(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE)
+    sub_risk = models.ForeignKey(SubRisk, on_delete=models.CASCADE)
+    risk_score = models.DecimalField(max_digits=10, decimal_places=2)
+    snapshot_date = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.project.code} - {self.sub_risk.name} - {self.snapshot_date}"
+
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+@receiver(post_save, sender=User)
+def create_user_profile(sender, instance, created, **kwargs):
+    if created:
+        UserProfile.objects.get_or_create(user=instance)
+
+@receiver(post_save, sender=User)
+def save_user_profile(sender, instance, **kwargs):
+    instance.profile.save()
+
+class AuditLog(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    action = models.CharField(max_length=255)
+    module = models.CharField(max_length=50)
+    details = models.TextField()
+    timestamp = models.DateTimeField(auto_now_add=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+
+    def __str__(self):
+        return f"{self.user} - {self.action} - {self.timestamp}"

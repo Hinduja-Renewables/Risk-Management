@@ -5,8 +5,11 @@ import { useAuth } from "../contexts/AuthContext";
 import LoginPage from "../pages/LoginPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import ProtectedRoute from "./ProtectedRoute";
-import RiskForm from "../components/RiskForm";
-import Dashboard from "../components/Dashboard";
+import RiskDashboard from "../pages/RiskDashboard";
+import ProjectListPage from "../pages/ProjectListPage";
+import ProjectRiskSheet from "../pages/ProjectRiskSheet";
+import AdminSettingsPage from "../pages/AdminSettingsPage";
+import AuditLogsPage from "../pages/AuditLogsPage";
 
 const AppRouter = () => {
   const { isAuthenticated } = useAuth();
@@ -22,9 +25,15 @@ const AppRouter = () => {
           </ProtectedRoute>
         }
       >
-        <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
-        <Route path={ROUTES.NEW_RISK} element={<div className="max-w-4xl mx-auto"><RiskForm /></div>} />
-        <Route path={ROUTES.RISK_LIST} element={<div>Risk List (To be implemented)</div>} />
+        <Route path={ROUTES.DASHBOARD} element={<RiskDashboard />} />
+        <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
+        <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
+        
+        {/* Consolidated Admin Settings */}
+        <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />
+        
+        {/* Audit Logs */}
+        <Route path={ROUTES.AUDIT_LOGS} element={<AuditLogsPage />} />
       </Route>
 
       <Route

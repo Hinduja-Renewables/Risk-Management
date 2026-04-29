@@ -1,132 +1,188 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { fetchAuditLogs } from '../services/evaluationService';
-import { User, Key, Activity, Calendar } from 'lucide-react';
+import { History, User, Info, Clock, Shield } from 'lucide-react';
+// Remove missing dependency import
+// import { format } from 'date-fns';
 
-const ACTION_BADGES = {
-  CREATE_EVALUATION: { label: 'Create', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' },
-  UPDATE_EVALUATION: { label: 'Update', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-  LOCK_EVALUATION: { label: 'Lock', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-  OVERRIDE_SCORE: { label: 'Override', color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400' },
-  MODIFY_WEIGHTAGE: { label: 'Config', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-  IMPORT_DATA: { label: 'Import', color: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
-  EXPORT_DATA: { label: 'Export', color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
-  USER_ROLE_CHANGE: { label: 'Role', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' },
-  LOGIN: { label: 'Login', color: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300' },
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+
+const ActionChart = ({ logs }) => {
+    const counts = { CREATE: 0, UPDATE: 0, DELETE: 0, OTHER: 0 };
+    logs.forEach(l => {
+        if (counts[l.action] !== undefined) counts[l.action]++;
+        else counts.OTHER++;
+    });
+    const chartData = Object.entries(counts).map(([name, count]) => ({ name, count }));
+
+    if (chartData.length === 0) return null;
+
+    const colors = {
+        CREATE: '#10b981',
+        UPDATE: '#f59e0b',
+        DELETE: '#ef4444',
+        OTHER: '#64748b'
+    };
+
+    return (
+        <div className="h-[280px] w-full px-4 py-2">
+            <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 20, right: 20, left: -20, bottom: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis 
+                        dataKey="name" 
+                        tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#e2e8f0' }}
+                    />
+                    <YAxis 
+                        tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={false}
+                    />
+                    <Tooltip 
+                        cursor={{ fill: '#f8fafc' }}
+                        contentStyle={{ 
+                            backgroundColor: '#ffffff', 
+                            border: '1px solid #e2e8f0', 
+                            borderRadius: '6px',
+                            boxShadow: '0 4px 12px -2px rgb(0 0 0 / 0.05)',
+                            fontSize: '11px',
+                            fontWeight: 700
+                        }}
+                    />
+                    <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={36}>
+                        {chartData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={colors[entry.name] || '#64748b'} />
+                        ))}
+                    </Bar>
+                </BarChart>
+            </ResponsiveContainer>
+        </div>
+    );
 };
 
 const AuditLogsPage = () => {
-  const [auditLogs, setAuditLogs] = useState([]);
-  const [auditFilter, setAuditFilter] = useState('');
-  const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(true);
+    const [logs, setLogs] = useState([]);
+    const [logsView, setLogsView] = useState('table');
 
-  useEffect(() => {
-    fetchAuditLogs().then((data) => {
-      setAuditLogs(Array.isArray(data) ? data : []);
-      setLoading(false);
-    });
-  }, []);
+    useEffect(() => {
+        axios.get('/api/audit-logs/')
+            .then(res => {
+                setLogs(res.data);
+                setLoading(false);
+            })
+            .catch(err => {
+                console.error("Failed to fetch logs", err);
+                setLoading(false);
+            });
+    }, []);
 
-  const filteredLogs = auditFilter
-    ? auditLogs.filter((log) => log.action === auditFilter)
-    : auditLogs;
-
-  const actionTypes = [...new Set(auditLogs.map((l) => l.action))];
-
-  const formatTimestamp = (ts) => {
-    const d = new Date(ts);
-    return d.toLocaleString('en-IN', {
-      day: '2-digit', month: 'short', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
-    });
-  };
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-96" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <PageTitleBar title="Audit Logs" />
-
-      <SectionCard
-        title="System Audit Trail"
-        id="audit-trail-card"
-        rightNode={
-          <div className="flex items-center gap-2">
-            <select
-              className="field-input w-auto text-[11px] py-1 px-2"
-              value={auditFilter}
-              onChange={(e) => setAuditFilter(e.target.value)}
-              id="audit-filter"
-            >
-              <option value="">All Actions</option>
-              {actionTypes.map((type) => (
-                <option key={type} value={type}>{ACTION_BADGES[type]?.label || type}</option>
-              ))}
-            </select>
-            <span className="text-[10px] text-enterprise-muted">{filteredLogs.length} entries</span>
-          </div>
+    const getActionColor = (action) => {
+        switch (action) {
+            case 'CREATE': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+            case 'UPDATE': return 'bg-amber-100 text-amber-700 border-amber-200';
+            case 'DELETE': return 'bg-red-100 text-red-700 border-red-200';
+            default: return 'bg-slate-100 text-slate-700 border-slate-200';
         }
-      >
-        <div className="space-y-0 overflow-y-auto">
-          {filteredLogs.length === 0 ? (
-            <div className="rounded-md border border-dashed border-enterprise-line p-12 text-center text-[12px] text-enterprise-muted bg-slate-50/30">
-              No audit log entries found.
-            </div>
-          ) : null}
-          {filteredLogs.map((log, index) => {
-            const badge = ACTION_BADGES[log.action] || { label: log.action, color: 'bg-slate-100 text-slate-700' };
+    };
 
-            return (
-              <div key={log.id} className="flex gap-4 border-b border-enterprise-line py-4 last:border-b-0 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 px-3 rounded-lg transition-all duration-200">
-                <div className="flex flex-col items-center pt-1.5 shink-0">
-                  <div className="h-2.5 w-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-                  <div className="w-px flex-1 bg-enterprise-line mt-2" />
+    if (loading) return <div className="p-8"><Skeleton className="h-64" /></div>;
+
+    return (
+        <div className="space-y-6 animate-slide-in">
+            <PageTitleBar title="Audit Logs" subtitle="Track all critical system operations and changes" />
+
+            <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
+                <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <div>
+                        <h3 className="text-sm font-bold text-slate-900">Operational Audit Trail</h3>
+                        <p className="text-[10px] text-slate-500 mt-0.5">System-wide event monitoring</p>
+                    </div>
+                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+                        <button 
+                            onClick={() => setLogsView('table')}
+                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", logsView === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                        >
+                            Table
+                        </button>
+                        <button 
+                            onClick={() => setLogsView('viz')}
+                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", logsView === 'viz' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                        >
+                            Chart
+                        </button>
+                    </div>
                 </div>
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${badge.color}`}>
-                      {badge.label}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium text-enterprise-muted bg-slate-100/50 dark:bg-slate-800/50 px-2 py-0.5 rounded-md">
-                        <Calendar size={12} className="opacity-70" />
-                        {formatTimestamp(log.timestamp)}
-                    </span>
-                  </div>
-
-                  <p className="text-[13px] font-semibold text-enterprise-text mb-2 leading-relaxed">{log.details}</p>
-
-                  <div className="flex flex-wrap gap-4 text-[10px] text-enterprise-muted">
-                    <span className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/40 px-2 py-1 rounded border border-enterprise-line/50">
-                      <User size={12} className="text-blue-500" /> 
-                      <span className="font-semibold">{log.user}</span>
-                    </span>
-                    <span className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/40 px-2 py-1 rounded border border-enterprise-line/50">
-                      <Activity size={12} className="text-emerald-500" /> 
-                      {log.ipAddress}
-                    </span>
-                    <span className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/40 px-2 py-1 rounded border border-enterprise-line/50 truncate max-w-[200px]" title={log.userAgent}>
-                      <Key size={12} className="text-amber-500" /> 
-                      {log.userAgent}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                {logsView === 'viz' ? (
+                    <ActionChart logs={logs} />
+                ) : (
+                    <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
+                        <table className="w-full text-left text-xs border-separate border-spacing-0">
+                            <thead>
+                                <tr className="bg-slate-50/50 text-[10px]">
+                                    <th className="p-2 py-1.5 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider pl-5">Timestamp</th>
+                                    <th className="p-2 py-1.5 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider">User</th>
+                                    <th className="p-2 py-1.5 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider">Action</th>
+                                    <th className="p-2 py-1.5 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider">Module</th>
+                                    <th className="p-2 py-1.5 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider">Details</th>
+                                    <th className="p-2 py-1.5 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider pr-5">IP Address</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                                {logs.map(log => (
+                                    <tr key={log.id} className="hover:bg-slate-50/80 even:bg-slate-50/30 transition-colors group">
+                                        <td className="p-3 pl-5">
+                                            <div className="flex items-center gap-2 text-slate-500 font-medium">
+                                                <Clock size={12} />
+                                                {new Date(log.timestamp).toLocaleString('en-IN', { 
+                                                    day: '2-digit', 
+                                                    month: 'short', 
+                                                    year: 'numeric',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit',
+                                                    second: '2-digit'
+                                                })}
+                                            </div>
+                                        </td>
+                                        <td className="p-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="h-7 w-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-[10px]">
+                                                    {log.user_name?.[0]?.toUpperCase()}
+                                                </div>
+                                                <span className="font-bold text-slate-900">{log.user_name}</span>
+                                            </div>
+                                        </td>
+                                        <td className="p-3">
+                                            <span className={`px-2 py-0.5 rounded-sm text-[9px] font-black tracking-widest border ${getActionColor(log.action)}`}>
+                                                {log.action}
+                                            </span>
+                                        </td>
+                                        <td className="p-3">
+                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[10px]">
+                                                <Shield size={12} className="text-slate-400" />
+                                                {log.module}
+                                            </div>
+                                        </td>
+                                        <td className="p-3 text-slate-600 font-medium max-w-md truncate group-hover:whitespace-normal transition-all">
+                                            {log.details}
+                                        </td>
+                                        <td className="p-3 text-slate-400 font-mono text-[10px] pr-5">
+                                            {log.ip_address || 'Internal'}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </SectionCard>
         </div>
-      </SectionCard>
-    </div>
-  );
+    );
 };
 
 export default AuditLogsPage;
