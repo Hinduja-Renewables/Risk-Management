@@ -373,3 +373,81 @@ class AzureLoginView(views.APIView):
             }
         })
 
+
+class CheckUserView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        identifier = request.data.get('identifier')
+        if not identifier:
+            return Response({"error": "Identifier is required"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        user = User.objects.filter(email=identifier).first() or User.objects.filter(username=identifier).first()
+        
+        if not user:
+            # For this specific requirement, if the user doesn't exist, we might want to return False
+            # so the frontend knows they are "new" in the sense of not being in DB at all?
+            # Or should we assume they MUST be in DB (added by admin) but just don't have a password?
+            # Let's return exists: False and see if the frontend should handle creation.
+            # Actually, the user said "for new users it will create a password creation prompt".
+            # This implies we might want to create the user if they don't exist?
+            # Let's stick to existing users for now to be safe, or ask.
+            # But the prompt says "for new users it will create a password creation prompt".
+            # I will allow creation of a placeholder user if they don't exist, or just return exists=False.
+            # Let's return exists=False and if the frontend wants to proceed, it can call SetPassword which creates them.
+            return Response({"exists": False}, status=status.HTTP_200_OK)
+        
+        return Response({
+            "exists": True,
+            "has_password": user.has_usable_password(),
+            "username": user.username
+        }, status=status.HTTP_200_OK)
+
+class SetInitialPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        identifier = request.data.get('identifier')
+        password = request.data.get('password')
+        
+        if not identifier or not password:
+            return Response({"error": "Identifier and password are required"}, status=status.HTTP_400_BAD_REQUEST)
+            
+        user = User.objects.filter(email=identifier).first() or User.objects.filter(username=identifier).first()
+        
+        if not user:
+            # Create a new user if they don't exist
+            username = identifier.split('@')[0] if '@' in identifier else identifier
+            
+            # Ensure unique username
+            base_username = username
+            counter = 1
+            while User.objects.filter(username=username).exists():
+                username = f"{base_username}{counter}"
+                counter += 1
+                
+            user = User.objects.create(
+                username=username, 
+                email=identifier if '@' in identifier else '',
+                is_active=True
+            )
+            # Create profile as well
+            UserProfile.objects.get_or_create(user=user)
+            
+        if user.has_usable_password():
+            return Response({"error": "Password already set. Please login."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        user.set_password(password)
+        user.save()
+        
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email
+            },
+            'message': 'Password set successfully'
+        }, status=status.HTTP_200_OK)

@@ -46,6 +46,16 @@ const AuthProvider = ({ children }) => {
         return res.data;
     };
 
+    const setInitialPassword = async (identifier, password) => {
+        const res = await axios.post('/api/auth/set-password/', { identifier, password });
+        const newTokens = res.data;
+        setTokens(newTokens);
+        localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
+        axios.defaults.headers.common['Authorization'] = `Bearer ${newTokens.access}`;
+        await fetchMe(newTokens.access);
+        return res.data;
+    };
+
     const loginWithTokens = useCallback(async (newTokens) => {
         setTokens(newTokens);
         localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
@@ -88,6 +98,7 @@ const AuthProvider = ({ children }) => {
         loading,
         isAuthenticated: !!tokens?.access,
         login,
+        setInitialPassword,
         loginWithTokens,
         logout,
 

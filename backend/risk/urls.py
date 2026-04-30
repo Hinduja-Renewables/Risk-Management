@@ -9,7 +9,7 @@ from .views import (
     RiskCategoryViewSet, SubRiskViewSet, RiskEntryViewSet,
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
     AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
-    ProjectAttachmentViewSet
+    ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView
 )
 
 
@@ -33,4 +33,6 @@ urlpatterns = [
     path('auth/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/azure-login/', AzureLoginView.as_view(), name='azure_login'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('auth/check-user/', CheckUserView.as_view(), name='check_user'),
+    path('auth/set-password/', SetInitialPasswordView.as_view(), name='set_password'),
 ]
