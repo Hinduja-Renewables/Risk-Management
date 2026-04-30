@@ -67,18 +67,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         request = self.context.get('request')
+        import logging
+        logger = logging.getLogger(__name__)
         
         def get_field(field_name, default=''):
-            if not request:
-                return default
-            try:
-                if hasattr(request, 'data') and isinstance(request.data, dict):
-                    return request.data.get(field_name, default)
-            except:
-                pass
-            if hasattr(request, 'POST'):
-                return request.POST.get(field_name, default)
-            return default
+            if not request: return default
+            # Check JSON data first
+            val = request.data.get(field_name) if isinstance(request.data, dict) else None
+            if val is not None: return val
+            # Check POST data
+            return request.POST.get(field_name, default)
             
         username = get_field('username', None)
         email = get_field('email', '')
@@ -88,26 +86,42 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if not username:
             raise serializers.ValidationError({'username': 'This field is required.'})
             
-        from django.contrib.auth.models import User
-        user, created = User.objects.get_or_create(
-            username=username,
-            defaults={
-                'email': email,
-                'first_name': first_name,
-                'last_name': last_name
-            }
-        )
-        if created:
-            user.set_password('password123')
-            user.save()
+        try:
+            from django.contrib.auth.models import User
+            # First check if user exists by email if username is new
+            user = User.objects.filter(email=email).first() if email else None
+            if not user:
+                user, created = User.objects.get_or_create(
+                    username=username,
+                    defaults={
+                        'email': email,
+                        'first_name': first_name,
+                        'last_name': last_name
+                    }
+                )
+                if created:
+                    user.set_password('password123')
+                    user.save()
             
-        from risk.models import UserProfile
-        profile, _ = UserProfile.objects.get_or_create(user=user)
-        
-        for attr, value in validated_data.items():
-            setattr(profile, attr, value)
-        profile.save()
-        return profile
+            from risk.models import UserProfile
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+            
+            # Extract ManyToMany fields to handle them separately
+            assigned_projects = validated_data.pop('assigned_projects', [])
+            
+            # Update other fields
+            for attr, value in validated_data.items():
+                setattr(profile, attr, value)
+            profile.save()
+            
+            # Set ManyToMany relationship
+            if assigned_projects:
+                profile.assigned_projects.set(assigned_projects)
+                
+            return profile
+        except Exception as e:
+            logger.error(f"CRITICAL ERROR in UserProfile creation: {str(e)}")
+            raise serializers.ValidationError({'error': f"Internal server error during creation: {str(e)}"})
 
     def update(self, instance, validated_data):
         request = self.context.get('request')

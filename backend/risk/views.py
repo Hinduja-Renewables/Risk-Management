@@ -290,6 +290,18 @@ class AzureLoginView(views.APIView):
             return Response({"auth_url": auth_url})
         
         # Handle the callback from Azure
+        if config('AZURE_CLIENT_ID', default='') == 'your-azure-client-id' or config('MOCK_AZURE', default=False, cast=bool):
+            # MOCK LOGIN: Bypass Microsoft and use a local user
+            user = User.objects.filter(is_superuser=True).first()
+            if not user:
+                user = User.objects.create_superuser('admin', 'admin@example.com', 'Admin@123')
+            
+            refresh = RefreshToken.for_user(user)
+            frontend_url = config('FRONTEND_URL', default='http://localhost:5173')
+            redirect_url = f"{frontend_url}/login?access={str(refresh.access_token)}&refresh={str(refresh)}"
+            from django.shortcuts import redirect
+            return redirect(redirect_url)
+
         result = acquire_token_by_auth_code(code)
         if "error" in result:
             return Response({"error": result.get("error_description")}, status=status.HTTP_400_BAD_REQUEST)
@@ -331,6 +343,22 @@ class AzureLoginView(views.APIView):
         code = request.data.get('code')
         if not code:
             return Response({"error": "No code provided"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if config('AZURE_CLIENT_ID', default='') == 'your-azure-client-id' or config('MOCK_AZURE', default=False, cast=bool):
+            # MOCK LOGIN: Return a mock token response
+            user = User.objects.filter(is_superuser=True).first()
+            refresh = RefreshToken.for_user(user)
+            return Response({
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'first_name': 'Mock',
+                    'last_name': 'Admin',
+                }
+            })
 
         result = acquire_token_by_auth_code(code)
         
