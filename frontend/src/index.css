@@ -1,11 +1,13 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* Modern Enterprise Palette */
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
+  /* Emerald Green Enterprise Palette */
+  --primary: #10b981;
+  --primary-hover: #059669;
   --secondary: #64748b;
   --success: #10b981;
   --warning: #f59e0b;
@@ -39,79 +41,126 @@
 }
 
 .dark {
-  --bg-main: #0f172a;
-  --bg-card: #1e293b;
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --border-light: #334155;
+  --bg-main: #020617; /* slate-950 */
+  --bg-card: #0f172a; /* slate-900 */
+  --text-main: #f8fafc; /* slate-50 */
+  --text-muted: #64748b; /* slate-500 */
+  --border-light: #1e293b; /* slate-800 */
   --sidebar-bg: #020617;
   --tax-header: #020617;
-  --tax-category: #1e293b;
-  --tax-zebra: #111827;
+  --tax-category: #0f172a;
+  --tax-zebra: #020617;
 }
 
 @layer base {
   body {
-    @apply bg-[var(--bg-main)] text-[var(--text-main)] antialiased;
-    font-family: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 antialiased;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
   }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-bold tracking-tight text-slate-900 dark:text-white;
+    font-family: 'Outfit', sans-serif;
+  }
+
+  h1 { @apply text-xl mb-2; }
+  h2 { @apply text-lg mb-2; }
+  h3 { @apply text-base mb-1; }
+  h4 { @apply text-sm mb-1; }
+  h5 { @apply text-xs mb-1; }
+  h6 { @apply text-[10px] mb-1; }
+
+  p {
+    @apply text-slate-500 dark:text-slate-400 mb-1;
+  }
+
+  /* Compact Typography System */
+  .text-h1 { @apply text-3xl font-extrabold tracking-tighter; }
+  .text-h2 { @apply text-xl font-bold tracking-tight; }
+  .text-h3 { @apply text-lg font-bold tracking-tight text-slate-900 dark:text-white; }
+  .text-body { @apply text-[13px] text-slate-600 dark:text-slate-400 leading-normal; }
+  .text-caption { @apply text-[10px] text-slate-500 uppercase tracking-widest font-black; }
 }
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-[var(--primary)] text-white font-semibold rounded-sm shadow-sm hover:bg-[var(--primary-hover)] transition-all duration-200 active:scale-95 disabled:opacity-50;
+    @apply h-9 px-4 bg-[var(--primary)] text-white font-bold rounded-lg shadow-md shadow-emerald-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 disabled:opacity-50 text-xs;
   }
   
   .btn-secondary {
-    @apply px-4 py-2 bg-white text-slate-700 border border-slate-200 font-semibold rounded-sm shadow-sm hover:bg-slate-50 transition-all duration-200 active:scale-95;
+    @apply h-9 px-4 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 font-bold rounded-lg shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 text-xs;
   }
 
   .card {
-    @apply bg-[var(--bg-card)] border border-[var(--border-light)] rounded-md shadow-sm overflow-hidden;
+    @apply bg-[var(--bg-card)] border border-[var(--border-light)] rounded-xl shadow-sm overflow-hidden;
+  }
+
+  .panel {
+    @apply bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.02)] overflow-hidden;
+  }
+  
+  .panel-heading {
+    @apply px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-transparent;
   }
 
   .field-label {
-    @apply block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1;
+    @apply block text-[9px] font-black text-slate-400 uppercase tracking-[0.1em] mb-1 px-1;
   }
 
   .field-input {
-    @apply w-full px-3 py-2 bg-white border border-slate-200 rounded-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all;
+    @apply w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-xs font-medium text-slate-700 dark:text-slate-200;
   }
   
   .badge {
-    @apply px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider;
+    @apply px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest;
   }
 
-  /* Taxonomy Table Modernization */
+  /* Taxonomy Table Compact */
   .risk-table {
-    @apply w-full border-collapse text-xs;
+    @apply w-full border-separate border-spacing-0 text-[11px];
   }
   .risk-table th {
-    @apply bg-[var(--tax-header)] text-white p-3 font-bold border border-white/10;
+    @apply bg-[var(--tax-header)] text-white p-2.5 font-bold border-r border-b border-white/5 uppercase tracking-wider text-[9px];
   }
   .risk-table td {
-    @apply p-2 border border-[var(--border-light)];
+    @apply p-2 border-r border-b border-[var(--border-light)] text-slate-600 font-medium;
   }
   .risk-table tr.category-row {
-    @apply bg-[var(--tax-category)] text-white font-bold uppercase tracking-wider;
+    @apply bg-[var(--tax-category)] text-white font-black uppercase tracking-[0.05em] text-[10px];
   }
+
+  /* Premium Background Tints */
+  .bg-tint-emerald { @apply bg-emerald-50/50 dark:bg-emerald-500/5; }
+  .bg-tint-blue { @apply bg-blue-50/50 dark:bg-blue-500/5; }
+  .bg-tint-indigo { @apply bg-indigo-50/50 dark:bg-indigo-500/5; }
+  .bg-tint-rose { @apply bg-rose-50/50 dark:bg-rose-500/5; }
+  .bg-tint-amber { @apply bg-amber-50/50 dark:bg-amber-500/5; }
+}
+
+/* Animations */
+.animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+.animate-slide-in { animation: slideIn 0.4s ease-out forwards; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 99px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  @apply bg-slate-300 dark:bg-slate-700 rounded-full hover:bg-slate-400 transition-colors;
 }

@@ -13,30 +13,41 @@ import {
   CheckCircle2, 
   LayoutGrid
 } from 'lucide-react';
+import clsx from 'clsx';
 
 // ─── Pure SVG Chart Components ──────────────────────────────────────────────
 
-const KpiCard = ({ label, value, sub, icon: Icon, theme = 'blue' }) => {
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
   const themes = {
-    emerald: 'text-emerald-600 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60 bg-emerald-50/30 dark:bg-emerald-950/10',
-    blue: 'text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60 bg-blue-50/30 dark:bg-blue-950/10',
-    amber: 'text-amber-600 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60 bg-amber-50/30 dark:bg-amber-950/10',
-    indigo: 'text-indigo-600 dark:text-indigo-400 border-indigo-200/60 dark:border-indigo-800/60 bg-indigo-50/30 dark:bg-indigo-950/10',
+    rose: { bg: 'bg-[#fef2f2]', icon: 'text-[#ef4444]' },
+    emerald: { bg: 'bg-[#f0fdf4]', icon: 'text-[#10b981]' },
+    blue: { bg: 'bg-[#eff6ff]', icon: 'text-[#3b82f6]' },
+    amber: { bg: 'bg-[#fffbeb]', icon: 'text-[#f59e0b]' },
+    indigo: { bg: 'bg-[#eef2ff]', icon: 'text-[#6366f1]' },
   };
-  const themeStyles = themes[theme] || themes.blue;
+  const style = themes[theme] || themes.rose;
 
   return (
-    <div className={`relative overflow-hidden rounded-xl border p-4 transition-all duration-300 hover:shadow-md group bg-white dark:bg-slate-900/40 ${themeStyles.split(' ').slice(2).join(' ')}`}>
-      <div className="flex items-start justify-between min-w-0">
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-enterprise-muted opacity-70 truncate">{label}</p>
-          <p className="mt-1 text-[26px] font-extrabold tracking-tight text-enterprise-text leading-none">{value}</p>
-          {sub && <p className="mt-1.5 text-[10px] font-medium text-enterprise-muted opacity-80 truncate">{sub}</p>}
-        </div>
+    <div className="bg-white dark:bg-slate-900 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[110px] relative transition-all duration-300">
+      <div className="flex justify-between items-start mb-1">
+        <h4 className="text-[11px] font-black uppercase tracking-wider text-[#64748b] leading-[1.3] max-w-[120px] pt-1">
+          {label}
+        </h4>
         {Icon && (
-          <div className={`shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 ${themeStyles.split(' ').slice(0, 2).join(' ')}`}>
-            <Icon size={18} />
+          <div className={clsx("p-2 rounded-lg", style.bg, style.icon)}>
+            <Icon size={16} strokeWidth={2.5} />
           </div>
+        )}
+      </div>
+      
+      <div className="mt-auto">
+        <p className="text-2xl font-black text-[#1e293b] dark:text-white leading-none mb-1.5">
+          {value}
+        </p>
+        {sub && (
+          <p className="text-[10px] font-bold text-[#065f46] uppercase tracking-tight">
+            {sub}
+          </p>
         )}
       </div>
     </div>
@@ -55,7 +66,7 @@ const BarChart = ({ data, maxValue, height = 180, barColor = '#10b981' }) => {
       {/* Grid lines */}
       {[0, 0.25, 0.5, 0.75, 1].map((pct) => (
         <g key={pct}>
-          <line x1="40" y1={chartH - pct * (chartH - 10)} x2={w - 10} y2={chartH - pct * (chartH - 10)} stroke="var(--enfa-border)" strokeWidth="0.5" strokeDasharray="3,3" />
+          <line x1="40" y1={chartH - pct * (chartH - 10)} x2={w - 10} y2={chartH - pct * (chartH - 10)} stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="0.5" strokeDasharray="3,3" />
           <text x="36" y={chartH - pct * (chartH - 10) + 3} textAnchor="end" className="fill-slate-400 text-[7px]">{Math.round(max * pct)}</text>
         </g>
       ))}
@@ -110,7 +121,7 @@ const DonutChart = ({ items, size = 200 }) => {
             </path>
           );
         })}
-        <circle cx={cx} cy={cy} r={r * 0.55} fill="var(--enfa-panel)" />
+        <circle cx={cx} cy={cy} r={r * 0.55} fill="currentColor" className="text-white dark:text-slate-900" />
         <text x={cx} y={cy - 4} textAnchor="middle" className="fill-slate-400 text-[6px] font-medium">Total</text>
         <text x={cx} y={cy + 6} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[9px] font-bold">{total}</text>
       </svg>
@@ -137,7 +148,7 @@ const ProgressRing = ({ percent, size = 140, label }) => {
   return (
     <div className="flex flex-col items-center">
       <svg viewBox={`0 0 ${size} ${size}`} className="w-36 h-36">
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--enfa-border)" strokeWidth="6" opacity="0.15" />
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="6" />
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#10b981" strokeWidth="6" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" transform={`rotate(-90 ${cx} ${cy})`} className="transition-all duration-700" />
         <text x={cx} y={cy + 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[18px] font-bold">{percent}%</text>
       </svg>
@@ -199,7 +210,7 @@ const DashboardPage = () => {
           (user?.isCEO || user?.permissions?.['Start Evaluation']?.edit) && (
             <div className="flex items-center gap-2">
               <Link to={ROUTES.START_EVALUATION} className="btn-primary" id="start-evaluation-btn">
-                + New Evaluation
+                + Evaluation
               </Link>
             </div>
           )
@@ -208,10 +219,10 @@ const DashboardPage = () => {
 
       {/* KPI Cards Row */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" id="kpi-cards">
-        <KpiCard label="Total Roles" value={data.totalRoles} sub={`${data.evaluated} evaluated`} icon={LayoutGrid} theme="emerald" />
-        <KpiCard label="Average Score" value={data.avgScore} sub="Out of 100" icon={Star} theme="blue" />
-        <KpiCard label="Grade Mismatches" value={data.mismatchCount} sub={`${data.mismatchPercent}% of evaluated`} icon={AlertTriangle} theme="amber" />
-        <KpiCard label="Completion" value={`${data.completionPercent}%`} sub={`${data.evaluated} / ${data.totalRoles} roles`} icon={CheckCircle2} theme="indigo" />
+        <KpiCard label="Total Roles" value={data.totalRoles} sub="Cross-Dept Analysis" icon={LayoutGrid} theme="indigo" />
+        <KpiCard label="Mean Score" value={data.avgScore} sub="Active Evaluations" icon={Star} theme="blue" />
+        <KpiCard label="Critical Mismatches" value={data.mismatchCount} sub="Immediate Review" icon={AlertTriangle} theme="rose" />
+        <KpiCard label="Completion" value={`${data.completionPercent}%`} sub="Census Progress" icon={CheckCircle2} theme="emerald" />
       </div>
 
       {/* Analytics: Score & Grade Distribution */}

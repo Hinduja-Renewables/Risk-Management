@@ -30,6 +30,26 @@ export const logout = () => {
   localStorage.removeItem('token');
 };
 
-export const ssoLogin = async () => {
-  console.log("SSO login not implemented in MVP");
+export const getAzureAuthUrl = async () => {
+  const response = await fetch(`${API_URL}/auth/azure-login/`);
+  const data = await response.json();
+  return data.auth_url;
 };
+
+export const loginWithAzure = async (code) => {
+  const response = await fetch(`${API_URL}/auth/azure-login/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code }),
+  });
+  
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || 'Failed to login with Microsoft');
+  }
+  
+  return await response.json();
+};
+

@@ -17,16 +17,18 @@ const PortfolioChart = ({ data }) => {
     }));
 
     const getBarColor = (score) => {
-        if (score >= 15) return '#ef4444';
-        if (score >= 8) return '#f59e0b';
-        return '#3b82f6';
+        if (score >= 20) return '#e11d48'; // Rose 600
+        if (score >= 13) return '#ef4444'; // Red 500
+        if (score >= 7) return '#f59e0b'; // Amber 500
+        return '#10b981'; // Emerald 500
     };
+
 
     return (
         <div className="flex-1 min-h-[320px] w-full px-4 py-2">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 20, right: 10, left: -25, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-slate-200 dark:text-slate-800" vertical={false} />
                     <XAxis 
                         dataKey="name" 
                         tick={{ fill: '#64748b', fontSize: 9, fontWeight: 600 }}
@@ -108,6 +110,43 @@ const IntensityChart = ({ data }) => {
     );
 };
 
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
+    const themes = {
+      rose: { bg: 'bg-[#fef2f2]', icon: 'text-[#ef4444]' },
+      emerald: { bg: 'bg-[#f0fdf4]', icon: 'text-[#10b981]' },
+      blue: { bg: 'bg-[#eff6ff]', icon: 'text-[#3b82f6]' },
+      amber: { bg: 'bg-[#fffbeb]', icon: 'text-[#f59e0b]' },
+      indigo: { bg: 'bg-[#eef2ff]', icon: 'text-[#6366f1]' },
+    };
+    const style = themes[theme] || themes.rose;
+  
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[130px] relative transition-all duration-300">
+        <div className="flex justify-between items-start mb-1">
+          <h4 className="text-[14px] font-normal text-[#64748b] leading-[1.3] max-w-[140px] pt-1">
+            {label}
+          </h4>
+          {Icon && (
+            <div className={clsx("p-3 rounded-[14px]", style.bg, style.icon)}>
+              <Icon size={20} strokeWidth={2.5} />
+            </div>
+          )}
+        </div>
+        
+        <div className="mt-auto">
+          <p className="text-[38px] font-bold text-[#1e293b] dark:text-white leading-none mb-3">
+            {value}
+          </p>
+          {sub && (
+            <p className="text-[13px] font-medium text-[#065f46]">
+              {sub}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
 const RiskDashboard = () => {
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState(null);
@@ -127,15 +166,20 @@ const RiskDashboard = () => {
     }, []);
 
     const getScoreColor = (score) => {
-        if (score >= 15) return "text-red-600 bg-red-50 border-red-100";
-        if (score >= 8) return "text-amber-600 bg-amber-50 border-amber-100";
-        return "text-emerald-600 bg-emerald-50 border-emerald-100";
+        const s = Number(score);
+        if (s >= 20) return "text-white bg-rose-600 border-rose-700";
+        if (s >= 13) return "text-white bg-red-500 border-red-600";
+        if (s >= 7) return "text-white bg-amber-500 border-amber-600";
+        return "text-white bg-emerald-500 border-emerald-600";
     };
+
 
     if (loading) return <div className="p-8 space-y-6"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-64" /><Skeleton className="h-64" /></div>;
 
+    if (!data) return null;
+
     return (
-        <div className="space-y-10 animate-slide-in">
+        <div className="space-y-6 animate-slide-in">
             <PageTitleBar 
                 title="Enterprise Risk Dashboard" 
                 subtitle="Portfolio-wide risk intelligence and intensity mapping" 
@@ -143,66 +187,60 @@ const RiskDashboard = () => {
 
             {/* High-Level Overview Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-5 rounded-md text-white shadow-md relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform duration-500">
-                        <ShieldAlert size={60} />
-                    </div>
-                    <p className="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mb-2">Critical Assets</p>
-                    <h2 className="text-3xl font-black mb-1">{data.portfolio_summary.filter(p => p.avg_score >= 15).length}</h2>
-                    <p className="text-slate-500 text-xs font-medium">Projects requiring mitigation</p>
-                </div>
-
-                <div className="bg-white p-5 rounded-md border border-slate-200 shadow-md relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform duration-500">
-                        <Zap size={60} className="text-blue-600" />
-                    </div>
-                    <p className="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mb-2">Operational Risks</p>
-                    <h2 className="text-3xl font-black text-slate-900 mb-1">{data.portfolio_summary.reduce((acc, p) => acc + p.high_count, 0)}</h2>
-                    <p className="text-slate-500 text-xs font-medium">Total High Impact risks</p>
-                </div>
-
-                <div className="bg-blue-600 p-5 rounded-md text-white shadow-md relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform duration-500">
-                        <Layers size={60} />
-                    </div>
-                    <p className="text-blue-200 text-[10px] font-black uppercase tracking-[0.2em] mb-2">Monitored Items</p>
-                    <h2 className="text-3xl font-black mb-1">{data.portfolio_summary.length}</h2>
-                    <p className="text-blue-200/60 text-xs font-medium">Active risk registers</p>
-                </div>
-
-                <div className="bg-white p-5 rounded-md border border-slate-200 shadow-md relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform duration-500">
-                        <TrendingUp size={60} className="text-emerald-600" />
-                    </div>
-                    <p className="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mb-2">Avg Risk Score</p>
-                    <h2 className="text-3xl font-black text-slate-900 mb-1">
-                        {data.portfolio_summary.length > 0 
-                            ? (data.portfolio_summary.reduce((acc, p) => acc + p.avg_score, 0) / data.portfolio_summary.length).toFixed(1) 
-                            : 0}
-                    </h2>
-                    <p className="text-slate-500 text-xs font-medium">Portfolio average score</p>
-                </div>
+                <KpiCard 
+                    label="Critical Assets" 
+                    value={data.portfolio_summary.filter(p => p.avg_score >= 15).length}
+                    sub="Projects requiring mitigation"
+                    icon={ShieldAlert}
+                    theme="rose"
+                />
+                <KpiCard 
+                    label="Operational Risks" 
+                    value={data.portfolio_summary.reduce((acc, p) => acc + p.high_count, 0)}
+                    sub="Total High Impact risks"
+                    icon={Zap}
+                    theme="amber"
+                />
+                <KpiCard 
+                    label="Monitored Items" 
+                    value={data.portfolio_summary.length}
+                    sub="Active risk registers"
+                    icon={Layers}
+                    theme="indigo"
+                />
+                <KpiCard 
+                    label="Avg Risk Score" 
+                    value={data.portfolio_summary.length > 0 
+                        ? (data.portfolio_summary.reduce((acc, p) => acc + p.avg_score, 0) / data.portfolio_summary.length).toFixed(1) 
+                        : 0}
+                    sub="Portfolio average score"
+                    icon={TrendingUp}
+                    theme="emerald"
+                />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Portfolio Summary Table */}
-                <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden h-full">
-                    <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900">Portfolio Health</h3>
-                            <p className="text-[10px] text-slate-500 mt-0.5">Project-wise risk distribution</p>
+                <SectionCard 
+                    noPadding 
+                    title={
+                        <div className="py-2">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Portfolio Health</h3>
+                            <p className="text-[10px] text-slate-500 mt-1.5">Project-wise risk distribution</p>
                         </div>
-                        <div className="flex items-center gap-4">
-                            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+                    }
+                    rightNode={
+                        <div className="flex items-center gap-4 py-2">
+                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                                 <button 
                                     onClick={() => setPortfolioView('table')}
-                                    className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", portfolioView === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                                    className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", portfolioView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                                 >
                                     Table
                                 </button>
                                 <button 
                                     onClick={() => setPortfolioView('viz')}
-                                    className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", portfolioView === 'viz' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                                    className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", portfolioView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                                 >
                                     Chart
                                 </button>
@@ -211,7 +249,9 @@ const RiskDashboard = () => {
                                 View All <ArrowRight size={12} />
                             </Link>
                         </div>
-                    </div>
+                    }
+                    className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl overflow-hidden h-full bg-tint-emerald"
+                >
                     
                     {portfolioView === 'viz' ? (
                         <PortfolioChart data={data.portfolio_summary} />
@@ -219,50 +259,51 @@ const RiskDashboard = () => {
                         <div className="max-h-[350px] overflow-y-auto overflow-x-auto flex-1">
                             <table className="w-full text-left text-xs border-separate border-spacing-0">
                                 <thead>
-                                    <tr className="text-slate-400 font-bold uppercase tracking-widest bg-white text-[10px]">
-                                        <th className="p-2 py-1.5 border-b border-slate-100 pl-4">Project</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 text-center">Avg Score</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 text-center">Rating</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 text-center pr-4">High Risks</th>
+                                    <tr className="text-slate-400 font-bold uppercase tracking-widest bg-white dark:bg-slate-900 text-[10px]">
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-6">Project</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-center">Avg Score</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-center">Rating</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-center pr-6">High Risks</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-50">
+                                <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
                                     {data.portfolio_summary.map(p => (
-                                        <tr key={p.id} className="hover:bg-slate-50/50 even:bg-slate-50/20 transition-colors group">
-                                            <td className="p-2 py-1.5 pl-4">
+                                        <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 even:bg-slate-50/20 dark:even:bg-slate-800/20 transition-colors group">
+                                            <td className="p-2 py-0.5 pl-6">
                                                 <Link to={`/projects/${p.id}/risks`} className="flex flex-col gap-0.5">
-                                                    <span className="font-bold text-slate-900 group-hover:text-blue-600 transition truncate max-w-[200px]">{p.name}</span>
+                                                    <span className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate max-w-[200px]">{p.name}</span>
                                                     <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">{p.stage}</span>
                                                 </Link>
                                             </td>
-                                            <td className="p-2 py-1.5 text-center">
+                                            <td className="p-2 py-0.5 text-center">
                                                 <span className={clsx(
-                                                    "inline-block w-10 py-0.5 rounded-md font-black text-xs border",
+                                                    "inline-block w-10 py-0 rounded-md font-black text-xs border",
                                                     getScoreColor(p.avg_score)
                                                 )}>
                                                     {p.avg_score}
                                                 </span>
                                             </td>
-                                            <td className="p-2 py-1.5 text-center">
+                                            <td className="p-2 py-0.5 text-center">
                                                 <span className={clsx(
-                                                    "px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-widest",
-                                                    p.rating === 'Critical' ? 'bg-red-500 text-white' :
-                                                    p.rating === 'High' ? 'bg-amber-500 text-white' :
-                                                    p.rating === 'Medium' ? 'bg-blue-500 text-white' :
+                                                    "px-2 py-0 rounded-sm text-[9px] font-black uppercase tracking-widest shadow-sm",
+                                                    p.rating === 'Critical' ? 'bg-rose-600 text-white' :
+                                                    p.rating === 'High' ? 'bg-red-500 text-white' :
+                                                    p.rating === 'Medium' ? 'bg-amber-500 text-white' :
                                                     'bg-emerald-500 text-white'
                                                 )}>
+
                                                     {p.rating}
                                                 </span>
                                             </td>
-                                            <td className="p-2 py-1.5 text-center pr-4">
+                                            <td className="p-2 py-0.5 text-center pr-6">
                                                 <div className="flex items-center justify-center gap-2">
-                                                    <div className="h-1.5 w-16 bg-slate-100 rounded-sm overflow-hidden">
+                                                    <div className="h-1.5 w-16 bg-slate-100 dark:bg-slate-800 rounded-sm overflow-hidden">
                                                         <div 
                                                             className="h-full bg-blue-600 rounded-sm" 
                                                             style={{ width: `${Math.min(100, (p.high_count / 10) * 100)}%` }} 
                                                         />
                                                     </div>
-                                                    <span className="font-bold text-slate-900">{p.high_count}</span>
+                                                    <span className="font-bold text-slate-900 dark:text-slate-100">{p.high_count}</span>
                                                 </div>
                                             </td>
                                         </tr>
@@ -274,39 +315,44 @@ const RiskDashboard = () => {
                 </SectionCard>
 
                 {/* Category Intensity */}
-                <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden h-full">
-                    <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900">Intensity Map</h3>
-                            <p className="text-[10px] text-slate-500 mt-0.5">Cross-category risk aggregation</p>
+                <SectionCard 
+                    noPadding 
+                    title={
+                        <div className="py-2">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Intensity Map</h3>
+                            <p className="text-[10px] text-slate-500 mt-1.5">Cross-category risk aggregation</p>
                         </div>
-                        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+                    }
+                    rightNode={
+                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md py-2">
                             <button 
                                 onClick={() => setIntensityView('list')}
-                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", intensityView === 'list' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", intensityView === 'list' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 List
                             </button>
                             <button 
                                 onClick={() => setIntensityView('viz')}
-                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", intensityView === 'viz' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", intensityView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Curve
                             </button>
                         </div>
-                    </div>
+                    }
+                    className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl overflow-hidden h-full bg-tint-indigo"
+                >
                     {intensityView === 'viz' ? (
                         <IntensityChart data={data.category_intensity} />
                     ) : (
-                        <div className="p-3 divide-y divide-slate-100 max-h-[300px] flex-1 overflow-y-auto">
+                        <div className="p-0 divide-y divide-slate-100 dark:divide-slate-800 max-h-[350px] flex-1 overflow-y-auto">
                         {data.category_intensity.map((cat, idx) => (
-                            <div key={idx} className="py-2 flex items-center justify-between gap-4 group transition-all duration-200">
+                            <div key={idx} className="py-1 px-6 flex items-center justify-between gap-4 group transition-all duration-200">
                                 <div className="min-w-[120px] max-w-[160px]">
-                                    <h4 className="text-[10px] font-bold text-slate-900 uppercase tracking-wider truncate">{cat.name}</h4>
+                                    <h4 className="text-[10px] font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">{cat.name}</h4>
                                     <p className="text-[8px] text-slate-400 font-semibold uppercase mt-0.5">{cat.exposed_projects} Projects</p>
                                 </div>
                                 <div className="flex-1 flex items-center gap-3">
-                                    <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                    <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                         <div 
                                             className={clsx(
                                                 "h-full rounded-full transition-all duration-1000",
@@ -315,13 +361,13 @@ const RiskDashboard = () => {
                                             style={{ width: `${Math.min(100, (cat.avg_score / 5) * 100)}%` }}
                                         />
                                     </div>
-                                    <span className="text-[9px] font-black text-slate-600 w-6 text-right">{cat.avg_score}</span>
+                                    <span className="text-[9px] font-black text-slate-600 dark:text-slate-300 w-6 text-right">{cat.avg_score}</span>
                                 </div>
                                 <span className={clsx(
-                                    "px-1.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest border text-center w-16 shrink-0",
-                                    cat.intensity === 'High' ? 'bg-red-50 text-red-700 border-red-100' :
-                                    cat.intensity === 'Medium' ? 'bg-amber-50 text-amber-700 border-amber-100' :
-                                    'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                    "px-1.5 py-0 rounded-sm text-[8px] font-black uppercase tracking-widest border text-center w-16 shrink-0",
+                                    cat.intensity === 'High' ? 'bg-red-500 text-white border-red-600' :
+                                    cat.intensity === 'Medium' ? 'bg-amber-500 text-white border-amber-600' :
+                                    'bg-emerald-500 text-white border-emerald-600'
                                 )}>
                                     {cat.intensity}
                                 </span>

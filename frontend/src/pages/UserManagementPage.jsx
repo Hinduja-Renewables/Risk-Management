@@ -25,7 +25,7 @@ const UserDeptChart = ({ users }) => {
                     layout="vertical" 
                     margin={{ top: 20, right: 40, left: 20, bottom: 10 }}
                 >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-slate-200 dark:text-slate-800" horizontal={false} />
                     <XAxis type="number" hide />
                     <YAxis 
                         dataKey="name" 
@@ -38,12 +38,13 @@ const UserDeptChart = ({ users }) => {
                     <Tooltip 
                         cursor={{ fill: '#f8fafc' }}
                         contentStyle={{ 
-                            backgroundColor: '#ffffff', 
-                            border: '1px solid #e2e8f0', 
+                            backgroundColor: '#0f172a', 
+                            border: '1px solid #1e293b', 
                             borderRadius: '6px',
                             boxShadow: '0 4px 12px -2px rgb(0 0 0 / 0.05)',
                             fontSize: '11px',
-                            fontWeight: 700
+                            fontWeight: 700,
+                            color: '#f8fafc'
                         }}
                     />
                     <Bar dataKey="count" fill="#3b82f6" radius={[0, 4, 4, 0]} maxBarSize={24} />
@@ -57,30 +58,42 @@ const UserManagementPage = () => {
     const [users, setUsers] = useState([]);
     const [roles, setRoles] = useState([]);
     const [depts, setDepts] = useState([]);
+    const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
     const [formData, setFormData] = useState({ 
         username: '', email: '', first_name: '', last_name: '',
-        role: '', department: ''
+        role: '', department: '', assigned_projects: []
     });
     const { pushToast } = useToast();
     const [usersView, setUsersView] = useState('table');
 
     useEffect(() => {
         fetchData();
+        
+        const openModal = () => {
+            setEditingUser(null);
+            setFormData({ username: '', email: '', first_name: '', last_name: '', role: '', department: '', assigned_projects: [] });
+            setIsModalOpen(true);
+        };
+        
+        window.addEventListener('open-provision-modal', openModal);
+        return () => window.removeEventListener('open-provision-modal', openModal);
     }, []);
 
     const fetchData = async () => {
         try {
-            const [uRes, rRes, dRes] = await Promise.all([
+            const [uRes, rRes, dRes, pRes] = await Promise.all([
                 axios.get('/api/profiles/'),
                 axios.get('/api/roles/'),
-                axios.get('/api/departments/')
+                axios.get('/api/departments/'),
+                axios.get('/api/projects/')
             ]);
             setUsers(uRes.data);
             setRoles(rRes.data);
             setDepts(dRes.data);
+            setProjects(pRes.data);
             setLoading(false);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to load user data.' });
@@ -89,12 +102,19 @@ const UserManagementPage = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        let submissionData = { ...formData };
+        if (submissionData.email && !submissionData.email.includes('@')) {
+            submissionData.email = `${submissionData.email}@hindujarenewables.com`;
+        } else if (submissionData.email && !submissionData.email.endsWith('@hindujarenewables.com')) {
+            pushToast({ type: 'error', title: 'Invalid Email', message: 'Emails must belong to @hindujarenewables.com' });
+            return;
+        }
         try {
             if (editingUser) {
-                await axios.patch(`/api/profiles/${editingUser.id}/`, formData);
+                await axios.patch(`/api/profiles/${editingUser.id}/`, submissionData);
                 pushToast({ type: 'success', title: 'Updated', message: 'User profile updated.' });
             } else {
-                await axios.post('/api/profiles/', formData);
+                await axios.post('/api/profiles/', submissionData);
                 pushToast({ type: 'success', title: 'Created', message: 'New user account initialized.' });
             }
             setIsModalOpen(false);
@@ -104,36 +124,38 @@ const UserManagementPage = () => {
         }
     };
 
+    const handleDelete = async (id) => {
+        if (window.confirm("Are you sure you want to delete this user?")) {
+            try {
+                await axios.delete(`/api/profiles/${id}/`);
+                pushToast({ type: 'success', title: 'Deleted', message: 'User has been purged from access directory.' });
+                fetchData();
+            } catch (err) {
+                pushToast({ type: 'error', title: 'Error', message: 'Deletion procedure blocked.' });
+            }
+        }
+    };
+
     if (loading) return <Skeleton className="h-64" />;
 
     return (
-        <div className="space-y-6 animate-slide-in">
-            <div className="flex justify-between items-center">
-                <h3 className="text-lg font-bold text-slate-900">Active Directory</h3>
-                <button 
-                    onClick={() => { setEditingUser(null); setIsModalOpen(true); }}
-                    className="btn-primary flex items-center gap-2"
-                >
-                    <UserPlus size={18} /> Provision User
-                </button>
-            </div>
-
-            <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
-                <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+        <div className="space-y-4 animate-slide-in">
+            <SectionCard noPadding className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden">
+                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                     <div>
-                        <h3 className="text-sm font-bold text-slate-900">System Access Directory</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Manage user provisioning and roles</p>
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white">System Access Directory</h3>
+                        <p className="text-[9px] text-slate-500 mt-1.5">Manage user provisioning and roles</p>
                     </div>
-                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                         <button 
                             onClick={() => setUsersView('table')}
-                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                         >
                             Table
                         </button>
                         <button 
                             onClick={() => setUsersView('viz')}
-                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'viz' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                         >
                             Chart
                         </button>
@@ -145,53 +167,83 @@ const UserManagementPage = () => {
                 ) : (
                     <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
                         <table className="w-full text-left text-xs border-separate border-spacing-0">
-                            <thead>
-                                <tr className="bg-slate-50 text-slate-400 font-bold uppercase tracking-widest text-[10px]">
-                                    <th className="sticky top-0 bg-slate-50 z-10 p-2 py-1.5 border-b border-slate-100 pl-5">User Identity</th>
-                                    <th className="sticky top-0 bg-slate-50 z-10 p-2 py-1.5 border-b border-slate-100">Department</th>
-                                    <th className="sticky top-0 bg-slate-50 z-10 p-2 py-1.5 border-b border-slate-100">System Role</th>
-                                    <th className="sticky top-0 bg-slate-50 z-10 p-2 py-1.5 border-b border-slate-100 text-right pr-5">Actions</th>
+                             <thead>
+                                <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold uppercase tracking-widest text-[9px]">
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 pl-4">User Identity</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Department</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">System Role</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Projects</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 text-right pr-4">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-50">
+                            <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
                                 {users.map((profile, idx) => (
-                                    <tr key={profile.id} className={`hover:bg-slate-50/80 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}`}>
-                                        <td className="py-1.5 px-3 pl-5">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-8 w-8 rounded-md bg-slate-100 flex items-center justify-center text-slate-400 font-bold text-sm">
+                                    <tr key={profile.id} className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/80 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'}`}>
+                                        <td className="py-1 px-3 pl-4">
+                                            <div className="flex items-center gap-2">
+                                                <div className="h-7 w-7 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold text-xs shrink-0">
                                                     {profile.user?.username?.[0]?.toUpperCase()}
                                                 </div>
-                                                <div className="space-y-0.5">
-                                                    <p className="font-bold text-slate-900 text-sm capitalize">{profile.user?.username}</p>
-                                                    <p className="text-slate-400 font-medium flex items-center gap-1 text-[10px]">
-                                                        <Mail size={10} /> {profile.user?.email}
+                                                <div className="space-y-0">
+                                                    <p className="font-bold text-slate-900 dark:text-slate-100 text-[13px] capitalize leading-none">{profile.user?.username}</p>
+                                                    <p className="text-slate-400 font-medium flex items-center gap-1 text-[9px] mt-0.5">
+                                                        <Mail size={9} /> {profile.user?.email}
                                                     </p>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="py-1.5 px-3">
-                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[10px]">
-                                                <Briefcase size={12} className="text-slate-300" />
+                                        <td className="py-1 px-3">
+                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[9px]">
+                                                <Briefcase size={10} className="text-slate-300" />
                                                 {profile.department_details?.name || 'N/A'}
                                             </div>
                                         </td>
-                                        <td className="py-1.5 px-3">
+                                        <td className="py-1 px-3">
                                             <div className="flex items-center gap-2">
                                                 <span className={clsx(
-                                                    "px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-widest border",
-                                                    profile.role_details?.name === 'Admin' ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : 'bg-slate-50 text-slate-600 border-slate-100'
+                                                    "px-1.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest border",
+                                                    profile.role_details?.name === 'Admin' ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
                                                 )}>
                                                     {profile.role_details?.name || 'Staff'}
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="py-1.5 px-3 text-right pr-5">
+                                        <td className="py-1 px-3">
+                                            <div className="flex items-center gap-1">
+                                                {profile.assigned_projects?.length > 0 ? (
+                                                    <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase">
+                                                        {profile.assigned_projects.length} Proj
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-400 text-[8px] font-medium italic">None</span>
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td className="py-1 px-3 text-right pr-4">
                                             <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button onClick={() => { setEditingUser(profile); setIsModalOpen(true); }} className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition">
-                                                    <Edit2 size={14} />
+                                                <button 
+                                                    onClick={() => { 
+                                                        setEditingUser(profile); 
+                                                        setFormData({ 
+                                                            username: profile.user?.username || '', 
+                                                            email: profile.user?.email || '', 
+                                                            first_name: profile.user?.first_name || '', 
+                                                            last_name: profile.user?.last_name || '', 
+                                                            role: profile.role || '', 
+                                                            department: profile.department || '',
+                                                            assigned_projects: profile.assigned_projects || []
+                                                        });
+                                                        setIsModalOpen(true); 
+                                                    }} 
+                                                    className="p-0.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                                                >
+                                                    <Edit2 size={12} />
                                                 </button>
-                                                <button className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition">
-                                                    <Trash2 size={14} />
+                                                <button 
+                                                    onClick={() => handleDelete(profile.id)} 
+                                                    className="p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                                                >
+                                                    <Trash2 size={12} />
                                                 </button>
                                             </div>
                                         </td>
@@ -205,22 +257,33 @@ const UserManagementPage = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
-                    <div className="w-full max-w-md bg-white rounded-md shadow-xl overflow-hidden">
-                        <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden">
+                        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">{editingUser ? 'Update Profile' : 'New User Account'}</h2>
-                                <p className="text-xs text-slate-500 mt-1">Configure system access and organizational mapping</p>
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingUser ? 'Update Profile' : 'New User Account'}</h2>
+                                <p className="text-[10px] text-slate-500 mt-0.5">Configure system access and organizational mapping</p>
                             </div>
-                            <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
+                            <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={16} /></button>
                         </div>
-                        <form onSubmit={handleSubmit} className="p-8 space-y-6">
-                            <div className="space-y-4">
+                        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                            <div className="space-y-3">
                                 {!editingUser && (
                                     <div>
                                         <label className="field-label">Username</label>
                                         <input className="field-input" required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
                                     </div>
                                 )}
+                                <div>
+                                    <label className="field-label">Email Address</label>
+                                    <input 
+                                        type="email" 
+                                        className="field-input" 
+                                        required 
+                                        value={formData.email} 
+                                        onChange={e => setFormData({...formData, email: e.target.value})} 
+                                        placeholder="e.g. user@example.com"
+                                    />
+                                </div>
                                 <div>
                                     <label className="field-label">Departmental Association</label>
                                     <select className="field-input" value={formData.department} onChange={e => setFormData({...formData, department: e.target.value})}>
@@ -234,6 +297,46 @@ const UserManagementPage = () => {
                                         <option value="">-- Choose Role --</option>
                                         {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                                     </select>
+                                </div>
+                                <div>
+                                    <div className="flex justify-between items-center mb-1.5">
+                                        <label className="field-label mb-0">Assigned Projects</label>
+                                        {projects.length > 0 && (
+                                            <button 
+                                                type="button"
+                                                onClick={() => {
+                                                    const allIds = projects.map(p => p.id);
+                                                    const isAllSelected = formData.assigned_projects.length === projects.length;
+                                                    setFormData({...formData, assigned_projects: isAllSelected ? [] : allIds});
+                                                }}
+                                                className="text-[9px] font-black uppercase text-blue-600 hover:text-blue-800 transition-colors"
+                                            >
+                                                {formData.assigned_projects.length === projects.length ? 'Deselect All' : 'Select All'}
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="border border-slate-200 dark:border-slate-800 rounded-sm bg-slate-50 dark:bg-slate-800/50 p-3 max-h-32 overflow-y-auto space-y-2">
+                                        {projects.map(proj => (
+                                            <label key={proj.id} className="flex items-center gap-3 cursor-pointer group">
+                                                <input 
+                                                    type="checkbox" 
+                                                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-600 focus:ring-blue-500"
+                                                    checked={formData.assigned_projects.includes(proj.id)}
+                                                    onChange={e => {
+                                                        const current = formData.assigned_projects;
+                                                        const updated = e.target.checked 
+                                                            ? [...current, proj.id]
+                                                            : current.filter(id => id !== proj.id);
+                                                        setFormData({...formData, assigned_projects: updated});
+                                                    }}
+                                                />
+                                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors uppercase tracking-tight">
+                                                    {proj.name} ({proj.code})
+                                                </span>
+                                            </label>
+                                        ))}
+                                        {projects.length === 0 && <p className="text-[10px] text-slate-400 italic">No projects available</p>}
+                                    </div>
                                 </div>
                             </div>
                             <div className="flex gap-3 pt-4">

@@ -36,13 +36,13 @@ const AppHeader = () => {
 
 
   return (
-    <header className="sticky top-0 z-20 h-16 border-b border-enterprise-line bg-white/95 shadow-sm backdrop-blur-lg dark:bg-slate-900/95">
-      <div className="mx-auto flex h-full w-full items-center justify-between gap-3 px-3">
+    <header className="sticky top-0 z-20 h-16 border-b border-slate-200 dark:border-slate-800 bg-white/95 shadow-sm backdrop-blur-lg dark:bg-slate-950/95">
+      <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-6">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="min-w-0">
-              <h1 className="truncate text-[18px] font-semibold tracking-[-0.01em] text-enterprise-text">Risk Register</h1>
-              <p className="hidden text-[11px] text-enterprise-muted sm:block">Hinduja Renewables Enterprise Risk Management</p>
+              <h1 className="truncate text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">Risk Register</h1>
+              <p className="hidden text-[10px] font-bold text-slate-400 sm:block uppercase tracking-widest mt-1.5">Enterprise Risk Management</p>
             </div>
           </div>
         </div>
@@ -51,11 +51,11 @@ const AppHeader = () => {
           <Tooltip text={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
             <button
               type="button"
-              className="rounded-md border border-enterprise-line bg-slate-50 p-1.5 text-enterprise-muted transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 p-2 text-slate-500 transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 shadow-sm"
               onClick={toggleDarkMode}
               aria-label={darkMode ? 'Enable light mode' : 'Enable dark mode'}
             >
-              {darkMode ? <SunMedium size={14} /> : <Moon size={14} />}
+              {darkMode ? <SunMedium size={16} /> : <Moon size={16} />}
             </button>
           </Tooltip>
 
@@ -69,7 +69,7 @@ const AppHeader = () => {
                 onClick={() => {
                   setProfileOpen((prev) => !prev);
                 }}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-enterprise-line bg-slate-50 align-middle transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 overflow-hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 align-middle transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 overflow-hidden shadow-sm"
                 aria-label="Open profile settings"
               >
                 {user?.profile_picture ? (
@@ -79,7 +79,7 @@ const AppHeader = () => {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white shadow-sm">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-[10px] font-black text-white">
                     {initialsFromName(user?.user?.first_name ? `${user.user.first_name} ${user.user.last_name || ''}` : user?.user?.username || '')}
                   </span>
                 )}

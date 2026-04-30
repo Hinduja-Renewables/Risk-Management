@@ -3,7 +3,8 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import UserManagementPage from './UserManagementPage';
 import AdminDepartments from './admin/AdminDepartments';
 import AdminRoles from './admin/AdminRoles';
-import { Users, Building2, Shield, Settings } from 'lucide-react';
+import AdminNotifications from './admin/AdminNotifications';
+import { Users, Building2, Shield, Settings, UserPlus, Plus, Mail } from 'lucide-react';
 import clsx from 'clsx';
 
 const AdminSettingsPage = () => {
@@ -13,6 +14,7 @@ const AdminSettingsPage = () => {
         { id: 'users', label: 'User Management', icon: Users },
         { id: 'departments', label: 'Departments', icon: Building2 },
         { id: 'roles', label: 'Roles & Permissions', icon: Shield },
+        { id: 'notifications', label: 'Email Notifications', icon: Mail },
     ];
 
     const renderContent = () => {
@@ -20,40 +22,78 @@ const AdminSettingsPage = () => {
             case 'users': return <UserManagementPage />;
             case 'departments': return <AdminDepartments />;
             case 'roles': return <AdminRoles />;
+            case 'notifications': return <AdminNotifications />;
             default: return null;
         }
     };
 
     return (
-        <div className="space-y-6 animate-slide-in">
+        <div className="max-w-6xl mx-auto space-y-4 animate-slide-in">
             <PageTitleBar 
                 title="System Settings" 
-                subtitle="Configure users, departments, and granular role permissions" 
+                subtitle="Configure users, departments, and roles" 
             />
 
-            <div className="flex gap-1 p-1 bg-slate-100 rounded-xl w-fit">
-                {tabs.map(tab => {
-                    const Icon = tab.icon;
-                    const isActive = activeTab === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={clsx(
-                                "flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all duration-200",
-                                isActive 
-                                    ? "bg-white text-blue-600 shadow-sm" 
-                                    : "text-slate-500 hover:text-slate-900 hover:bg-white/50"
-                            )}
+            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm">
+                <div className="flex gap-0.5">
+                    {tabs.map(tab => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={clsx(
+                                    "flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all duration-200",
+                                    isActive 
+                                        ? "bg-slate-900 dark:bg-emerald-600 text-white shadow-md" 
+                                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+                                )}
+                            >
+                                <Icon size={12} />
+                                {tab.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="flex gap-2 pr-1">
+                    {activeTab === 'users' && (
+                        <button 
+                            onClick={() => window.dispatchEvent(new Event('open-provision-modal'))}
+                            className="btn-primary h-8 px-3 text-[10px]"
                         >
-                            <Icon size={16} />
-                            {tab.label}
+                            <UserPlus size={14} /> Provision User
                         </button>
-                    );
-                })}
+                    )}
+                    {activeTab === 'departments' && (
+                        <button 
+                            onClick={() => window.dispatchEvent(new Event('open-department-modal'))}
+                            className="btn-primary h-8 px-3 text-[10px]"
+                        >
+                            <Plus size={14} /> Add Department
+                        </button>
+                    )}
+                    {activeTab === 'roles' && (
+                        <button 
+                            onClick={() => window.dispatchEvent(new Event('open-role-modal'))}
+                            className="btn-primary h-8 px-3 text-[10px]"
+                        >
+                            <Plus size={14} /> Define Role
+                        </button>
+                    )}
+                    {activeTab === 'notifications' && (
+                        <button 
+                            onClick={() => window.dispatchEvent(new Event('open-notification-modal'))}
+                            className="btn-primary h-8 px-3 text-[10px]"
+                        >
+                            <Plus size={14} /> Add Rule
+                        </button>
+                    )}
+                </div>
             </div>
 
-            <div className="mt-4">
+            <div className="mt-1">
                 {renderContent()}
             </div>
         </div>

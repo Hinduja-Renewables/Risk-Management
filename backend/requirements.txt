@@ -9,3 +9,9 @@ pytest-django
 whitenoise
 djangorestframework-simplejwt
 django-filter
+requests
+msal
+boto3
+django-ses
+django-storages
+

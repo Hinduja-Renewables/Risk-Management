@@ -7,8 +7,11 @@ from rest_framework_simplejwt.views import (
 from .views import (
     DepartmentViewSet, RoleViewSet, ProjectViewSet,
     RiskCategoryViewSet, SubRiskViewSet, RiskEntryViewSet,
-    UserProfileViewSet, DashboardViewSet, AuditLogViewSet
+    UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
+    AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
+    ProjectAttachmentViewSet
 )
+
 
 router = DefaultRouter()
 router.register(r'departments', DepartmentViewSet)
@@ -20,9 +23,14 @@ router.register(r'risks', RiskEntryViewSet, basename='risk')
 router.register(r'profiles', UserProfileViewSet)
 router.register(r'dashboard', DashboardViewSet, basename='dashboard')
 router.register(r'audit-logs', AuditLogViewSet, basename='auditlog')
+router.register(r'notification-settings', NotificationSettingViewSet)
+router.register(r'notification-triggers', NotificationTriggerViewSet)
+router.register(r'users', UserViewSet)
+router.register(r'project-attachments', ProjectAttachmentViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
     path('auth/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('auth/azure-login/', AzureLoginView.as_view(), name='azure_login'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 ]

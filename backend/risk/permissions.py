@@ -3,16 +3,15 @@ from rest_framework import permissions
 class HasModuleAccess(permissions.BasePermission):
     """
     Checks if a user's role has permission to access a specific module.
-    Expects module_permissions in UserProfile.role to have:
-    { "dashboard": "view", "projects": "edit", ... }
+    Reads 'module_name' from the view.
     """
-    def __init__(self, module_name, required_access='view'):
-        self.module_name = module_name
-        self.required_access = required_access
-
     def has_permission(self, request, view):
         if request.user.is_superuser:
             return True
+            
+        module_name = getattr(view, 'module_name', None)
+        if not module_name:
+            return True # If no module name specified, allow
             
         try:
             profile = request.user.profile
@@ -20,12 +19,13 @@ class HasModuleAccess(permissions.BasePermission):
             if not role:
                 return False
                 
+            # Permissions are stored in role.module_permissions as { "module": {"view": true, "edit": true} }
             permissions_map = role.module_permissions
-            access = permissions_map.get(self.module_name, 'none')
+            perms = permissions_map.get(module_name, {})
             
-            if self.required_access == 'edit':
-                return access == 'edit'
-            return access in ['view', 'edit']
+            if request.method in permissions.SAFE_METHODS:
+                return perms.get('view', False)
+            return perms.get('edit', False)
         except Exception:
             return False
 

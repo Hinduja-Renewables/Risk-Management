@@ -42,7 +42,7 @@ const AppSidebar = () => {
       )}
     >
       <div className={clsx(
-        "flex h-20 items-center px-6 gap-3",
+        "flex h-16 items-center px-6 gap-4 border-b border-slate-100 dark:border-slate-800",
         sidebarCollapsed ? "justify-center" : "justify-start"
       )}>
         <button
@@ -54,13 +54,13 @@ const AppSidebar = () => {
         {!sidebarCollapsed && (
           <img
             src={darkMode ? CompanyLogoDark : CompanyLogoLight}
-            alt="Hinduja Renewables"
-            className="h-8 object-contain"
+            alt="HR"
+            className="h-6 object-contain"
           />
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         <div className="space-y-1">
           {filteredMenu.map(item => {
             const Icon = iconMap[item.icon];
@@ -69,17 +69,22 @@ const AppSidebar = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) => clsx(
-                  "flex items-center gap-3 px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200 group",
+                  "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
                   isActive 
-                    ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
+                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
-                <Icon size={20} className={clsx(
-                  "transition-transform duration-300",
-                  !sidebarCollapsed && "group-hover:scale-110"
-                )} />
-                {!sidebarCollapsed && <span>{item.label}</span>}
+                {({ isActive }) => (
+                  <>
+                    <Icon size={18} className={clsx(
+                      "transition-transform duration-300",
+                      isActive ? "text-emerald-600" : "text-slate-400 group-hover:text-slate-600",
+                      !sidebarCollapsed && "group-hover:scale-110"
+                    )} />
+                    {!sidebarCollapsed && <span>{item.label}</span>}
+                  </>
+                )}
               </NavLink>
             );
           })}
@@ -95,17 +100,22 @@ const AppSidebar = () => {
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) => clsx(
-                    "flex items-center gap-3 px-4 py-2 rounded-md text-[13px] font-semibold transition-all duration-200 group",
+                    "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
                     isActive 
-                      ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"
+                      ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                   )}
                 >
-                  <Icon size={20} className={clsx(
-                    "transition-transform duration-300",
-                    !sidebarCollapsed && "group-hover:scale-110"
-                  )} />
-                  {!sidebarCollapsed && <span>{item.label}</span>}
+                  {({ isActive }) => (
+                    <>
+                      <Icon size={18} className={clsx(
+                        "transition-transform duration-300",
+                        isActive ? "text-emerald-600" : "text-slate-400 group-hover:text-slate-600",
+                        !sidebarCollapsed && "group-hover:scale-110"
+                      )} />
+                      {!sidebarCollapsed && <span>{item.label}</span>}
+                    </>
+                  )}
                 </NavLink>
               );
             })}
@@ -114,6 +124,18 @@ const AppSidebar = () => {
       </nav>
 
 
+      <div className={clsx(
+        "p-4 border-t border-slate-100 dark:border-slate-800 transition-all duration-300 bg-slate-50/50 dark:bg-slate-800/30",
+        sidebarCollapsed ? "items-center" : "items-start"
+      )}>
+        <p className={clsx(
+          "text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-tight",
+          sidebarCollapsed && "text-center"
+        )}>
+          {sidebarCollapsed ? "HR ©" : "All rights reserved © Hinduja Renewables"}
+        </p>
+        {!sidebarCollapsed && <p className="text-[8px] font-black text-slate-300 dark:text-slate-600 uppercase mt-1">v1.0.0</p>}
+      </div>
     </aside>
   );
 };

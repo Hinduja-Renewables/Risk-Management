@@ -2,7 +2,8 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project, 
-    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog
+    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
+    ProjectAttachment
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -23,11 +24,34 @@ class DepartmentSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class RoleSerializer(serializers.ModelSerializer):
+    permissions = serializers.JSONField(source='module_permissions', required=False)
+    
     class Meta:
         model = Role
+        fields = ['id', 'name', 'department', 'description', 'permissions', 'module_permissions', 'column_permissions']
+        extra_kwargs = {
+            'department': {'required': False, 'allow_null': True}
+        }
+
+    def create(self, validated_data):
+        if 'department' not in validated_data or validated_data['department'] is None:
+            from risk.models import Department
+            dept = Department.objects.first()
+            if not dept:
+                dept = Department.objects.create(name="Management")
+            validated_data['department'] = dept
+        return super().create(validated_data)
+
+class ProjectAttachmentSerializer(serializers.ModelSerializer):
+    uploaded_by_name = serializers.ReadOnlyField(source='uploaded_by.username')
+    
+    class Meta:
+        model = ProjectAttachment
         fields = '__all__'
 
 class ProjectSerializer(serializers.ModelSerializer):
+    attachments = ProjectAttachmentSerializer(many=True, read_only=True)
+    
     class Meta:
         model = Project
         fields = '__all__'
@@ -40,6 +64,77 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = '__all__'
+
+    def create(self, validated_data):
+        request = self.context.get('request')
+        
+        def get_field(field_name, default=''):
+            if not request:
+                return default
+            try:
+                if hasattr(request, 'data') and isinstance(request.data, dict):
+                    return request.data.get(field_name, default)
+            except:
+                pass
+            if hasattr(request, 'POST'):
+                return request.POST.get(field_name, default)
+            return default
+            
+        username = get_field('username', None)
+        email = get_field('email', '')
+        first_name = get_field('first_name', '')
+        last_name = get_field('last_name', '')
+        
+        if not username:
+            raise serializers.ValidationError({'username': 'This field is required.'})
+            
+        from django.contrib.auth.models import User
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name
+            }
+        )
+        if created:
+            user.set_password('password123')
+            user.save()
+            
+        from risk.models import UserProfile
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        
+        for attr, value in validated_data.items():
+            setattr(profile, attr, value)
+        profile.save()
+        return profile
+
+    def update(self, instance, validated_data):
+        request = self.context.get('request')
+        
+        def get_field(field_name, default=None):
+            if not request:
+                return default
+            try:
+                if hasattr(request, 'data') and isinstance(request.data, dict):
+                    return request.data.get(field_name, default)
+            except:
+                pass
+            if hasattr(request, 'POST'):
+                return request.POST.get(field_name, default)
+            return default
+            
+        user = instance.user
+        email = get_field('email')
+        first_name = get_field('first_name')
+        last_name = get_field('last_name')
+        
+        if email is not None: user.email = email
+        if first_name is not None: user.first_name = first_name
+        if last_name is not None: user.last_name = last_name
+        user.save()
+            
+        return super().update(instance, validated_data)
 
 class SubRiskSerializer(serializers.ModelSerializer):
     class Meta:
@@ -66,4 +161,18 @@ class RiskEntrySerializer(serializers.ModelSerializer):
 class RiskSnapshotSerializer(serializers.ModelSerializer):
     class Meta:
         model = RiskSnapshot
+        fields = '__all__'
+
+class NotificationTriggerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NotificationTrigger
+        fields = '__all__'
+
+class NotificationSettingSerializer(serializers.ModelSerializer):
+    project_details = ProjectSerializer(source='project', read_only=True)
+    trigger_details = NotificationTriggerSerializer(source='triggers', many=True, read_only=True)
+    recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
+    
+    class Meta:
+        model = NotificationSetting
         fields = '__all__'

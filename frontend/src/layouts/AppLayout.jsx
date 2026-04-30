@@ -10,7 +10,7 @@ const AppLayout = () => (
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader />
         <MobileNav />
-        <main className="mx-auto w-full flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+        <main className="mx-auto w-full flex-1 overflow-y-auto overscroll-contain px-8 py-8">
           <Outlet />
         </main>
       </div>

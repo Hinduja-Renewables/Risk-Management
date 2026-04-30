@@ -46,6 +46,14 @@ const AuthProvider = ({ children }) => {
         return res.data;
     };
 
+    const loginWithTokens = useCallback(async (newTokens) => {
+        setTokens(newTokens);
+        localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
+        axios.defaults.headers.common['Authorization'] = `Bearer ${newTokens.access}`;
+        await fetchMe(newTokens.access);
+    }, [fetchMe]);
+
+
     const logout = useCallback(() => {
         setTokens(null);
         setUser(null);
@@ -80,7 +88,9 @@ const AuthProvider = ({ children }) => {
         loading,
         isAuthenticated: !!tokens?.access,
         login,
+        loginWithTokens,
         logout,
+
         refreshUser,
         canView,
         canEdit,

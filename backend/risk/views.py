@@ -1,18 +1,29 @@
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, views
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Avg, Count
+from django.contrib.auth.models import User
+from rest_framework_simplejwt.tokens import RefreshToken
+import requests
+from decouple import config
+from .auth_utils import acquire_token_by_auth_code, get_auth_url
+
+
 from .models import (
     Department, Role, UserProfile, Project, 
-    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog
+    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
+    ProjectAttachment
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
     ProjectSerializer, RiskCategorySerializer, SubRiskSerializer,
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
-    AuditLogSerializer
+    AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
+    ProjectAttachmentSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess
+from .email_utils import notify_risk_creation, notify_project_change
+
 
 def create_audit_log(user, action, module, details, request=None):
     ip = None
@@ -34,35 +45,42 @@ def create_audit_log(user, action, module, details, request=None):
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
     
     def get_queryset(self):
         if self.request.user.is_superuser:
             return AuditLog.objects.all()
         return AuditLog.objects.filter(user=self.request.user)
+    
+    module_name = 'audit_logs'
 
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'departments'
 
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
     serializer_class = RoleSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'roles'
 
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
     serializer_class = ProjectSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'projects'
 
     def perform_create(self, serializer):
         project = serializer.save()
         create_audit_log(self.request.user, "CREATE", "Project", f"Created project: {project.name}", self.request)
+        notify_project_change(project, "created")
 
     def perform_update(self, serializer):
         project = serializer.save()
         create_audit_log(self.request.user, "UPDATE", "Project", f"Updated project: {project.name}", self.request)
+        notify_project_change(project, "updated")
     
     def perform_destroy(self, instance):
         name = instance.name
@@ -72,8 +90,28 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.is_superuser:
-            return Project.objects.all()
-        return Project.objects.filter(assigned_users__user=user)
+            return Project.objects.all().prefetch_related('attachments')
+        return Project.objects.filter(assigned_users__user=user).prefetch_related('attachments')
+
+class ProjectAttachmentViewSet(viewsets.ModelViewSet):
+    queryset = ProjectAttachment.objects.all()
+    serializer_class = ProjectAttachmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def perform_create(self, serializer):
+        attachment = serializer.save(uploaded_by=self.request.user)
+        create_audit_log(
+            self.request.user, 
+            "UPLOAD", 
+            "Project", 
+            f"Uploaded file '{attachment.filename}' to project {attachment.project.code}", 
+            self.request
+        )
+
+    def perform_destroy(self, instance):
+        details = f"Deleted file '{instance.filename}' from project {instance.project.code}"
+        create_audit_log(self.request.user, "DELETE", "Project", details, self.request)
+        instance.delete()
 
 class RiskCategoryViewSet(viewsets.ModelViewSet):
     queryset = RiskCategory.objects.all().order_by('display_order')
@@ -87,7 +125,8 @@ class SubRiskViewSet(viewsets.ModelViewSet):
 
 class RiskEntryViewSet(viewsets.ModelViewSet):
     serializer_class = RiskEntrySerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'projects' # Risks are part of projects in this app
     filterset_fields = ['project', 'sub_risk__category']
 
     def get_queryset(self):
@@ -106,20 +145,57 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         risk = serializer.save(updated_by=self.request.user)
         create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+        notify_risk_creation(risk)
+
 
     def perform_update(self, serializer):
         risk = serializer.save(updated_by=self.request.user)
         create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+        notify_risk_creation(risk) # Send notification on update as well
     
     def perform_destroy(self, instance):
         details = f"Deleted risk for project {instance.project.code}: {instance.sub_risk.name}"
         instance.delete()
         create_audit_log(self.request.user, "DELETE", "Risk", details, self.request)
 
+class NotificationTriggerViewSet(viewsets.ModelViewSet):
+    queryset = NotificationTrigger.objects.all()
+    serializer_class = NotificationTriggerSerializer
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'notifications'
+
+class NotificationSettingViewSet(viewsets.ModelViewSet):
+    queryset = NotificationSetting.objects.all()
+    serializer_class = NotificationSettingSerializer
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'notifications'
+
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        create_audit_log(self.request.user, "CREATE", "Notification", f"Created notification rule: {instance}", self.request)
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        create_audit_log(self.request.user, "UPDATE", "Notification", f"Updated notification rule: {instance}", self.request)
+
+    def perform_destroy(self, instance):
+        name = str(instance)
+        instance.delete()
+        create_audit_log(self.request.user, "DELETE", "Notification", f"Deleted notification rule: {name}", self.request)
+
+class UserViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = User.objects.all()
+    serializer_class = UserSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
 class UserProfileViewSet(viewsets.ModelViewSet):
     queryset = UserProfile.objects.all()
     serializer_class = UserProfileSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def perform_destroy(self, instance):
+        user = instance.user
+        user.delete()
 
     @action(detail=False, methods=['get', 'patch'])
     def me(self, request):
@@ -162,11 +238,12 @@ class DashboardViewSet(viewsets.ViewSet):
             high_count = entries.filter(risk_score__gte=15).count()
             med_count = entries.filter(risk_score__lt=15, risk_score__gte=8).count()
             
-            # Simple rating logic
+            # Proper rating logic matching 4-level color scale
             rating = 'Low'
-            if avg_score >= 15: rating = 'Critical'
-            elif avg_score >= 10: rating = 'High'
-            elif avg_score >= 5: rating = 'Medium'
+            if avg_score >= 20: rating = 'Critical'
+            elif avg_score >= 13: rating = 'High'
+            elif avg_score >= 7: rating = 'Medium'
+
 
             portfolio_summary.append({
                 'id': p.id,
@@ -200,3 +277,99 @@ class DashboardViewSet(viewsets.ViewSet):
             'portfolio_summary': portfolio_summary,
             'category_intensity': category_intensity
         })
+
+
+class AzureLoginView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        code = request.query_params.get('code')
+        if not code:
+            # Redirect to Microsoft login
+            auth_url = get_auth_url()
+            return Response({"auth_url": auth_url})
+        
+        # Handle the callback from Azure
+        result = acquire_token_by_auth_code(code)
+        if "error" in result:
+            return Response({"error": result.get("error_description")}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Get user info from Microsoft Graph
+        access_token = result.get("access_token")
+        graph_response = requests.get(
+            "https://graph.microsoft.com/v1.0/me",
+            headers={"Authorization": f"Bearer {access_token}"}
+        )
+        
+        if graph_response.status_code != 200:
+            return Response({"error": "Failed to fetch user info from Microsoft"}, status=status.HTTP_400_BAD_REQUEST)
+
+        user_data = graph_response.json()
+        email = user_data.get("mail") or user_data.get("userPrincipalName")
+        username = email.split('@')[0] if email else user_data.get("id")
+
+        # Create or update user
+        user, created = User.objects.get_or_create(email=email, defaults={'username': username})
+        if created:
+            user.first_name = user_data.get("givenName", "")
+            user.last_name = user_data.get("surname", "")
+            user.save()
+
+        # Generate JWT tokens
+        refresh = RefreshToken.for_user(user)
+        
+        # In a real app, you'd redirect back to the frontend with the tokens
+        # For now, let's assume the frontend is at / and we pass tokens in fragment or query
+        frontend_url = config('FRONTEND_URL', default='http://localhost:5173')
+        redirect_url = f"{frontend_url}/login?access={str(refresh.access_token)}&refresh={str(refresh)}"
+        
+        from django.shortcuts import redirect
+        return redirect(redirect_url)
+
+
+    def post(self, request):
+        code = request.data.get('code')
+        if not code:
+            return Response({"error": "No code provided"}, status=status.HTTP_400_BAD_REQUEST)
+
+        result = acquire_token_by_auth_code(code)
+        
+        if "error" in result:
+            return Response({"error": result.get("error_description")}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Get user info from Microsoft Graph
+        access_token = result.get("access_token")
+        graph_response = requests.get(
+            "https://graph.microsoft.com/v1.0/me",
+            headers={"Authorization": f"Bearer {access_token}"}
+        )
+        
+        if graph_response.status_code != 200:
+            return Response({"error": "Failed to fetch user info from Microsoft"}, status=status.HTTP_400_BAD_REQUEST)
+
+        user_data = graph_response.json()
+        email = user_data.get("mail") or user_data.get("userPrincipalName")
+        username = email.split('@')[0] if email else user_data.get("id")
+
+        # Create or update user
+        user, created = User.objects.get_or_create(email=email, defaults={'username': username})
+        if created:
+            user.first_name = user_data.get("givenName", "")
+            user.last_name = user_data.get("surname", "")
+            user.save()
+
+        # Generate JWT tokens
+        refresh = RefreshToken.for_user(user)
+        
+        return Response({
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+            }
+        })
+

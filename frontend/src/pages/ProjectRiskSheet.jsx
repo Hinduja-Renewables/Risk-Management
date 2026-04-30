@@ -5,9 +5,46 @@ import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { Edit2, Trash2, X, ChevronRight, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Edit2, Trash2, X, ChevronRight, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
+
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
+    const themes = {
+      rose: { bg: 'bg-[#fef2f2]', icon: 'text-[#ef4444]' },
+      emerald: { bg: 'bg-[#f0fdf4]', icon: 'text-[#10b981]' },
+      blue: { bg: 'bg-[#eff6ff]', icon: 'text-[#3b82f6]' },
+      amber: { bg: 'bg-[#fffbeb]', icon: 'text-[#f59e0b]' },
+      indigo: { bg: 'bg-[#eef2ff]', icon: 'text-[#6366f1]' },
+    };
+    const style = themes[theme] || themes.rose;
+  
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[130px] relative transition-all duration-300">
+        <div className="flex justify-between items-start mb-1">
+          <h4 className="text-[14px] font-normal text-[#64748b] leading-[1.3] max-w-[140px] pt-1">
+            {label}
+          </h4>
+          {Icon && (
+            <div className={clsx("p-2.5 rounded-[12px] shrink-0", style.bg, style.icon)}>
+              <Icon size={18} strokeWidth={2.5} />
+            </div>
+          )}
+        </div>
+        
+        <div className="mt-auto">
+          <p className="text-[28px] font-bold text-[#1e293b] dark:text-white leading-none mb-2">
+            {value}
+          </p>
+          {sub && (
+            <p className="text-[12px] font-medium text-[#065f46] truncate">
+              {sub}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  };
 
 const RiskHeatmap = ({ risks }) => {
     // Initialize 5x5 grid
@@ -21,10 +58,12 @@ const RiskHeatmap = ({ risks }) => {
 
     const getColor = (l, i) => {
         const score = (l + 1) * (i + 1);
-        if (score >= 15) return 'bg-red-500 text-white';
-        if (score >= 8) return 'bg-amber-500 text-slate-900';
+        if (score >= 20) return 'bg-rose-600 text-white';
+        if (score >= 13) return 'bg-red-500 text-white';
+        if (score >= 7) return 'bg-amber-500 text-slate-900';
         return 'bg-emerald-500 text-white';
     };
+
 
     return (
         <div className="flex flex-col items-center p-6">
@@ -46,8 +85,8 @@ const RiskHeatmap = ({ risks }) => {
                                 <div 
                                     key={i} 
                                     className={clsx(
-                                        "aspect-square flex flex-col items-center justify-center font-black rounded-sm transition-all shadow-sm border border-slate-100",
-                                        count > 0 ? getColor(l-1, i-1) : 'bg-slate-50 text-slate-300 opacity-40'
+                                        "aspect-square flex flex-col items-center justify-center font-black rounded-sm transition-all shadow-sm border border-slate-100 dark:border-slate-800",
+                                        count > 0 ? getColor(l-1, i-1) : 'bg-slate-50 dark:bg-slate-800 text-slate-300 dark:text-slate-600 opacity-40'
                                     )}
                                 >
                                     <span className="text-lg">{count}</span>
@@ -59,10 +98,12 @@ const RiskHeatmap = ({ risks }) => {
                 ))}
             </div>
             <div className="flex gap-4 mt-6 text-[9px] font-bold uppercase tracking-wider">
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (1-7)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded-sm"></div> Medium (8-14)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-500 rounded-sm"></div> High (15-25)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (1-6)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded-sm"></div> Medium (7-12)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-500 rounded-sm"></div> High (13-19)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-rose-600 rounded-sm"></div> Critical (20-25)</div>
             </div>
+
         </div>
     );
 };
@@ -79,7 +120,9 @@ const ProjectRiskSheet = () => {
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [riskFormData, setRiskFormData] = useState({});
     const [saving, setSaving] = useState(false);
+    const [uploading, setUploading] = useState(false);
     const [riskView, setRiskView] = useState('table');
+    const [viewerUrl, setViewerUrl] = useState(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -143,6 +186,40 @@ const ProjectRiskSheet = () => {
             setSaving(false);
         }
     };
+    
+    const handleFileUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('filename', file.name);
+        formData.append('project', id);
+
+        setUploading(true);
+        try {
+            await axios.post('/api/project-attachments/', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            pushToast({ type: 'success', title: 'Uploaded', message: 'File attached successfully.' });
+            fetchData();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to upload file.' });
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const handleDeleteAttachment = async (attachId) => {
+        if (!window.confirm("Delete this attachment?")) return;
+        try {
+            await axios.delete(`/api/project-attachments/${attachId}/`);
+            pushToast({ type: 'success', title: 'Deleted', message: 'Attachment removed.' });
+            fetchData();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to delete attachment.' });
+        }
+    };
 
     const openAddModal = () => {
         setRiskFormData({
@@ -177,10 +254,12 @@ const ProjectRiskSheet = () => {
 
     const getScoreBadge = (score) => {
         const s = Number(score);
-        if (s >= 15) return "bg-red-100 text-red-700 border-red-200";
-        if (s >= 8) return "bg-amber-100 text-amber-700 border-amber-200";
-        return "bg-emerald-100 text-emerald-700 border-emerald-200";
+        if (s >= 20) return "bg-rose-600 text-white border-rose-700 shadow-sm shadow-rose-200";
+        if (s >= 13) return "bg-red-500 text-white border-red-600 shadow-sm shadow-red-200";
+        if (s >= 7) return "bg-amber-500 text-white border-amber-600 shadow-sm shadow-amber-200";
+        return "bg-emerald-500 text-white border-emerald-600 shadow-sm shadow-emerald-200";
     };
+
 
     const getTrendIcon = (trend) => {
         switch (trend) {
@@ -198,7 +277,8 @@ const ProjectRiskSheet = () => {
     };
 
     return (
-        <div className="space-y-6 animate-slide-in">
+        <>
+        <div className="space-y-4 animate-slide-in">
             <PageTitleBar 
                 title={project.name}
                 subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
@@ -213,128 +293,146 @@ const ProjectRiskSheet = () => {
             />
 
             {/* Project Stats Banner */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                    { label: 'Current Stage', value: project.stage, color: 'text-blue-600' },
-                    { label: 'Technology', value: project.technology || 'N/A', color: 'text-slate-600' },
-                    { label: 'Assessment Date', value: project.assessment_date || 'Pending', color: 'text-slate-600' },
-                    { label: 'Next Review', value: project.next_review_date || 'TBD', color: 'text-slate-600' },
-                ].map((stat, i) => (
-                    <div key={i} className="bg-white p-4 rounded-md border border-slate-200 shadow-sm">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{stat.label}</p>
-                        <p className={clsx("text-sm font-bold truncate", stat.color)}>{stat.value}</p>
-                    </div>
-                ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard 
+                    label="Current Stage" 
+                    value={project.stage || 'Pipeline'} 
+                    sub="Operational Status"
+                    icon={TrendingUp}
+                    theme="blue"
+                />
+                <KpiCard 
+                    label="Technology" 
+                    value={project.technology || 'Solar'} 
+                    sub="Generation Type"
+                    icon={Plus}
+                    theme="amber"
+                />
+                <KpiCard 
+                    label="Assessment Date" 
+                    value={project.assessment_date || 'Pending'} 
+                    sub="Last risk audit"
+                    icon={AlertCircle}
+                    theme="indigo"
+                />
+                <KpiCard 
+                    label="Next Review" 
+                    value={project.next_review_date || 'TBD'} 
+                    sub="Upcoming oversight"
+                    icon={ChevronRight}
+                    theme="emerald"
+                />
             </div>
 
-            <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
-                <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                    <div>
-                        <h3 className="text-sm font-bold text-slate-900">Risk Matrix Data</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Detailed risk assessments and controls</p>
-                    </div>
-                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+            <SectionCard 
+                noPadding={true}
+                title="Risk Matrix Data"
+                rightNode={
+                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                         <button 
                             onClick={() => setRiskView('table')}
-                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", riskView === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                         >
                             Table
                         </button>
                         <button 
                             onClick={() => setRiskView('viz')}
-                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", riskView === 'viz' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400')}
+                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                         >
                             Heatmap
                         </button>
                     </div>
-                </div>
+                }
+                className="border border-slate-200 shadow-sm rounded-md overflow-hidden"
+            >
 
                 {riskView === 'viz' ? (
                     <RiskHeatmap risks={risks} />
                 ) : (
-                    <div className="max-h-[500px] overflow-y-auto overflow-x-auto">
+                    <div className="overflow-x-auto">
                         <table className="w-full text-[11px] border-collapse">
                             <thead>
-                                <tr className="bg-slate-900 text-white text-[10px]">
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-left font-bold uppercase tracking-wider w-40 pl-4">Sub-Risk</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-left font-bold uppercase tracking-wider">Risk Description</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-center font-bold uppercase tracking-wider w-20">L × I</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-center font-bold uppercase tracking-wider w-20">Score</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-center font-bold uppercase tracking-wider w-16">Trend</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-left font-bold uppercase tracking-wider">Mitigation Action</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-left font-bold uppercase tracking-wider w-32">Owner</th>
-                                    <th className="sticky top-0 bg-slate-900 z-10 p-2 py-1.5 text-center font-bold uppercase tracking-wider w-24 pr-4">Actions</th>
+                                <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px]">
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-48">Sub-Risk</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Risk Description</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20">L × I</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20">Score</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">Trend</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Mitigation Action</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-32">Owner</th>
+                                    <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-24 pr-5">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {categories.map(cat => {
                                     const catRisks = getRisksByCategory(cat.id);
                                     if (catRisks.length === 0) return null;
 
                                     return (
                                         <React.Fragment key={cat.id}>
-                                            <tr className="bg-slate-50/80">
-                                                <td colSpan={8} className="p-2 py-1 px-4 font-black text-[9px] uppercase tracking-[0.2em] text-slate-500 border-y border-slate-100">
+                                            <tr className="bg-slate-50/80 dark:bg-slate-800/50">
+                                                <td colSpan={8} className="py-1 px-4 font-black text-[9px] uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 border-y border-slate-100 dark:border-slate-800">
                                                     {cat.name}
                                                 </td>
                                             </tr>
                                             {catRisks.map((risk, idx) => (
-                                                <tr key={risk.id} className={`hover:bg-blue-50/30 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}`}>
-                                                    <td className="py-1.5 px-4 font-bold text-slate-900 align-top pl-4">
+                                                <tr key={risk.id} className={clsx(
+                                                    "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
+                                                    idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
+                                                )}>
+                                                    <td className="py-2 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
                                                         {risk.sub_risk_details.name}
                                                     </td>
-                                                    <td className="py-1.5 px-4 text-slate-600 leading-relaxed align-top">
+                                                    <td className="py-2 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
                                                         {risk.description}
                                                         {risk.justification && (
-                                                            <div className="mt-1 p-1.5 bg-slate-50 rounded-sm text-[10px] italic border-l-2 border-slate-200">
+                                                            <div className="mt-1 p-1.5 bg-slate-50 dark:bg-slate-800/50 rounded-sm text-[10px] italic border-l-2 border-slate-200 dark:border-slate-700 leading-normal">
                                                                 {risk.justification}
                                                             </div>
                                                         )}
                                                     </td>
-                                                    <td className="py-1.5 px-4 text-center align-top">
-                                                        <div className="inline-flex flex-col gap-1">
-                                                            <span className="font-bold text-slate-900">{risk.likelihood} × {risk.impact}</span>
-                                                            <span className="text-[9px] text-slate-400 font-bold uppercase">w: {risk.weightage}</span>
+                                                    <td className="py-2 px-4 text-center align-top whitespace-nowrap">
+                                                        <div className="flex flex-col">
+                                                            <span className="font-bold text-slate-900 dark:text-slate-100 leading-tight">{risk.likelihood} × {risk.impact}</span>
+                                                            <span className="text-[9px] text-slate-400 font-bold uppercase mt-1">w: {risk.weightage}</span>
                                                         </div>
                                                     </td>
-                                                    <td className="py-1.5 px-4 text-center align-top">
+                                                    <td className="py-2 px-4 text-center align-top">
                                                         <span className={clsx(
-                                                            "inline-block px-2 py-0.5 rounded-sm font-black text-xs border shadow-sm",
+                                                            "inline-block px-2 py-0.5 rounded-sm font-black text-[10px] border",
                                                             getScoreBadge(risk.risk_score)
                                                         )}>
                                                             {Number(risk.risk_score).toFixed(1)}
                                                         </span>
                                                     </td>
-                                                    <td className="py-1.5 px-4 text-center align-top">
-                                                        <div className="inline-flex h-6 w-6 items-center justify-center bg-slate-50 rounded-sm">
-                                                            {getTrendIcon(risk.trend)}
-                                                        </div>
+                                                    <td className="py-2 px-4 text-center align-top">
+                                                        {getTrendIcon(risk.trend)}
                                                     </td>
-                                                    <td className="py-1.5 px-4 align-top">
-                                                        <p className="text-blue-700 font-bold leading-relaxed">{risk.mitigation_action}</p>
+                                                    <td className="py-2 px-4 align-top">
+                                                        <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action}</p>
                                                         {risk.existing_control && (
-                                                            <p className="mt-1 text-[10px] text-slate-400 font-medium">Control: {risk.existing_control}</p>
+                                                            <p className="mt-1 text-[10px] text-slate-400 font-medium leading-normal">Control: {risk.existing_control}</p>
                                                         )}
                                                     </td>
-                                                    <td className="py-1.5 px-4 align-top">
+                                                    <td className="py-2 px-4 align-top">
                                                         <div className="flex items-center gap-2">
-                                                            <div className="h-6 w-6 rounded-sm bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 uppercase">
+                                                            <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase shrink-0">
                                                                 {risk.owner?.[0] || 'U'}
                                                             </div>
-                                                            <span className="font-bold text-slate-700 truncate max-w-[80px]">{risk.owner}</span>
+                                                            <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[11px]">{risk.owner}</span>
                                                         </div>
                                                     </td>
-                                                    <td className="py-1.5 px-4 text-center align-top pr-4">
+                                                    <td className="py-2 px-4 text-center align-top pr-5">
                                                         <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                             <button 
                                                                 onClick={() => openEditModal(risk)}
-                                                                className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                                                                className="p-1 text-slate-400 hover:text-blue-600 transition"
                                                             >
                                                                 <Edit2 size={14} />
                                                             </button>
                                                             <button 
                                                                 onClick={() => handleDeleteRisk(risk.id)}
-                                                                className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                                                                className="p-1 text-slate-400 hover:text-red-600 transition"
                                                             >
                                                                 <Trash2 size={14} />
                                                             </button>
@@ -351,13 +449,71 @@ const ProjectRiskSheet = () => {
                 )}
             </SectionCard>
 
+            <SectionCard 
+                title="Project Attachments"
+                subtitle="Supporting documents and evidence"
+                rightNode={
+                    <label className="btn-primary flex items-center gap-2 cursor-pointer text-xs py-1.5 px-3">
+                        {uploading ? (
+                            <div className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                            <Plus size={14} />
+                        )}
+                        <span>{uploading ? 'Uploading...' : 'Attach File'}</span>
+                        <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
+                    </label>
+                }
+                className="border border-slate-200 shadow-sm rounded-md"
+            >
+                {project.attachments?.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-8 text-slate-400">
+                        <Paperclip size={24} className="mb-2 opacity-20" />
+                        <p className="text-[10px] font-bold uppercase tracking-widest">No attachments yet</p>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {project.attachments?.map(file => (
+                            <div key={file.id} className="group flex items-center gap-3 p-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-white dark:hover:bg-slate-800 hover:border-blue-200 dark:hover:border-blue-500/30 hover:shadow-sm transition-all">
+                                <div className="h-8 w-8 rounded-md bg-blue-100 dark:bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                                    <FileText size={16} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-[11px] font-black text-slate-900 dark:text-white truncate" title={file.filename}>
+                                        {file.filename}
+                                    </p>
+                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tight">
+                                        {new Date(file.uploaded_at).toLocaleDateString()} • {file.uploaded_by_name}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button 
+                                        onClick={() => setViewerUrl(file.file)}
+                                        className="p-1.5 text-slate-400 hover:text-blue-600 transition"
+                                        title="View File"
+                                    >
+                                        <ExternalLink size={14} />
+                                    </button>
+                                    <button 
+                                        onClick={() => handleDeleteAttachment(file.id)}
+                                        className="p-1.5 text-slate-400 hover:text-red-600 transition"
+                                        title="Delete"
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </SectionCard>
+
             {/* Modals remain structurally similar but with pretty UI updates */}
             {(editingRisk || isAddModalOpen) && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-300">
-                    <div className="w-full max-w-2xl bg-white rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300">
-                        <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300">
+                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
+                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
                                 <p className="text-xs text-slate-500 mt-1">{editingRisk ? editingRisk.sub_risk_details.name : 'Select a taxonomy sub-risk to begin'}</p>
                             </div>
                             <button onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
@@ -480,6 +636,45 @@ const ProjectRiskSheet = () => {
                 </div>
             )}
         </div>
+
+        {/* File Viewer Modal */}
+        {viewerUrl && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-300">
+                <div className="w-full h-full max-w-6xl bg-white dark:bg-slate-900 rounded-lg shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-300 border border-slate-200 dark:border-slate-800">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
+                        <div className="flex items-center gap-3">
+                            <div className="h-8 w-8 rounded-md bg-blue-50 flex items-center justify-center text-blue-600">
+                                <FileText size={18} />
+                            </div>
+                            <h3 className="font-bold text-slate-900">Document Viewer</h3>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <a 
+                                href={viewerUrl} 
+                                download 
+                                className="btn-secondary py-1.5 px-3 flex items-center gap-2 text-xs"
+                            >
+                                <Download size={14} /> Download
+                            </a>
+                            <button 
+                                onClick={() => setViewerUrl(null)} 
+                                className="p-2 hover:bg-slate-100 rounded-md transition"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="flex-1 bg-slate-100 p-2">
+                        <iframe 
+                            src={`${viewerUrl}#toolbar=1&navpanes=0&scrollbar=1`}
+                            className="w-full h-full rounded border border-slate-200 bg-white"
+                            title="PDF Viewer"
+                        />
+                    </div>
+                </div>
+            </div>
+        )}
+        </>
     );
 };
 

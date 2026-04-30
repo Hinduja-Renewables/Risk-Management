@@ -1,4 +1,5 @@
 import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
+import clsx from 'clsx';
 
 const SectionCard = ({
   title,
@@ -9,30 +10,36 @@ const SectionCard = ({
   isExpanded = true,
   onToggle,
   isCompleted = false,
+  noPadding = false,
 }) => (
   <section className={`panel flex flex-col ${className}`}>
-    <div
-      className={`panel-heading flex items-center justify-between gap-2 ${
-        isCollapsible ? 'cursor-pointer select-none transition-colors hover:bg-slate-100 dark:hover:bg-slate-800' : ''
-      }`}
-      onClick={isCollapsible ? onToggle : undefined}
-    >
-      <div className="flex items-center gap-2">
-        {isCollapsible && isCompleted && <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />}
-        <div>
-          <h2 className="text-[13px] font-semibold text-enterprise-text">{title}</h2>
+    {(title || rightNode || isCollapsible) && (
+      <div
+        className={clsx(
+          "panel-heading flex items-center justify-between gap-2",
+          isCollapsible && "cursor-pointer select-none transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+        )}
+        onClick={isCollapsible ? onToggle : undefined}
+      >
+        <div className="flex items-center gap-2">
+          {isCollapsible && isCompleted && <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />}
+          {title && (
+            <div>
+              <h2 className="text-[11px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">{title}</h2>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          {rightNode ? <div className="text-[10px]" onClick={(e) => isCollapsible && e.stopPropagation()}>{rightNode}</div> : null}
+          {isCollapsible ? (
+            <button type="button" className="text-slate-400 hover:text-slate-900 transition-transform">
+              {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+          ) : null}
         </div>
       </div>
-      <div className="flex items-center gap-3">
-        {rightNode ? <div onClick={(e) => isCollapsible && e.stopPropagation()}>{rightNode}</div> : null}
-        {isCollapsible ? (
-          <button type="button" className="text-enterprise-muted hover:text-enterprise-text transition-transform">
-            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-        ) : null}
-      </div>
-    </div>
-    {(!isCollapsible || isExpanded) && <div className="p-3 pb-0 flex-1 flex flex-col">{children}</div>}
+    )}
+    {(!isCollapsible || isExpanded) && <div className={clsx("flex-1 flex flex-col", !noPadding && "p-3")}>{children}</div>}
   </section>
 );
 
