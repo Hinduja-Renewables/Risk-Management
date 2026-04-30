@@ -16,8 +16,10 @@ class HasModuleAccess(permissions.BasePermission):
         try:
             profile = request.user.profile
             role = profile.role
+            
+            # If no role is assigned, allow viewing (SAFE_METHODS) but deny editing
             if not role:
-                return False
+                return request.method in permissions.SAFE_METHODS
                 
             # Permissions are stored in role.module_permissions as { "module": {"view": true, "edit": true} }
             permissions_map = role.module_permissions
@@ -27,7 +29,8 @@ class HasModuleAccess(permissions.BasePermission):
                 return perms.get('view', False)
             return perms.get('edit', False)
         except Exception:
-            return False
+            # Fallback for users without profiles or other errors
+            return request.method in permissions.SAFE_METHODS
 
 class HasColumnAccess(permissions.BasePermission):
     """
