@@ -100,7 +100,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
                     }
                 )
                 if created:
-                    user.set_password('password123')
+                    user.set_unusable_password()
                     user.save()
             
             from risk.models import UserProfile

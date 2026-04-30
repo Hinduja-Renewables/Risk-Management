@@ -413,17 +413,10 @@ class CheckUserView(views.APIView):
         user = User.objects.filter(email=identifier).first() or User.objects.filter(username=identifier).first()
         
         if not user:
-            # For this specific requirement, if the user doesn't exist, we might want to return False
-            # so the frontend knows they are "new" in the sense of not being in DB at all?
-            # Or should we assume they MUST be in DB (added by admin) but just don't have a password?
-            # Let's return exists: False and see if the frontend should handle creation.
-            # Actually, the user said "for new users it will create a password creation prompt".
-            # This implies we might want to create the user if they don't exist?
-            # Let's stick to existing users for now to be safe, or ask.
-            # But the prompt says "for new users it will create a password creation prompt".
-            # I will allow creation of a placeholder user if they don't exist, or just return exists=False.
-            # Let's return exists=False and if the frontend wants to proceed, it can call SetPassword which creates them.
             return Response({"exists": False}, status=status.HTTP_200_OK)
+            
+        if not user.is_active:
+            return Response({"error": "Account is disabled. Please contact administrator."}, status=status.HTTP_403_FORBIDDEN)
         
         return Response({
             "exists": True,
