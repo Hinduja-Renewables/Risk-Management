@@ -26,7 +26,9 @@ export const ToastProvider = ({ children }) => {
 
   const pushToast = useCallback(
     ({ type = 'info', title, message, duration = 3200 }) => {
-      const id = crypto.randomUUID();
+      const id = typeof crypto.randomUUID === 'function' 
+        ? crypto.randomUUID() 
+        : Math.random().toString(36).substring(2, 11);
       setToasts((prev) => [...prev, { id, type, title, message }]);
 
       window.setTimeout(() => {
