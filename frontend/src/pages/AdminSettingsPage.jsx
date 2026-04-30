@@ -28,7 +28,7 @@ const AdminSettingsPage = () => {
     };
 
     return (
-        <div className="max-w-6xl mx-auto space-y-4 animate-slide-in">
+        <div className="max-w-6xl mx-auto space-y-4">
             <PageTitleBar 
                 title="System Settings" 
                 subtitle="Configure users, departments, and roles" 

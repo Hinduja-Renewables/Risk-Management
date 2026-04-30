@@ -3,9 +3,11 @@ import axios from 'axios';
 import SectionCard from '../../components/common/SectionCard';
 import { Mail, Plus, Edit2, Trash2, X, Bell, Globe, Briefcase, Zap, Check, Users, User } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
+import { useUi } from '../../contexts/UiContext';
 import clsx from 'clsx';
 
 const AdminNotifications = () => {
+    const { sidebarCollapsed } = useUi();
     const [settings, setSettings] = useState([]);
     const [triggers, setTriggers] = useState([]);
     const [projects, setProjects] = useState([]);
@@ -101,92 +103,94 @@ const AdminNotifications = () => {
         .some(t => t.scope === 'PROJECT');
 
     return (
-        <div className="space-y-4 animate-slide-in pb-6">
-            <SectionCard className="border border-slate-200 shadow-sm rounded-xl overflow-hidden">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/30 dark:bg-slate-800/20">
-                    <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Email Notification Rules</h3>
+        <>
+            <div className="space-y-4 animate-slide-in pb-6">
+                <SectionCard className="border border-slate-200 shadow-sm rounded-xl overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/30 dark:bg-slate-800/20">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Email Notification Rules</h3>
+                        </div>
                     </div>
-                </div>
-                <div className="max-h-[500px] overflow-y-auto overflow-x-auto">
-                    <table className="w-full text-left border-separate border-spacing-0">
-                        <thead>
-                            <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-black uppercase tracking-[0.1em] text-[9px]">
-                                <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
-                                <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Event Triggers</th>
-                                <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Scope</th>
-                                <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {settings.map((setting, idx) => (
-                                <tr key={setting.id} className={clsx(
-                                    "hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors group border-b border-slate-50 dark:border-slate-800",
-                                    idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
-                                )}>
-                                    <td className="p-2 pl-6">
-                                        <div className="flex flex-col">
-                                            {setting.recipient_details?.slice(0, 2).map(r => (
-                                                <div key={r.id} className="flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
-                                                    <div className="w-1 h-1 rounded-full bg-emerald-500" />
-                                                    {r.first_name ? `${r.first_name} ${r.last_name}` : r.username}
-                                                </div>
-                                            ))}
-                                            {setting.recipient_details?.length > 2 && (
-                                                <span className="text-[8px] text-slate-400 font-bold pl-3 italic uppercase tracking-wider">
-                                                    + {setting.recipient_details.length - 2} more
-                                                </span>
-                                            )}
-                                        </div>
-                                    </td>
-                                    <td className="p-2">
-                                        <div className="flex flex-wrap gap-1">
-                                            {setting.trigger_details?.map(trigger => (
-                                                <span key={trigger.id} className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded text-[8px] font-black uppercase tracking-tight shadow-sm">
-                                                    {trigger.name}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </td>
-                                    <td className="p-2">
-                                        {setting.project_details ? (
-                                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                                                <Briefcase size={12} className="text-blue-500" />
-                                                {setting.project_details.code}
-                                            </div>
-                                        ) : (
-                                            <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-400 italic uppercase">
-                                                <Globe size={12} /> Global
-                                            </div>
-                                        )}
-                                    </td>
-                                    <td className="p-2 text-right pr-6">
-                                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                                            <button 
-                                                onClick={() => {
-                                                    setEditingSetting(setting);
-                                                    setFormData({ triggers: setting.triggers, recipients: setting.recipients, project: setting.project || '', is_active: setting.is_active });
-                                                    setIsModalOpen(true);
-                                                }}
-                                                className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition"
-                                            >
-                                                <Edit2 size={12} />
-                                            </button>
-                                            <button onClick={() => handleDelete(setting.id)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition">
-                                                <Trash2 size={12} />
-                                            </button>
-                                        </div>
-                                    </td>
+                    <div className="max-h-[500px] overflow-y-auto overflow-x-auto">
+                        <table className="w-full text-left border-separate border-spacing-0">
+                            <thead>
+                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-black uppercase tracking-[0.1em] text-[9px]">
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Event Triggers</th>
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Scope</th>
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </SectionCard>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                                {settings.map((setting, idx) => (
+                                    <tr key={setting.id} className={clsx(
+                                        "hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors group border-b border-slate-50 dark:border-slate-800",
+                                        idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
+                                    )}>
+                                        <td className="p-2 pl-6">
+                                            <div className="flex flex-col">
+                                                {setting.recipient_details?.slice(0, 2).map(r => (
+                                                    <div key={r.id} className="flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                                                        <div className="w-1 h-1 rounded-full bg-emerald-500" />
+                                                        {r.first_name ? `${r.first_name} ${r.last_name}` : r.username}
+                                                    </div>
+                                                ))}
+                                                {setting.recipient_details?.length > 2 && (
+                                                    <span className="text-[8px] text-slate-400 font-bold pl-3 italic uppercase tracking-wider">
+                                                        + {setting.recipient_details.length - 2} more
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td className="p-2">
+                                            <div className="flex flex-wrap gap-1">
+                                                {setting.trigger_details?.map(trigger => (
+                                                    <span key={trigger.id} className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded text-[8px] font-black uppercase tracking-tight shadow-sm">
+                                                        {trigger.name}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </td>
+                                        <td className="p-2">
+                                            {setting.project_details ? (
+                                                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                                                    <Briefcase size={12} className="text-blue-500" />
+                                                    {setting.project_details.code}
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-400 italic uppercase">
+                                                    <Globe size={12} /> Global
+                                                </div>
+                                            )}
+                                        </td>
+                                        <td className="p-2 text-right pr-6">
+                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
+                                                <button 
+                                                    onClick={() => {
+                                                        setEditingSetting(setting);
+                                                        setFormData({ triggers: setting.triggers, recipients: setting.recipients, project: setting.project || '', is_active: setting.is_active });
+                                                        setIsModalOpen(true);
+                                                    }}
+                                                    className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition"
+                                                >
+                                                    <Edit2 size={12} />
+                                                </button>
+                                                <button onClick={() => handleDelete(setting.id)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition">
+                                                    <Trash2 size={12} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </SectionCard>
+            </div>
 
             {isModalOpen && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-                    <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+                    <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
                         <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center bg-slate-50/50 dark:bg-slate-800/50 relative">
                             <div className="flex-1 text-center">
                                 <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">{editingSetting ? 'Edit Alert Rule' : 'New Notification'}</h2>
@@ -315,7 +319,7 @@ const AdminNotifications = () => {
                     </div>
                 </div>
             )}
-        </div>
+        </>
     );
 };
 

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import SectionCard from '../../components/common/SectionCard';
-import { Building2, Plus, Edit2, Trash2, X } from 'lucide-react';
+import { Building2, Edit2, Trash2, X } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
+import { useUi } from '../../contexts/UiContext';
 import clsx from 'clsx';
 
 const AdminDepartments = () => {
+    const { sidebarCollapsed } = useUi();
     const [departments, setDepartments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -55,67 +57,69 @@ const AdminDepartments = () => {
     };
 
     return (
-        <div className="space-y-6 animate-slide-in">
-            <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                    <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">System Access Directory</h3>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">Manage user provisioning and roles</p>
+        <>
+            <div className="space-y-6 animate-slide-in">
+                <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">System Access Directory</h3>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">Manage user provisioning and roles</p>
+                        </div>
                     </div>
-                </div>
-                <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
-                    <table className="w-full text-left text-xs border-separate border-spacing-0">
-                        <thead>
-                            <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[10px]">
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/3">Department Name</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 w-1/2">Description</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {departments.map((dept, idx) => (
-                                <tr key={dept.id} className={clsx(
-                                    "hover:bg-blue-50/50 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
-                                    idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
-                                )}>
-                                    <td className="py-2.5 px-3 pl-5 font-bold text-slate-900 dark:text-slate-100">
-                                        <div className="flex items-center gap-2">
-                                            <div className="p-1.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md">
-                                                <Building2 size={14} />
-                                            </div>
-                                            {dept.name}
-                                        </div>
-                                    </td>
-                                    <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-medium">
-                                        {dept.description || 'Enterprise Operational Unit'}
-                                    </td>
-                                    <td className="py-1.5 px-3 text-right pr-5">
-                                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <button 
-                                                onClick={() => {
-                                                    setEditingDept(dept);
-                                                    setFormData({ name: dept.name, description: dept.description });
-                                                    setIsModalOpen(true);
-                                                }}
-                                                className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
-                                            >
-                                                <Edit2 size={14} />
-                                            </button>
-                                            <button className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition">
-                                                <Trash2 size={14} />
-                                            </button>
-                                        </div>
-                                    </td>
+                    <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
+                        <table className="w-full text-left text-xs border-separate border-spacing-0">
+                            <thead>
+                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[10px]">
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/3">Department Name</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 w-1/2">Description</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </SectionCard>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                                {departments.map((dept, idx) => (
+                                    <tr key={dept.id} className={clsx(
+                                        "hover:bg-blue-50/50 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
+                                        idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
+                                    )}>
+                                        <td className="py-2.5 px-3 pl-5 font-bold text-slate-900 dark:text-slate-100">
+                                            <div className="flex items-center gap-2">
+                                                <div className="p-1.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md">
+                                                    <Building2 size={14} />
+                                                </div>
+                                                {dept.name}
+                                            </div>
+                                        </td>
+                                        <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-medium">
+                                            {dept.description || 'Enterprise Operational Unit'}
+                                        </td>
+                                        <td className="py-1.5 px-3 text-right pr-5">
+                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <button 
+                                                    onClick={() => {
+                                                        setEditingDept(dept);
+                                                        setFormData({ name: dept.name, description: dept.description });
+                                                        setIsModalOpen(true);
+                                                    }}
+                                                    className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                                                >
+                                                    <Edit2 size={14} />
+                                                </button>
+                                                <button className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition">
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </SectionCard>
+            </div>
 
             {isModalOpen && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-slide-in">
                         <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingDept ? 'Refine Department' : 'New Department'}</h2>
@@ -154,7 +158,7 @@ const AdminDepartments = () => {
                     </div>
                 </div>
             )}
-        </div>
+        </>
     );
 };
 

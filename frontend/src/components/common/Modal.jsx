@@ -8,7 +8,7 @@ const Modal = ({ isOpen, onClose, title, children, widthClass = 'max-w-2xl' }) =
 
   const content = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
       onClick={onClose}

@@ -3,6 +3,7 @@ import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useToast } from '../contexts/ToastContext';
+import { useUi } from '../contexts/UiContext';
 import { Plus, Edit2, Trash2, X, UserPlus, Mail, Briefcase, ShieldCheck } from 'lucide-react';
 import clsx from 'clsx';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -55,6 +56,7 @@ const UserDeptChart = ({ users }) => {
 };
 
 const UserManagementPage = () => {
+    const { sidebarCollapsed } = useUi();
     const [users, setUsers] = useState([]);
     const [roles, setRoles] = useState([]);
     const [depts, setDepts] = useState([]);
@@ -139,125 +141,127 @@ const UserManagementPage = () => {
     if (loading) return <Skeleton className="h-64" />;
 
     return (
-        <div className="space-y-4 animate-slide-in">
-            <SectionCard noPadding className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                    <div>
-                        <h3 className="text-xs font-bold text-slate-900 dark:text-white">System Access Directory</h3>
-                        <p className="text-[9px] text-slate-500 mt-1.5">Manage user provisioning and roles</p>
+        <>
+            <div className="space-y-4 animate-slide-in">
+                <SectionCard noPadding className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div>
+                            <h3 className="text-xs font-bold text-slate-900 dark:text-white">System Access Directory</h3>
+                            <p className="text-[9px] text-slate-500 mt-1.5">Manage user provisioning and roles</p>
+                        </div>
+                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+                            <button 
+                                onClick={() => setUsersView('table')}
+                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                            >
+                                Table
+                            </button>
+                            <button 
+                                onClick={() => setUsersView('viz')}
+                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                            >
+                                Chart
+                            </button>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
-                        <button 
-                            onClick={() => setUsersView('table')}
-                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                        >
-                            Table
-                        </button>
-                        <button 
-                            onClick={() => setUsersView('viz')}
-                            className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", usersView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                        >
-                            Chart
-                        </button>
-                    </div>
-                </div>
 
-                {usersView === 'viz' ? (
-                    <UserDeptChart users={users} />
-                ) : (
-                    <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
-                        <table className="w-full text-left text-xs border-separate border-spacing-0">
-                             <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold uppercase tracking-widest text-[9px]">
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 pl-4">User Identity</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Department</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">System Role</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Projects</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 text-right pr-4">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                {users.map((profile, idx) => (
-                                    <tr key={profile.id} className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/80 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'}`}>
-                                        <td className="py-1 px-3 pl-4">
-                                            <div className="flex items-center gap-2">
-                                                <div className="h-7 w-7 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold text-xs shrink-0">
-                                                    {profile.user?.username?.[0]?.toUpperCase()}
-                                                </div>
-                                                <div className="space-y-0">
-                                                    <p className="font-bold text-slate-900 dark:text-slate-100 text-[13px] capitalize leading-none">{profile.user?.username}</p>
-                                                    <p className="text-slate-400 font-medium flex items-center gap-1 text-[9px] mt-0.5">
-                                                        <Mail size={9} /> {profile.user?.email}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="py-1 px-3">
-                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[9px]">
-                                                <Briefcase size={10} className="text-slate-300" />
-                                                {profile.department_details?.name || 'N/A'}
-                                            </div>
-                                        </td>
-                                        <td className="py-1 px-3">
-                                            <div className="flex items-center gap-2">
-                                                <span className={clsx(
-                                                    "px-1.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest border",
-                                                    profile.role_details?.name === 'Admin' ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
-                                                )}>
-                                                    {profile.role_details?.name || 'Staff'}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td className="py-1 px-3">
-                                            <div className="flex items-center gap-1">
-                                                {profile.assigned_projects?.length > 0 ? (
-                                                    <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase">
-                                                        {profile.assigned_projects.length} Proj
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-slate-400 text-[8px] font-medium italic">None</span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="py-1 px-3 text-right pr-4">
-                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button 
-                                                    onClick={() => { 
-                                                        setEditingUser(profile); 
-                                                        setFormData({ 
-                                                            username: profile.user?.username || '', 
-                                                            email: profile.user?.email || '', 
-                                                            first_name: profile.user?.first_name || '', 
-                                                            last_name: profile.user?.last_name || '', 
-                                                            role: profile.role || '', 
-                                                            department: profile.department || '',
-                                                            assigned_projects: profile.assigned_projects || []
-                                                        });
-                                                        setIsModalOpen(true); 
-                                                    }} 
-                                                    className="p-0.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
-                                                >
-                                                    <Edit2 size={12} />
-                                                </button>
-                                                <button 
-                                                    onClick={() => handleDelete(profile.id)} 
-                                                    className="p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
-                                                >
-                                                    <Trash2 size={12} />
-                                                </button>
-                                            </div>
-                                        </td>
+                    {usersView === 'viz' ? (
+                        <UserDeptChart users={users} />
+                    ) : (
+                        <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
+                            <table className="w-full text-left text-xs border-separate border-spacing-0">
+                                 <thead>
+                                    <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold uppercase tracking-widest text-[9px]">
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 pl-4">User Identity</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Department</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">System Role</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Projects</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 text-right pr-4">Actions</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </SectionCard>
+                                </thead>
+                                <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+                                    {users.map((profile, idx) => (
+                                        <tr key={profile.id} className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/80 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'}`}>
+                                            <td className="py-1 px-3 pl-4">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="h-7 w-7 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold text-xs shrink-0">
+                                                        {profile.user?.username?.[0]?.toUpperCase()}
+                                                    </div>
+                                                    <div className="space-y-0">
+                                                        <p className="font-bold text-slate-900 dark:text-slate-100 text-[13px] capitalize leading-none">{profile.user?.username}</p>
+                                                        <p className="text-slate-400 font-medium flex items-center gap-1 text-[9px] mt-0.5">
+                                                            <Mail size={9} /> {profile.user?.email}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="py-1 px-3">
+                                                <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[9px]">
+                                                    <Briefcase size={10} className="text-slate-300" />
+                                                    {profile.department_details?.name || 'N/A'}
+                                                </div>
+                                            </td>
+                                            <td className="py-1 px-3">
+                                                <div className="flex items-center gap-2">
+                                                    <span className={clsx(
+                                                        "px-1.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest border",
+                                                        profile.role_details?.name === 'Admin' ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
+                                                    )}>
+                                                        {profile.role_details?.name || 'Staff'}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td className="py-1 px-3">
+                                                <div className="flex items-center gap-1">
+                                                    {profile.assigned_projects?.length > 0 ? (
+                                                        <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase">
+                                                            {profile.assigned_projects.length} Proj
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-slate-400 text-[8px] font-medium italic">None</span>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="py-1 px-3 text-right pr-4">
+                                                <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button 
+                                                        onClick={() => { 
+                                                            setEditingUser(profile); 
+                                                            setFormData({ 
+                                                                username: profile.user?.username || '', 
+                                                                email: profile.user?.email || '', 
+                                                                first_name: profile.user?.first_name || '', 
+                                                                last_name: profile.user?.last_name || '', 
+                                                                role: profile.role || '', 
+                                                                department: profile.department || '',
+                                                                assigned_projects: profile.assigned_projects || []
+                                                            });
+                                                            setIsModalOpen(true); 
+                                                        }} 
+                                                        className="p-0.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                                                    >
+                                                        <Edit2 size={12} />
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleDelete(profile.id)} 
+                                                        className="p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                                                    >
+                                                        <Trash2 size={12} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </SectionCard>
+            </div>
 
             {isModalOpen && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden">
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
+                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in">
                         <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingUser ? 'Update Profile' : 'New User Account'}</h2>
@@ -347,7 +351,7 @@ const UserManagementPage = () => {
                     </div>
                 </div>
             )}
-        </div>
+        </>
     );
 };
 

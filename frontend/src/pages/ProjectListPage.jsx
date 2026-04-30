@@ -72,147 +72,149 @@ const ProjectListPage = () => {
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-64" /></div>;
 
     return (
-        <div className="space-y-8 animate-slide-in">
-            <PageTitleBar 
-                title="Project Portfolio" 
-                subtitle="Manage and monitor risk profiles across the entire asset portfolio"
-                rightNode={
-                    <div className="flex items-center gap-4">
-                        <div className="flex bg-slate-100 p-1 rounded-md shadow-inner">
-                            <button 
-                                onClick={() => setViewMode('grid')}
-                                className={clsx("p-2 rounded-sm transition-all", viewMode === 'grid' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                            >
-                                <LayoutGrid size={18} />
-                            </button>
-                            <button 
-                                onClick={() => setViewMode('list')}
-                                className={clsx("p-2 rounded-sm transition-all", viewMode === 'list' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                            >
-                                <List size={18} />
+        <>
+            <div className="space-y-8 animate-slide-in">
+                <PageTitleBar 
+                    title="Project Portfolio" 
+                    subtitle="Manage and monitor risk profiles across the entire asset portfolio"
+                    rightNode={
+                        <div className="flex items-center gap-4">
+                            <div className="flex bg-slate-100 p-1 rounded-md shadow-inner">
+                                <button 
+                                    onClick={() => setViewMode('grid')}
+                                    className={clsx("p-2 rounded-sm transition-all", viewMode === 'grid' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                >
+                                    <LayoutGrid size={18} />
+                                </button>
+                                <button 
+                                    onClick={() => setViewMode('list')}
+                                    className={clsx("p-2 rounded-sm transition-all", viewMode === 'list' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                >
+                                    <List size={18} />
+                                </button>
+                            </div>
+                            <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
+                                <Plus size={18} /> Add Project
                             </button>
                         </div>
-                        <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
-                            <Plus size={18} /> Add Project
-                        </button>
-                    </div>
-                }
-            />
+                    }
+                />
 
-            {viewMode === 'grid' ? (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {projects.map(project => (
-                        <div key={project.id} className="group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md">
-                            <div className="flex justify-between items-start mb-4">
-                                <div className="flex flex-col overflow-hidden">
-                                    <h3 className="text-[15px] font-bold text-[#1e293b] dark:text-white leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
-                                        {project.name}
-                                    </h3>
-                                    <p className="text-[11px] font-medium text-[#64748b] mt-0.5">{project.code}</p>
+                {viewMode === 'grid' ? (
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {projects.map(project => (
+                            <div key={project.id} className="group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div className="flex flex-col overflow-hidden">
+                                        <h3 className="text-[15px] font-bold text-[#1e293b] dark:text-white leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
+                                            {project.name}
+                                        </h3>
+                                        <p className="text-[11px] font-medium text-[#64748b] mt-0.5">{project.code}</p>
+                                    </div>
+                                    <div className={clsx(
+                                        "p-2.5 rounded-[12px] shrink-0 transition-colors",
+                                        project.stage === 'Operational' ? 'bg-[#f0fdf4] dark:bg-emerald-500/10 text-[#10b981]' :
+                                        project.stage === 'Under Construction' ? 'bg-[#fffbeb] dark:bg-amber-500/10 text-[#f59e0b]' :
+                                        'bg-[#eff6ff] dark:bg-blue-500/10 text-[#3b82f6]'
+                                    )}>
+                                        <Activity size={18} strokeWidth={2.5} />
+                                    </div>
                                 </div>
-                                <div className={clsx(
-                                    "p-2.5 rounded-[12px] shrink-0 transition-colors",
-                                    project.stage === 'Operational' ? 'bg-[#f0fdf4] dark:bg-emerald-500/10 text-[#10b981]' :
-                                    project.stage === 'Under Construction' ? 'bg-[#fffbeb] dark:bg-amber-500/10 text-[#f59e0b]' :
-                                    'bg-[#eff6ff] dark:bg-blue-500/10 text-[#3b82f6]'
-                                )}>
-                                    <Activity size={18} strokeWidth={2.5} />
-                                </div>
-                            </div>
 
-                            <div className="grid grid-cols-2 gap-y-3 gap-x-2 mb-4">
-                                <div>
-                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Current Stage</p>
-                                    <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.stage}</p>
+                                <div className="grid grid-cols-2 gap-y-3 gap-x-2 mb-4">
+                                    <div>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Current Stage</p>
+                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.stage}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Technology</p>
+                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.technology || 'N/A'}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Assessment Date</p>
+                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Pending</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Next Review</p>
+                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">TBD</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Technology</p>
-                                    <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.technology || 'N/A'}</p>
-                                </div>
-                                <div>
-                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Assessment Date</p>
-                                    <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Pending</p>
-                                </div>
-                                <div>
-                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Next Review</p>
-                                    <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">TBD</p>
-                                </div>
-                            </div>
 
-                            <div className="mt-auto pt-3 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center group/btn">
-                                <Link to={`/projects/${project.id}/risks`} className="text-[10px] font-black uppercase tracking-widest text-[#065f46] hover:text-blue-600 transition">
-                                    Analyze Risks
-                                </Link>
-                                <div className="flex gap-2">
-                                    <button 
-                                        onClick={() => openEditModal(project)}
-                                        className="p-1 text-slate-300 hover:text-blue-600 transition"
-                                    >
-                                        <Edit2 size={14} />
-                                    </button>
-                                    <Link to={`/projects/${project.id}/risks`} className="h-6 w-6 rounded-md bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                                        <ChevronRight size={14} />
+                                <div className="mt-auto pt-3 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center group/btn">
+                                    <Link to={`/projects/${project.id}/risks`} className="text-[10px] font-black uppercase tracking-widest text-[#065f46] hover:text-blue-600 transition">
+                                        Analyze Risks
                                     </Link>
+                                    <div className="flex gap-2">
+                                        <button 
+                                            onClick={() => openEditModal(project)}
+                                            className="p-1 text-slate-300 hover:text-blue-600 transition"
+                                        >
+                                            <Edit2 size={14} />
+                                        </button>
+                                        <Link to={`/projects/${project.id}/risks`} className="h-6 w-6 rounded-md bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
+                                            <ChevronRight size={14} />
+                                        </Link>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    ))}
-                </div>
-            ) : (
-                <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                            <thead>
-                                <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                                    <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project Code</th>
-                                    <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Project Name</th>
-                                    <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Stage</th>
-                                    <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Location</th>
-                                    <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Technology</th>
-                                    <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                {projects.map(project => (
-                                    <tr key={project.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group">
-                                        <td className="py-1.5 px-3 pl-5 font-mono font-bold text-blue-600 dark:text-blue-400">{project.code}</td>
-                                        <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-sm">{project.name}</td>
-                                        <td className="py-1.5 px-3">
-                                            <span className={clsx(
-                                                "px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-wider border",
-                                                project.stage === 'Operational' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' :
-                                                project.stage === 'Under Construction' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' :
-                                                'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20'
-                                            )}>
-                                                {project.stage}
-                                            </span>
-                                        </td>
-                                        <td className="py-1.5 px-3 text-slate-500 font-medium">{project.location}</td>
-                                        <td className="py-1.5 px-3 text-slate-500 font-medium">{project.technology}</td>
-                                        <td className="py-1.5 px-3 text-right pr-5">
-                                            <div className="flex justify-end gap-2">
-                                                <Link 
-                                                    to={`/projects/${project.id}/risks`}
-                                                    className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-xs"
-                                                >
-                                                    Open Dashboard
-                                                </Link>
-                                                <button onClick={() => openEditModal(project)} className="p-1 text-slate-300 hover:text-blue-600 transition">
-                                                    <Edit2 size={14} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                        ))}
                     </div>
-                </SectionCard>
-            )}
+                ) : (
+                    <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs">
+                                <thead>
+                                    <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project Code</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Project Name</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Stage</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Location</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Technology</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+                                    {projects.map(project => (
+                                        <tr key={project.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group">
+                                            <td className="py-1.5 px-3 pl-5 font-mono font-bold text-blue-600 dark:text-blue-400">{project.code}</td>
+                                            <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-sm">{project.name}</td>
+                                            <td className="py-1.5 px-3">
+                                                <span className={clsx(
+                                                    "px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-wider border",
+                                                    project.stage === 'Operational' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' :
+                                                    project.stage === 'Under Construction' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' :
+                                                    'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20'
+                                                )}>
+                                                    {project.stage}
+                                                </span>
+                                            </td>
+                                            <td className="py-1.5 px-3 text-slate-500 font-medium">{project.location}</td>
+                                            <td className="py-1.5 px-3 text-slate-500 font-medium">{project.technology}</td>
+                                            <td className="py-1.5 px-3 text-right pr-5">
+                                                <div className="flex justify-end gap-2">
+                                                    <Link 
+                                                        to={`/projects/${project.id}/risks`}
+                                                        className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-xs"
+                                                    >
+                                                        Open Dashboard
+                                                    </Link>
+                                                    <button onClick={() => openEditModal(project)} className="p-1 text-slate-300 hover:text-blue-600 transition">
+                                                        <Edit2 size={14} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </SectionCard>
+                )}
+            </div>
 
             {isModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-300">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-in zoom-in-95 duration-300">
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
+                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in">
                         <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Refine Project' : 'Initiate Project'}</h2>
@@ -283,7 +285,7 @@ const ProjectListPage = () => {
                     </div>
                 </div>
             )}
-        </div>
+        </>
     );
 };
 
