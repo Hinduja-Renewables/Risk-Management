@@ -22,7 +22,16 @@ class HasModuleAccess(permissions.BasePermission):
                 return request.method in permissions.SAFE_METHODS
                 
             # Permissions are stored in role.module_permissions as { "module": {"view": true, "edit": true} }
+            # Or as a wildcard: { "all": "edit" } or { "all": "view" }
             permissions_map = role.module_permissions
+            
+            # Check for 'all' wildcard
+            global_perms = permissions_map.get('all')
+            if global_perms == 'edit':
+                return True
+            if global_perms == 'view' and request.method in permissions.SAFE_METHODS:
+                return True
+                
             perms = permissions_map.get(module_name, {})
             
             if request.method in permissions.SAFE_METHODS:

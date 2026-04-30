@@ -44,7 +44,19 @@ def seed_data():
 
     # 1. Departments & Roles
     dept, _ = Department.objects.get_or_create(name="Management")
-    Role.objects.get_or_create(name="Administrator", department=dept)
+    admin_role, _ = Role.objects.get_or_create(
+        name="Administrator", 
+        department=dept,
+        defaults={
+            "module_permissions": {"all": "edit"},
+            "column_permissions": {"all": "edit"}
+        }
+    )
+    # Ensure existing role also has permissions if it was already created empty
+    if not admin_role.module_permissions:
+        admin_role.module_permissions = {"all": "edit"}
+        admin_role.column_permissions = {"all": "edit"}
+        admin_role.save()
 
     # 2. Taxonomy from HRSPL-336
     ws_tax = wb['HRSPL-336']
