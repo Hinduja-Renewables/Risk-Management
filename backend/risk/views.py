@@ -191,9 +191,13 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
 class UserProfileViewSet(viewsets.ModelViewSet):
     queryset = UserProfile.objects.all()
     serializer_class = UserProfileSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'users'
 
     def perform_destroy(self, instance):
+        if instance.user == self.request.user:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError("You cannot delete your own account.")
         user = instance.user
         user.delete()
 
