@@ -28,7 +28,7 @@ RUN chmod +x /app/docker-entrypoint.sh
 EXPOSE 8000
 
 # Set entrypoint
-ENTRYPOINT ["/app/docker-entrypoint.sh"]
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 
 # Run gunicorn
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "core.wsgi:application"]
