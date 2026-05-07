@@ -9,7 +9,7 @@ from .views import (
     RiskCategoryViewSet, SubRiskViewSet, RiskEntryViewSet,
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
     AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
-    ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView
+    ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView, DigiVerseCheckUserView
 )
 
 
@@ -35,4 +35,5 @@ urlpatterns = [
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/check-user/', CheckUserView.as_view(), name='check_user'),
     path('auth/set-password/', SetInitialPasswordView.as_view(), name='set_password'),
+    path('digiverse/check-user/', DigiVerseCheckUserView.as_view(), name='digiverse_check_user'),
 ]

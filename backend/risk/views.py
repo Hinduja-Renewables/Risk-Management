@@ -476,3 +476,28 @@ class SetInitialPasswordView(views.APIView):
             },
             'message': 'Password set successfully'
         }, status=status.HTTP_200_OK)
+
+
+class DigiVerseCheckUserView(views.APIView):
+    """Lightweight endpoint for the Digiverse hub to verify if a user exists in this app."""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = (request.data.get('email') or '').strip().lower()
+        username = (request.data.get('username') or '').strip().lower()
+
+        if not email and not username:
+            return Response({'exists': False})
+
+        from django.db.models import Q
+        user = None
+        if email:
+            user = User.objects.filter(email__iexact=email).first()
+        if not user and username:
+            user = User.objects.filter(
+                Q(username__iexact=username) | Q(email__iexact=username)
+            ).first()
+            if not user:
+                user = User.objects.filter(email__istartswith=username + '@').first()
+
+        return Response({'exists': user is not None})
