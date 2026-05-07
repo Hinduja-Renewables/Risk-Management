@@ -13,7 +13,7 @@ sys.path.append(os.getcwd())
 
 django.setup()
 
-from risk.models import Project, RiskCategory, SubRisk, RiskEntry, Department, Role
+from risk.models import Project, RiskCategory, SubRisk, RiskEntry, Department, Role, UserProfile
 from django.contrib.auth.models import User
 
 def clean_val(val, default=''):
@@ -91,8 +91,15 @@ def seed_data(file_path):
         if not name_cell.value or 'Instructions' in str(name_cell.value): continue
             
         proj_code = clean_val(name_cell.value)
-        Project.objects.update_or_create(code=proj_code, defaults={'name': proj_code, 'stage': 'Pipeline'})
+        project, _ = Project.objects.update_or_create(code=proj_code, defaults={'name': proj_code, 'stage': 'Pipeline'})
         project_codes.append(proj_code)
+
+    # 4. Assign projects to all existing users so they can see them
+    print("Assigning projects to users...")
+    all_projects = Project.objects.all()
+    for profile in UserProfile.objects.all():
+        profile.assigned_projects.add(*all_projects)
+        print(f"  Assigned projects to {profile.user.username}")
 
     print(f"Importing risks for {len(project_codes)} projects...")
     
