@@ -1,13 +1,16 @@
 import os
 import django
 import openpyxl
+import sys
 from datetime import datetime
 from decimal import Decimal
 
 # Set up Django environment
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
-import sys
-sys.path.append(os.path.join(os.getcwd(), 'backend'))
+
+# Add current directory to sys.path to find 'core' and 'risk'
+sys.path.append(os.getcwd())
+
 django.setup()
 
 from risk.models import Project, RiskCategory, SubRisk, RiskEntry, Department, Role
@@ -37,10 +40,14 @@ def is_category_cell(cell):
     rgb = str(cell.fill.fgColor.rgb)
     return rgb.endswith('006666')
 
-def seed_data():
-    print("Starting data seeding...")
+def seed_data(file_path):
+    if not os.path.exists(file_path):
+        print(f"Error: File {file_path} not found.")
+        return
+
+    print(f"Starting data seeding from {file_path}...")
     
-    wb = openpyxl.load_workbook('HREPL_RiskRegister_Apr2026.xlsm', data_only=True)
+    wb = openpyxl.load_workbook(file_path, data_only=True)
 
     # 1. Departments & Roles
     dept, _ = Department.objects.get_or_create(name="Management")
@@ -52,7 +59,6 @@ def seed_data():
             "column_permissions": {"all": "edit"}
         }
     )
-    # Ensure existing role also has permissions if it was already created empty
     if not admin_role.module_permissions:
         admin_role.module_permissions = {"all": "edit"}
         admin_role.column_permissions = {"all": "edit"}
@@ -92,6 +98,10 @@ def seed_data():
     
     risk_count = 0
     for proj_code in project_codes:
+        if proj_code not in wb.sheetnames:
+            print(f"  Skipping {proj_code} (sheet not found)")
+            continue
+            
         ws_p = wb[proj_code]
         project = Project.objects.get(code=proj_code)
         current_cat = None
@@ -134,4 +144,5 @@ def seed_data():
     print(f"\nDone! Total risks: {risk_count}")
 
 if __name__ == "__main__":
-    seed_data()
+    file_arg = sys.argv[1] if len(sys.argv) > 1 else 'HREPL_RiskRegister_Apr2026.xlsm'
+    seed_data(file_arg)
