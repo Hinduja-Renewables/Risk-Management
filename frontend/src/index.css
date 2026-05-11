@@ -56,41 +56,59 @@
   body {
     @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 antialiased;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    font-size: 13px;
-    line-height: 1.4;
+    font-size: 0.8125rem; /* 13px */
+    line-height: 1.5;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-bold tracking-tight text-slate-900 dark:text-white;
-    font-family: 'Outfit', sans-serif;
+  /* Scoped App Styles to ensure Login Screen remains untouched */
+  #app-main-layout {
+    font-family: 'Inter', sans-serif;
   }
 
-  h1 { @apply text-xl mb-2; }
-  h2 { @apply text-lg mb-2; }
-  h3 { @apply text-base mb-1; }
-  h4 { @apply text-sm mb-1; }
-  h5 { @apply text-xs mb-1; }
-  h6 { @apply text-[10px] mb-1; }
-
-  p {
-    @apply text-slate-500 dark:text-slate-400 mb-1;
+  #app-main-layout h1, 
+  #app-main-layout h2, 
+  #app-main-layout h3, 
+  #app-main-layout h4, 
+  #app-main-layout h5, 
+  #app-main-layout h6 {
+    @apply font-semibold tracking-tight text-slate-900 dark:text-white;
+    font-family: 'Inter', sans-serif;
   }
+
+  #app-main-layout h1 { @apply text-xl mb-3; }
+  #app-main-layout h2 { @apply text-lg mb-2; }
+  #app-main-layout h3 { @apply text-base mb-2; }
+  #app-main-layout h4 { @apply text-sm mb-1.5; }
+  #app-main-layout h5 { @apply text-xs mb-1; }
+  #app-main-layout h6 { @apply text-[0.625rem] mb-1; }
+
+  #app-main-layout p {
+    @apply text-slate-500 dark:text-slate-400 mb-2 font-normal;
+  }
+
+  /* Global Weight Normalization Overrides (Scoped to App) */
+  #app-main-layout .font-bold { font-weight: 600 !important; }
+  #app-main-layout .font-semibold { font-weight: 500 !important; }
+  #app-main-layout .font-black, 
+  #app-main-layout .font-extrabold { font-weight: 600 !important; }
+  #app-main-layout .font-medium { font-weight: 500 !important; }
+  #app-main-layout .font-normal { font-weight: 400 !important; }
 
   /* Compact Typography System */
-  .text-h1 { @apply text-3xl font-extrabold tracking-tighter; }
-  .text-h2 { @apply text-xl font-bold tracking-tight; }
-  .text-h3 { @apply text-lg font-bold tracking-tight text-slate-900 dark:text-white; }
-  .text-body { @apply text-[13px] text-slate-600 dark:text-slate-400 leading-normal; }
-  .text-caption { @apply text-[10px] text-slate-500 uppercase tracking-widest font-black; }
+  .text-h1 { @apply text-2xl font-bold tracking-tight; }
+  .text-h2 { @apply text-xl font-semibold tracking-tight; }
+  .text-h3 { @apply text-lg font-semibold tracking-tight text-slate-900 dark:text-white; }
+  .text-body { @apply text-[0.8125rem] text-slate-600 dark:text-slate-400 leading-relaxed font-normal; }
+  .text-caption { @apply text-[0.625rem] text-slate-500 uppercase tracking-widest font-medium; }
 }
 
 @layer components {
   .btn-primary {
-    @apply h-9 px-4 bg-[var(--primary)] text-white font-bold rounded-lg shadow-md shadow-emerald-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 disabled:opacity-50 text-xs;
+    @apply h-9 px-4 bg-[var(--primary)] text-white font-semibold rounded-lg shadow-md shadow-emerald-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 disabled:opacity-50 text-[0.75rem];
   }
   
   .btn-secondary {
-    @apply h-9 px-4 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 font-bold rounded-lg shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 text-xs;
+    @apply h-9 px-4 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 font-semibold rounded-lg shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 text-[0.75rem];
   }
 
   .card {
@@ -106,29 +124,29 @@
   }
 
   .field-label {
-    @apply block text-[9px] font-black text-slate-400 uppercase tracking-[0.1em] mb-1 px-1;
+    @apply block text-[0.5625rem] font-semibold text-slate-400 uppercase tracking-[0.1em] mb-1 px-1;
   }
 
   .field-input {
-    @apply w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-xs font-medium text-slate-700 dark:text-slate-200;
+    @apply w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-[0.75rem] font-normal text-slate-700 dark:text-slate-200;
   }
   
   .badge {
-    @apply px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest;
+    @apply px-1.5 py-0.5 rounded-md text-[0.5rem] font-semibold uppercase tracking-widest;
   }
 
   /* Taxonomy Table Compact */
   .risk-table {
-    @apply w-full border-separate border-spacing-0 text-[11px];
+    @apply w-full border-separate border-spacing-0 text-[0.6875rem];
   }
   .risk-table th {
-    @apply bg-[var(--tax-header)] text-white p-2.5 font-bold border-r border-b border-white/5 uppercase tracking-wider text-[9px];
+    @apply bg-[var(--tax-header)] text-white p-2.5 font-semibold border-r border-b border-white/5 uppercase tracking-wider text-[0.5625rem];
   }
   .risk-table td {
-    @apply p-2 border-r border-b border-[var(--border-light)] text-slate-600 font-medium;
+    @apply p-2 border-r border-b border-[var(--border-light)] text-slate-600 font-normal;
   }
   .risk-table tr.category-row {
-    @apply bg-[var(--tax-category)] text-white font-black uppercase tracking-[0.05em] text-[10px];
+    @apply bg-[var(--tax-category)] text-white font-semibold uppercase tracking-[0.05em] text-[0.625rem];
   }
 
   /* Premium Background Tints */
