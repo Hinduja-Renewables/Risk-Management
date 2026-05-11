@@ -161,7 +161,7 @@ def seed_data(file_path):
         action="SEED",
         module="System",
         details=f"Mass data import completed from {file_path}. Total risks: {risk_count}",
-        ip_address="Internal"
+        ip_address="127.0.0.1"
     )
 
     print(f"\nDone! Total risks: {risk_count}")
