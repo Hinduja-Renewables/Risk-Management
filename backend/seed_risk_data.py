@@ -50,15 +50,18 @@ def seed_data(file_path):
     wb = openpyxl.load_workbook(file_path, data_only=True)
 
     # 1. Departments & Roles
-    dept, _ = Department.objects.get_or_create(name="Management")
-    admin_role, _ = Role.objects.get_or_create(
-        name="Administrator", 
-        department=dept,
-        defaults={
-            "module_permissions": {"all": "edit"},
-            "column_permissions": {"all": "edit"}
-        }
-    )
+    dept = Department.objects.filter(name="Management").first()
+    if not dept:
+        dept = Department.objects.create(name="Management")
+        
+    admin_role = Role.objects.filter(name="Administrator", department=dept).first()
+    if not admin_role:
+        admin_role = Role.objects.create(
+            name="Administrator", 
+            department=dept,
+            module_permissions={"all": "edit"},
+            column_permissions={"all": "edit"}
+        )
     if not admin_role.module_permissions:
         admin_role.module_permissions = {"all": "edit"}
         admin_role.column_permissions = {"all": "edit"}
@@ -75,7 +78,9 @@ def seed_data(file_path):
         
         if is_category_cell(c1):
             cat_name = clean_val(c1.value).title()
-            current_category, _ = RiskCategory.objects.get_or_create(name=cat_name)
+            current_category = RiskCategory.objects.filter(name=cat_name).first()
+            if not current_category:
+                current_category = RiskCategory.objects.create(name=cat_name)
             print(f"  Category: {cat_name}")
             continue
             
@@ -141,7 +146,7 @@ def seed_data(file_path):
                             'justification': clean_val(ws_p.cell(row=r_row, column=9).value),
                             'existing_control': clean_val(ws_p.cell(row=r_row, column=10).value),
                             'mitigation_action': clean_val(ws_p.cell(row=r_row, column=11).value),
-                            'owner': Department.objects.get_or_create(name=clean_val(ws_p.cell(row=r_row, column=12).value).split('/')[0].strip())[0] if clean_val(ws_p.cell(row=r_row, column=12).value).strip() else None,
+                            'owner': (lambda name: Department.objects.filter(name=name).first() or Department.objects.create(name=name))(clean_val(ws_p.cell(row=r_row, column=12).value).split('/')[0].strip()) if clean_val(ws_p.cell(row=r_row, column=12).value).strip() else None,
                             'owner_legacy': clean_val(ws_p.cell(row=r_row, column=12).value),
                         }
                     )
