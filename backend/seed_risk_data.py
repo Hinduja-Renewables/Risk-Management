@@ -13,7 +13,7 @@ sys.path.append(os.getcwd())
 
 django.setup()
 
-from risk.models import Project, RiskCategory, SubRisk, RiskEntry, Department, Role, UserProfile
+from risk.models import Project, RiskCategory, SubRisk, RiskEntry, Department, Role, UserProfile, AuditLog
 from django.contrib.auth.models import User
 
 def clean_val(val, default=''):
@@ -141,12 +141,23 @@ def seed_data(file_path):
                             'justification': clean_val(ws_p.cell(row=r_row, column=9).value),
                             'existing_control': clean_val(ws_p.cell(row=r_row, column=10).value),
                             'mitigation_action': clean_val(ws_p.cell(row=r_row, column=11).value),
-                            'owner': clean_val(ws_p.cell(row=r_row, column=12).value)
+                            'owner': Department.objects.get_or_create(name=clean_val(ws_p.cell(row=r_row, column=12).value).split('/')[0].strip())[0] if clean_val(ws_p.cell(row=r_row, column=12).value).strip() else None,
+                            'owner_legacy': clean_val(ws_p.cell(row=r_row, column=12).value),
                         }
                     )
                     p_risk_count += 1
                     risk_count += 1
         print(f"({p_risk_count} risks)")
+
+    # 5. Create audit log for seeding
+    admin_user = User.objects.filter(is_superuser=True).first()
+    AuditLog.objects.create(
+        user=admin_user,
+        action="SEED",
+        module="System",
+        details=f"Mass data import completed from {file_path}. Total risks: {risk_count}",
+        ip_address="Internal"
+    )
 
     print(f"\nDone! Total risks: {risk_count}")
 

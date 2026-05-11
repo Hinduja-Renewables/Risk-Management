@@ -92,7 +92,8 @@ class RiskEntry(models.Model):
     justification = models.TextField(blank=True)
     existing_control = models.TextField(blank=True)
     mitigation_action = models.TextField(blank=True)
-    owner = models.CharField(max_length=255, blank=True)
+    owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
+    owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     updated_at = models.DateTimeField(auto_now=True)
 

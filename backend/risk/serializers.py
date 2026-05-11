@@ -7,7 +7,12 @@ from .models import (
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
-    user_name = serializers.ReadOnlyField(source='user.username')
+    user_name = serializers.SerializerMethodField()
+    
+    def get_user_name(self, obj):
+        if obj.user:
+            return obj.user.username
+        return "System / Automated"
     
     class Meta:
         model = AuditLog
@@ -166,11 +171,29 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
+    owner_name = serializers.ReadOnlyField(source='owner.name', default='')
     
     class Meta:
         model = RiskEntry
         fields = '__all__'
-        read_only_fields = ['risk_score', 'updated_at', 'updated_by']
+        read_only_fields = ['risk_score', 'updated_at', 'updated_by', 'owner_legacy']
+
+
+class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
+    """Restricted serializer for department-level users: only 3 editable fields."""
+    sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
+    category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
+    category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
+    owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    
+    class Meta:
+        model = RiskEntry
+        fields = '__all__'
+        read_only_fields = [
+            'risk_score', 'updated_at', 'updated_by', 'owner_legacy',
+            'project', 'sub_risk', 'description', 'likelihood', 'impact',
+            'weightage', 'trend', 'owner',
+        ]
 
 class RiskSnapshotSerializer(serializers.ModelSerializer):
     class Meta:

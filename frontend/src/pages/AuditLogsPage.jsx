@@ -61,48 +61,60 @@ const AuditLogsPage = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                            {logs.map(log => (
-                                <tr key={log.id} className="hover:bg-slate-100/80 dark:hover:bg-slate-800/80 odd:bg-white dark:odd:bg-slate-900 even:bg-slate-50/80 dark:even:bg-slate-800/20 transition-colors group">
-                                    <td className="p-3 pl-5">
-                                        <div className="flex items-center gap-2 text-slate-500 font-medium">
-                                            <Clock size={12} />
-                                            {new Date(log.timestamp).toLocaleString('en-IN', { 
-                                                day: '2-digit', 
-                                                month: 'short', 
-                                                year: 'numeric',
-                                                hour: '2-digit',
-                                                minute: '2-digit',
-                                                second: '2-digit'
-                                            })}
+                            {logs.length === 0 ? (
+                                <tr>
+                                    <td colSpan={6} className="py-12 text-center">
+                                        <div className="flex flex-col items-center justify-center text-slate-400">
+                                            <History size={32} className="mb-2 opacity-20" />
+                                            <p className="text-[10px] font-black uppercase tracking-[0.2em]">No audit records found</p>
+                                            <p className="text-[9px] mt-1">Logs will appear here as system actions are performed.</p>
                                         </div>
-                                    </td>
-                                    <td className="p-3">
-                                        <div className="flex items-center gap-2">
-                                            <div className="h-7 w-7 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-[10px]">
-                                                {log.user_name?.[0]?.toUpperCase()}
-                                            </div>
-                                            <span className="font-bold text-slate-900 dark:text-slate-100">{log.user_name}</span>
-                                        </div>
-                                    </td>
-                                    <td className="p-3">
-                                        <span className={`px-2 py-0.5 rounded-sm text-[9px] font-black tracking-widest border ${getActionColor(log.action)}`}>
-                                            {log.action}
-                                        </span>
-                                    </td>
-                                    <td className="p-3">
-                                        <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[10px]">
-                                            <Shield size={12} className="text-slate-400" />
-                                            {log.module}
-                                        </div>
-                                    </td>
-                                    <td className="p-3 text-slate-600 dark:text-slate-400 font-medium max-w-md truncate group-hover:whitespace-normal transition-all">
-                                        {log.details}
-                                    </td>
-                                    <td className="p-3 text-slate-400 font-mono text-[10px] pr-5">
-                                        {log.ip_address || 'Internal'}
                                     </td>
                                 </tr>
-                            ))}
+                            ) : (
+                                logs.map(log => (
+                                    <tr key={log.id} className="hover:bg-slate-100/80 dark:hover:bg-slate-800/80 odd:bg-white dark:odd:bg-slate-900 even:bg-slate-50/80 dark:even:bg-slate-800/20 transition-colors group">
+                                        <td className="p-3 pl-5">
+                                            <div className="flex items-center gap-2 text-slate-500 font-medium">
+                                                <Clock size={12} />
+                                                {new Date(log.timestamp).toLocaleString('en-IN', { 
+                                                    day: '2-digit', 
+                                                    month: 'short', 
+                                                    year: 'numeric',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit',
+                                                    second: '2-digit'
+                                                })}
+                                            </div>
+                                        </td>
+                                        <td className="p-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="h-7 w-7 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-[10px]">
+                                                    {log.user_name?.[0]?.toUpperCase() || 'S'}
+                                                </div>
+                                                <span className="font-bold text-slate-900 dark:text-slate-100">{log.user_name}</span>
+                                            </div>
+                                        </td>
+                                        <td className="p-3">
+                                            <span className={`px-2 py-0.5 rounded-sm text-[9px] font-black tracking-widest border ${getActionColor(log.action)}`}>
+                                                {log.action}
+                                            </span>
+                                        </td>
+                                        <td className="p-3">
+                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[10px]">
+                                                <Shield size={12} className="text-slate-400" />
+                                                {log.module}
+                                            </div>
+                                        </td>
+                                        <td className="p-3 text-slate-600 dark:text-slate-400 font-medium max-w-md truncate group-hover:whitespace-normal transition-all">
+                                            {log.details}
+                                        </td>
+                                        <td className="p-3 text-slate-400 font-mono text-[10px] pr-5">
+                                            {log.ip_address || 'Internal'}
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
                         </tbody>
                     </table>
                 </div>

@@ -15,8 +15,13 @@ const AdminRoles = () => {
     const [formData, setFormData] = useState({ name: '', permissions: {} });
     const { pushToast } = useToast();
 
-    // Default modules for permissions
-    const modules = ['dashboard', 'projects', 'users', 'departments', 'roles', 'audit_logs', 'notifications'];
+    // New permission matrix modules
+    const standardModules = [
+        { id: 'dashboard', label: 'Dashboard' },
+        { id: 'projects', label: 'Projects' },
+        { id: 'system_settings', label: 'System Settings' },
+        { id: 'audit_logs', label: 'Audit Logs' },
+    ];
 
     useEffect(() => {
         fetchRoles();
@@ -73,6 +78,23 @@ const AdminRoles = () => {
         });
     };
 
+    const setRisksPermission = (level) => {
+        setFormData({
+            ...formData,
+            permissions: {
+                ...formData.permissions,
+                risks: level  // "all" | "department" | "none"
+            }
+        });
+    };
+
+    const getRisksDisplayBadge = (perms) => {
+        const risksPerm = perms?.risks;
+        if (risksPerm === 'all') return { label: 'All', color: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' };
+        if (risksPerm === 'department') return { label: 'Dept', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' };
+        return null;
+    };
+
     return (
         <>
             <div className="space-y-6 animate-slide-in">
@@ -108,12 +130,13 @@ const AdminRoles = () => {
                                         </td>
                                         <td className="py-2 px-3">
                                             <div className="flex flex-wrap gap-1.5">
-                                                {modules.map(mod => {
-                                                    const perms = role.permissions?.[mod] || { view: false, edit: false };
+                                                {/* Standard modules */}
+                                                {standardModules.map(mod => {
+                                                    const perms = role.permissions?.[mod.id] || { view: false, edit: false };
                                                     if (!perms.view && !perms.edit) return null;
                                                     return (
-                                                        <div key={mod} className="flex items-center gap-1.5 px-1.5 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
-                                                            <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">{mod.replace('_', ' ')}</span>
+                                                        <div key={mod.id} className="flex items-center gap-1.5 px-1.5 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
+                                                            <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">{mod.label}</span>
                                                             <div className="flex gap-1">
                                                                 {perms.view && <span className="text-[8px] font-black text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-1 rounded-sm border border-blue-100 dark:border-blue-500/20">View</span>}
                                                                 {perms.edit && <span className="text-[8px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-1 rounded-sm border border-indigo-100 dark:border-indigo-500/20">Edit</span>}
@@ -121,6 +144,17 @@ const AdminRoles = () => {
                                                         </div>
                                                     );
                                                 })}
+                                                {/* Risks module */}
+                                                {(() => {
+                                                    const badge = getRisksDisplayBadge(role.permissions);
+                                                    if (!badge) return null;
+                                                    return (
+                                                        <div className="flex items-center gap-1.5 px-1.5 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
+                                                            <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">Risks</span>
+                                                            <span className={clsx("text-[8px] font-black px-1 rounded-sm border", badge.color)}>{badge.label}</span>
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                         </td>
                                         <td className="py-1.5 px-3 text-right pr-5">
@@ -170,18 +204,19 @@ const AdminRoles = () => {
                             <div className="space-y-4">
                                 <label className="field-label flex items-center gap-2"><Lock size={14} /> Modular Permissions Matrix</label>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {modules.map(mod => {
-                                        const perms = formData.permissions[mod] || { view: false, edit: false };
+                                    {/* Standard modules: View / Edit */}
+                                    {standardModules.map(mod => {
+                                        const perms = formData.permissions[mod.id] || { view: false, edit: false };
                                         return (
-                                            <div key={mod} className="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col gap-4">
-                                                <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">{mod.replace('_', ' ')}</h4>
+                                            <div key={mod.id} className="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col gap-4">
+                                                <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">{mod.label}</h4>
                                                 <div className="flex gap-4">
                                                     <label className="flex items-center gap-2 cursor-pointer group">
                                                         <input 
                                                             type="checkbox" 
                                                             className="hidden" 
                                                             checked={perms.view}
-                                                            onChange={() => togglePermission(mod, 'view')}
+                                                            onChange={() => togglePermission(mod.id, 'view')}
                                                         />
                                                         <div className={clsx("h-5 w-5 rounded-lg flex items-center justify-center transition-all", perms.view ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700")}>
                                                             {perms.view && <Check size={12} />}
@@ -193,7 +228,7 @@ const AdminRoles = () => {
                                                             type="checkbox" 
                                                             className="hidden" 
                                                             checked={perms.edit}
-                                                            onChange={() => togglePermission(mod, 'edit')}
+                                                            onChange={() => togglePermission(mod.id, 'edit')}
                                                         />
                                                         <div className={clsx("h-5 w-5 rounded-lg flex items-center justify-center transition-all", perms.edit ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20" : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700")}>
                                                             {perms.edit && <Check size={12} />}
@@ -204,6 +239,49 @@ const AdminRoles = () => {
                                             </div>
                                         );
                                     })}
+
+                                    {/* Risks module: Department-level / All */}
+                                    <div className="p-5 bg-gradient-to-br from-amber-50/80 to-orange-50/40 dark:from-amber-500/5 dark:to-orange-500/5 rounded-2xl border border-amber-200/60 dark:border-amber-500/20 flex flex-col gap-4 md:col-span-2">
+                                        <div className="flex items-center gap-2">
+                                            <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">Risks</h4>
+                                            <span className="text-[8px] font-black text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/10 px-1.5 py-0.5 rounded-sm border border-amber-200 dark:border-amber-500/20 uppercase tracking-wider">Special</span>
+                                        </div>
+                                        <p className="text-[10px] text-slate-500 dark:text-slate-400 -mt-2">
+                                            Controls which risk entries users can view and edit on project risk sheets
+                                        </p>
+                                        <div className="flex gap-3">
+                                            {[
+                                                { value: 'none', label: 'No Access', desc: 'Cannot view risks', color: 'slate' },
+                                                { value: 'department', label: 'Department Level', desc: 'Own department risks only · Edit: Justification, Controls, Mitigation', color: 'amber' },
+                                                { value: 'all', label: 'All Risks', desc: 'Full access to all risk entries', color: 'indigo' },
+                                            ].map(opt => {
+                                                const isActive = (formData.permissions.risks || 'none') === opt.value;
+                                                const colors = {
+                                                    slate: isActive ? 'bg-slate-600 text-white shadow-lg shadow-slate-600/20 border-slate-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300',
+                                                    amber: isActive ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 border-amber-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-amber-300',
+                                                    indigo: isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 border-indigo-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-300',
+                                                };
+                                                return (
+                                                    <button
+                                                        key={opt.value}
+                                                        type="button"
+                                                        onClick={() => setRisksPermission(opt.value)}
+                                                        className={clsx(
+                                                            "flex-1 p-3 rounded-xl border-2 transition-all duration-200 text-left",
+                                                            colors[opt.color]
+                                                        )}
+                                                    >
+                                                        <div className={clsx("text-[11px] font-black uppercase tracking-tight", isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300')}>
+                                                            {opt.label}
+                                                        </div>
+                                                        <div className={clsx("text-[9px] mt-1 leading-snug", isActive ? 'text-white/80' : 'text-slate-400')}>
+                                                            {opt.desc}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 

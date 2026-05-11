@@ -93,6 +93,15 @@ const AuthProvider = ({ children }) => {
         return user?.role_details?.column_permissions?.[columnName] === 'edit';
     };
 
+    const getRiskAccess = () => {
+        if (user?.user?.is_superuser) return 'all';
+        return user?.risk_access || 'all';
+    };
+
+    const getUserDepartmentId = () => {
+        return user?.department || null;
+    };
+
     const value = useMemo(() => ({
         user,
         loading,
@@ -105,7 +114,9 @@ const AuthProvider = ({ children }) => {
         refreshUser,
         canView,
         canEdit,
-        canEditColumn
+        canEditColumn,
+        getRiskAccess,
+        getUserDepartmentId
     }), [user, loading, tokens, logout, refreshUser]);
 
     return (

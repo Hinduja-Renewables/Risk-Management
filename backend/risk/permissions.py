@@ -1,9 +1,15 @@
 from rest_framework import permissions
 
+
 class HasModuleAccess(permissions.BasePermission):
     """
     Checks if a user's role has permission to access a specific module.
     Reads 'module_name' from the view.
+
+    Permission formats in role.module_permissions:
+      - Standard modules: { "dashboard": { "view": true, "edit": true } }
+      - Wildcard:         { "all": "edit" }
+      - Risks module:     { "risks": "all" } or { "risks": "department" }
     """
     def has_permission(self, request, view):
         if request.user.is_superuser:
@@ -31,15 +37,28 @@ class HasModuleAccess(permissions.BasePermission):
                 return True
             if global_perms == 'view' and request.method in permissions.SAFE_METHODS:
                 return True
-                
+
             perms = permissions_map.get(module_name, {})
-            
+
+            # Handle the risks module special format: "all" or "department"
+            if module_name == 'risks':
+                if isinstance(perms, str):
+                    # "all" or "department" — both grant access; row-level filtering is in the ViewSet
+                    return perms in ('all', 'department')
+                # Fallback to standard view/edit dict format
+                if isinstance(perms, dict):
+                    if request.method in permissions.SAFE_METHODS:
+                        return perms.get('view', False)
+                    return perms.get('edit', False)
+                return False
+
             if request.method in permissions.SAFE_METHODS:
                 return perms.get('view', False)
             return perms.get('edit', False)
         except Exception:
             # Fallback for users without profiles or other errors
             return request.method in permissions.SAFE_METHODS
+
 
 class HasColumnAccess(permissions.BasePermission):
     """
@@ -54,6 +73,7 @@ class HasColumnAccess(permissions.BasePermission):
         # This is more for frontend logic, but backend can enforce on partial updates
         # For simplicity, we'll implement the logic here for potential use in views
         return True 
+
 
 class IsProjectAssigned(permissions.BasePermission):
     """
@@ -75,3 +95,40 @@ class IsProjectAssigned(permissions.BasePermission):
             return True
             
         return project.assigned_users.filter(user=request.user).exists()
+
+
+def get_risk_access_level(user):
+    """
+    Returns the risk access level for a user:
+      - 'all':        full access to all risks
+      - 'department': access only to risks matching user's department
+      - 'none':       no risk access
+    Superusers always get 'all'.
+    """
+    if user.is_superuser:
+        return 'all'
+
+    try:
+        profile = user.profile
+        role = profile.role
+        if not role:
+            return 'none'
+
+        perms_map = role.module_permissions
+
+        # Wildcard
+        global_perms = perms_map.get('all')
+        if global_perms in ('edit', 'view'):
+            return 'all'
+
+        risks_perm = perms_map.get('risks', {})
+        if isinstance(risks_perm, str) and risks_perm in ('all', 'department'):
+            return risks_perm
+
+        # Legacy dict format fallback
+        if isinstance(risks_perm, dict) and (risks_perm.get('view') or risks_perm.get('edit')):
+            return 'all'
+
+        return 'none'
+    except Exception:
+        return 'none'

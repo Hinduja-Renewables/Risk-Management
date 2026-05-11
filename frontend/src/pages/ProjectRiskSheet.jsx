@@ -9,7 +9,9 @@ import { Edit2, Trash2, X, ChevronRight, Save, Plus, AlertCircle, TrendingUp, Tr
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 
-const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave }) => {
+    const [editing, setEditing] = React.useState(false);
+    const [inputVal, setInputVal] = React.useState('');
     const themes = {
       rose: { bg: 'bg-[#fef2f2]', icon: 'text-[#ef4444]' },
       emerald: { bg: 'bg-[#f0fdf4]', icon: 'text-[#10b981]' },
@@ -18,9 +20,26 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
       indigo: { bg: 'bg-[#eef2ff]', icon: 'text-[#6366f1]' },
     };
     const style = themes[theme] || themes.rose;
+
+    const handleClick = () => {
+      if (!editable) return;
+      // Parse existing date value or empty
+      const isDate = value && value !== 'TBD' && value !== 'Pending';
+      setInputVal(isDate ? value : '');
+      setEditing(true);
+    };
+
+    const handleChange = async (e) => {
+      const val = e.target.value;
+      setInputVal(val);
+      if (onSave) {
+        try { await onSave(val); } catch {}
+      }
+      setEditing(false);
+    };
   
     return (
-      <div className="bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[130px] relative transition-all duration-300">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[130px] relative transition-all duration-300 group/kpi">
         <div className="flex justify-between items-start mb-1">
           <h4 className="text-[14px] font-normal text-[#64748b] leading-[1.3] max-w-[140px] pt-1">
             {label}
@@ -33,9 +52,29 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
         </div>
         
         <div className="mt-auto">
-          <p className="text-[28px] font-bold text-[#1e293b] dark:text-white leading-none mb-2">
-            {value}
-          </p>
+          {editing ? (
+            <input
+              type={inputType || 'text'}
+              autoFocus
+              value={inputVal}
+              onChange={handleChange}
+              onBlur={() => setEditing(false)}
+              className="text-[18px] font-bold text-[#1e293b] dark:text-white bg-transparent border-b-2 border-blue-500 outline-none w-full mb-2 leading-none"
+            />
+          ) : (
+            <p
+              onClick={handleClick}
+              className={clsx(
+                "text-[28px] font-bold text-[#1e293b] dark:text-white leading-none mb-2",
+                editable && "cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              )}
+            >
+              {value}
+              {editable && (
+                <Edit2 size={12} className="inline ml-2 opacity-0 group-hover/kpi:opacity-40 transition-opacity -mt-1" />
+              )}
+            </p>
+          )}
           {sub && (
             <p className="text-[12px] font-medium text-[#065f46] truncate">
               {sub}
@@ -47,13 +86,13 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
   };
 
 const RiskHeatmap = ({ risks }) => {
-    // Initialize 5x5 grid
-    const grid = Array(5).fill(0).map(() => Array(5).fill(0));
+    // Initialize 5x5 grid with arrays to store risks
+    const grid = Array(5).fill(0).map(() => Array(5).fill(0).map(() => []));
     
     risks.forEach(r => {
         const l = Math.min(5, Math.max(1, Math.round(r.likelihood))) - 1;
         const i = Math.min(5, Math.max(1, Math.round(r.impact))) - 1;
-        grid[l][i]++;
+        grid[l][i].push(r);
     });
 
     const getColor = (l, i) => {
@@ -68,7 +107,7 @@ const RiskHeatmap = ({ risks }) => {
     return (
         <div className="flex flex-col items-center p-6">
             <div className="text-[10px] font-bold text-slate-400 mb-6 uppercase tracking-widest">Likelihood vs Impact Heatmap</div>
-            <div className="grid grid-cols-6 gap-2 w-full max-w-md aspect-square text-[10px]">
+            <div className="grid grid-cols-6 gap-2 w-full max-w-lg aspect-square text-[10px]">
                 {/* Empty top-left */}
                 <div className="flex items-center justify-center font-bold text-slate-400 border border-transparent">L \ I</div>
                 {/* Impact Headers */}
@@ -80,17 +119,69 @@ const RiskHeatmap = ({ risks }) => {
                     <React.Fragment key={l}>
                         <div className="flex items-center justify-center font-bold text-slate-500">L-{l}</div>
                         {[1, 2, 3, 4, 5].map((i, iIdx) => {
-                            const count = grid[l-1][i-1];
+                            const cellRisks = grid[l-1][i-1];
+                            const count = cellRisks.length;
+                            
+                            // Calculate averages for subtext
+                            const avgScore = count > 0 
+                                ? (cellRisks.reduce((acc, r) => acc + Number(r.risk_score), 0) / count).toFixed(1)
+                                : null;
+                            const avgWeight = count > 0
+                                ? (cellRisks.reduce((acc, r) => acc + Number(r.weightage), 0) / count).toFixed(2)
+                                : null;
+
                             return (
                                 <div 
                                     key={i} 
                                     className={clsx(
-                                        "aspect-square flex flex-col items-center justify-center font-black rounded-sm transition-all shadow-sm border border-slate-100 dark:border-slate-800",
+                                        "aspect-square flex flex-col items-center justify-center font-black rounded-sm transition-all shadow-sm border border-slate-100 dark:border-slate-800 relative group cursor-help",
                                         count > 0 ? getColor(l-1, i-1) : 'bg-slate-50 dark:bg-slate-800 text-slate-300 dark:text-slate-600 opacity-40'
                                     )}
                                 >
-                                    <span className="text-lg">{count}</span>
-                                    <span className="text-[7px] opacity-80 mt-0.5">Score {l * i}</span>
+                                    <span className="text-xl">{count}</span>
+                                    {count > 0 ? (
+                                        <div className="flex flex-col items-center leading-none mt-1">
+                                            <span className="text-[8px] opacity-90">{avgScore} Score</span>
+                                            <span className="text-[6px] opacity-70 mt-0.5">W: {avgWeight}</span>
+                                        </div>
+                                    ) : (
+                                        <span className="text-[7px] opacity-80 mt-0.5">Score {l * i}</span>
+                                    )}
+
+                                    {/* Tooltip */}
+                                    {count > 0 && (
+                                        <div className={clsx(
+                                            "absolute z-[100] left-1/2 -translate-x-1/2 hidden group-hover:block w-64 animate-fade-in",
+                                            l >= 4 ? "top-full mt-0 pt-2" : "bottom-full mb-0 pb-2"
+                                        )}>
+                                            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-lg p-3 text-left pointer-events-auto">
+                                                <div className="flex justify-between items-center mb-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+                                                    <span className="font-black text-slate-400 uppercase text-[8px] tracking-wider">{count} Risks at L-{l} I-{i}</span>
+                                                    <span className="font-black text-blue-600 text-[8px] uppercase">Base Score: {l*i}</span>
+                                                </div>
+                                                <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200">
+                                                    {cellRisks.map((risk, idx) => (
+                                                        <div key={idx} className="flex flex-col gap-0.5 border-l-2 border-blue-500 pl-2">
+                                                            <div className="text-[10px] font-black text-slate-900 dark:text-white leading-tight" title={risk.sub_risk_details.name}>
+                                                                {risk.sub_risk_details.name}
+                                                            </div>
+                                                            <div className="flex items-baseline gap-2">
+                                                                <span className="text-[12px] font-black text-blue-600">{Number(risk.risk_score).toFixed(1)}</span>
+                                                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tight">Weightage {Number(risk.weightage).toFixed(2)}</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                                {/* Arrow */}
+                                                <div className={clsx(
+                                                    "absolute left-1/2 -translate-x-1/2 border-[6px] border-transparent drop-shadow-sm",
+                                                    l >= 4 
+                                                        ? "bottom-full border-b-white dark:border-b-slate-900" 
+                                                        : "top-full border-t-white dark:border-t-slate-900"
+                                                )}></div>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
@@ -110,12 +201,13 @@ const RiskHeatmap = ({ risks }) => {
 
 const ProjectRiskSheet = () => {
     const { id } = useParams();
-    const { canEditColumn, canEdit } = useAuth();
+    const { canEditColumn, canEdit, getRiskAccess } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
     const [risks, setRisks] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [departments, setDepartments] = useState([]);
     const [editingRisk, setEditingRisk] = useState(null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [riskFormData, setRiskFormData] = useState({});
@@ -124,17 +216,22 @@ const ProjectRiskSheet = () => {
     const [riskView, setRiskView] = useState('table');
     const [viewerUrl, setViewerUrl] = useState(null);
 
+    const riskAccess = getRiskAccess();
+    const isDeptLevel = riskAccess === 'department';
+
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [projRes, riskRes, catRes] = await Promise.all([
+            const [projRes, riskRes, catRes, deptRes] = await Promise.all([
                 axios.get(`/api/projects/${id}/`),
                 axios.get(`/api/risks/?project=${id}`),
-                axios.get('/api/risk-categories/')
+                axios.get('/api/risk-categories/'),
+                axios.get('/api/departments/')
             ]);
             setProject(projRes.data);
             setRisks(riskRes.data);
             setCategories(catRes.data);
+            setDepartments(deptRes.data);
             setLoading(false);
         } catch (err) {
             console.error("Failed to fetch project data", err);
@@ -283,12 +380,14 @@ const ProjectRiskSheet = () => {
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
                     rightNode={
-                        <button 
-                            onClick={openAddModal}
-                            className="btn-primary flex items-center gap-2"
-                        >
-                            <Plus size={18} /> Add Risk Entry
-                        </button>
+                        !isDeptLevel && canEdit('projects') && (
+                            <button 
+                                onClick={openAddModal}
+                                className="btn-primary flex items-center gap-2"
+                            >
+                                <Plus size={18} /> Add Risk Entry
+                            </button>
+                        )
                     }
                 />
 
@@ -314,6 +413,13 @@ const ProjectRiskSheet = () => {
                         sub="Last risk audit"
                         icon={AlertCircle}
                         theme="indigo"
+                        editable
+                        inputType="date"
+                        onSave={async (val) => {
+                            await axios.patch(`/api/projects/${id}/`, { assessment_date: val || null });
+                            pushToast({ type: 'success', title: 'Updated', message: 'Assessment date saved.' });
+                            fetchData();
+                        }}
                     />
                     <KpiCard 
                         label="Next Review" 
@@ -321,6 +427,13 @@ const ProjectRiskSheet = () => {
                         sub="Upcoming oversight"
                         icon={ChevronRight}
                         theme="emerald"
+                        editable
+                        inputType="date"
+                        onSave={async (val) => {
+                            await axios.patch(`/api/projects/${id}/`, { next_review_date: val || null });
+                            pushToast({ type: 'success', title: 'Updated', message: 'Next review date saved.' });
+                            fetchData();
+                        }}
                     />
                 </div>
 
@@ -353,14 +466,20 @@ const ProjectRiskSheet = () => {
                             <table className="w-full text-[11px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px]">
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-48">Sub-Risk</th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Risk Description</th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20">L × I</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Category</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Sub-Risk</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-64">Risk Description</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">L</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">I</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">W</th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20">Score</th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">Trend</th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Mitigation Action</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-24">Intensity</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-48">Justification</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-48">Existing Control</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-64">Mitigation Action</th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-32">Owner</th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-24 pr-5">Actions</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">Trend</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20 pr-5">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -370,34 +489,30 @@ const ProjectRiskSheet = () => {
 
                                         return (
                                             <React.Fragment key={cat.id}>
-                                                <tr className="bg-slate-50/80 dark:bg-slate-800/50">
-                                                    <td colSpan={8} className="py-1 px-4 font-black text-[9px] uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 border-y border-slate-100 dark:border-slate-800">
-                                                        {cat.name}
-                                                    </td>
-                                                </tr>
                                                 {catRisks.map((risk, idx) => (
                                                     <tr key={risk.id} className={clsx(
                                                         "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
                                                         idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                                     )}>
-                                                        <td className="py-2 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
+                                                        <td className="py-3 px-4 font-black text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 align-top">
+                                                            {cat.name}
+                                                        </td>
+                                                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
                                                             {risk.sub_risk_details.name}
                                                         </td>
-                                                        <td className="py-2 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
+                                                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
                                                             {risk.description}
-                                                            {risk.justification && (
-                                                                <div className="mt-1 p-1.5 bg-slate-50 dark:bg-slate-800/50 rounded-sm text-[10px] italic border-l-2 border-slate-200 dark:border-slate-700 leading-normal">
-                                                                    {risk.justification}
-                                                                </div>
-                                                            )}
                                                         </td>
-                                                        <td className="py-2 px-4 text-center align-top whitespace-nowrap">
-                                                            <div className="flex flex-col">
-                                                                <span className="font-bold text-slate-900 dark:text-slate-100 leading-tight">{risk.likelihood} × {risk.impact}</span>
-                                                                <span className="text-[9px] text-slate-400 font-bold uppercase mt-1">w: {risk.weightage}</span>
-                                                            </div>
+                                                        <td className="py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100">
+                                                            {risk.likelihood}
                                                         </td>
-                                                        <td className="py-2 px-4 text-center align-top">
+                                                        <td className="py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100">
+                                                            {risk.impact}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-center align-top font-medium text-slate-500">
+                                                            {risk.weightage}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-center align-top">
                                                             <span className={clsx(
                                                                 "inline-block px-2 py-0.5 rounded-sm font-black text-[10px] border",
                                                                 getScoreBadge(risk.risk_score)
@@ -405,24 +520,36 @@ const ProjectRiskSheet = () => {
                                                                 {Number(risk.risk_score).toFixed(1)}
                                                             </span>
                                                         </td>
-                                                        <td className="py-2 px-4 text-center align-top">
-                                                            {getTrendIcon(risk.trend)}
+                                                        <td className="py-3 px-4 text-center align-top">
+                                                            <div className={clsx(
+                                                                "h-2 w-full rounded-full mt-1.5",
+                                                                getScoreBadge(risk.risk_score).split(' ')[0]
+                                                            )} />
+                                                            <span className="text-[8px] font-bold uppercase text-slate-400 mt-1 block">
+                                                                {Number(risk.risk_score) >= 20 ? 'Critical' : Number(risk.risk_score) >= 13 ? 'High' : Number(risk.risk_score) >= 7 ? 'Medium' : 'Low'}
+                                                            </span>
                                                         </td>
-                                                        <td className="py-2 px-4 align-top">
+                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[10px] leading-normal align-top italic">
+                                                            {risk.justification || '-'}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[10px] leading-normal align-top">
+                                                            {risk.existing_control || '-'}
+                                                        </td>
+                                                        <td className="py-3 px-4 align-top">
                                                             <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action}</p>
-                                                            {risk.existing_control && (
-                                                                <p className="mt-1 text-[10px] text-slate-400 font-medium leading-normal">Control: {risk.existing_control}</p>
-                                                            )}
                                                         </td>
-                                                        <td className="py-2 px-4 align-top">
+                                                        <td className="py-3 px-4 align-top">
                                                             <div className="flex items-center gap-2">
                                                                 <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase shrink-0">
-                                                                    {risk.owner?.[0] || 'U'}
+                                                                    {(risk.owner_name || 'U')[0]}
                                                                 </div>
-                                                                <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[11px]">{risk.owner}</span>
+                                                                <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[11px]">{risk.owner_name || '-'}</span>
                                                             </div>
                                                         </td>
-                                                        <td className="py-2 px-4 text-center align-top pr-5">
+                                                        <td className="py-3 px-4 text-center align-top">
+                                                            {getTrendIcon(risk.trend)}
+                                                        </td>
+                                                        <td className="py-3 px-4 text-center align-top pr-5">
                                                             <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                                 <button 
                                                                     onClick={() => openEditModal(risk)}
@@ -430,12 +557,14 @@ const ProjectRiskSheet = () => {
                                                                 >
                                                                     <Edit2 size={14} />
                                                                 </button>
-                                                                <button 
-                                                                    onClick={() => handleDeleteRisk(risk.id)}
-                                                                    className="p-1 text-slate-400 hover:text-red-600 transition"
-                                                                >
-                                                                    <Trash2 size={14} />
-                                                                </button>
+                                                                {!isDeptLevel && (
+                                                                    <button 
+                                                                        onClick={() => handleDeleteRisk(risk.id)}
+                                                                        className="p-1 text-slate-400 hover:text-red-600 transition"
+                                                                    >
+                                                                        <Trash2 size={14} />
+                                                                    </button>
+                                                                )}
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -520,6 +649,14 @@ const ProjectRiskSheet = () => {
                             <button onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
                         </div>
                         <form onSubmit={editingRisk ? handleRiskSave : handleAddRisk} className="p-8 overflow-y-auto space-y-6">
+                            {/* Department-level users editing: show restricted banner */}
+                            {isDeptLevel && editingRisk && (
+                                <div className="flex items-center gap-3 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg">
+                                    <AlertCircle size={16} className="text-amber-600 shrink-0" />
+                                    <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">Department-level access — only Justification, Existing Controls, and Mitigation Action can be edited.</p>
+                                </div>
+                            )}
+
                             {!editingRisk && (
                                 <div>
                                     <label className="field-label">Select Sub-Risk</label>
@@ -542,76 +679,109 @@ const ProjectRiskSheet = () => {
                             )}
                             
                             <div className="space-y-4">
-                                <div>
-                                    <label className="field-label">Risk Description</label>
-                                    <textarea 
-                                        className="field-input" 
-                                        rows={3}
-                                        value={riskFormData.description}
-                                        onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
-                                        placeholder="Detailed description of the risk event..."
-                                    />
-                                </div>
+                                {/* Fields hidden/disabled for department-level users */}
+                                {!isDeptLevel && (
+                                    <>
+                                        <div>
+                                            <label className="field-label">Risk Description</label>
+                                            <textarea 
+                                                className="field-input" 
+                                                rows={3}
+                                                value={riskFormData.description}
+                                                onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
+                                                placeholder="Detailed description of the risk event..."
+                                            />
+                                        </div>
 
-                                <div className="grid grid-cols-3 gap-6">
-                                    <div>
-                                        <label className="field-label">Likelihood (1-5)</label>
-                                        <input 
-                                            type="number" min="1" max="5"
-                                            className="field-input text-center font-bold" 
-                                            value={riskFormData.likelihood}
-                                            onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="field-label">Impact (1-5)</label>
-                                        <input 
-                                            type="number" min="1" max="5"
-                                            className="field-input text-center font-bold" 
-                                            value={riskFormData.impact}
-                                            onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="field-label">Weightage</label>
-                                        <select 
-                                            className="field-input font-bold"
-                                            value={riskFormData.weightage}
-                                            onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
-                                        >
-                                            <option value="0.75">0.75 (Low)</option>
-                                            <option value="1.0">1.0 (Standard)</option>
-                                            <option value="1.25">1.25 (High)</option>
-                                        </select>
-                                    </div>
-                                </div>
+                                        <div className="grid grid-cols-3 gap-6">
+                                            <div>
+                                                <label className="field-label">Likelihood (1-5)</label>
+                                                <input 
+                                                    type="number" min="1" max="5"
+                                                    className="field-input text-center font-bold" 
+                                                    value={riskFormData.likelihood}
+                                                    onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Impact (1-5)</label>
+                                                <input 
+                                                    type="number" min="1" max="5"
+                                                    className="field-input text-center font-bold" 
+                                                    value={riskFormData.impact}
+                                                    onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Weightage</label>
+                                                <select 
+                                                    className="field-input font-bold"
+                                                    value={riskFormData.weightage}
+                                                    onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
+                                                >
+                                                    <option value="0.75">0.75 (Low)</option>
+                                                    <option value="1.0">1.0 (Standard)</option>
+                                                    <option value="1.25">1.25 (High)</option>
+                                                </select>
+                                            </div>
+                                        </div>
 
-                                <div className="grid grid-cols-2 gap-6">
-                                    <div>
-                                        <label className="field-label">Trend</label>
-                                        <select 
-                                            className="field-input"
-                                            value={riskFormData.trend}
-                                            onChange={e => setRiskFormData({...riskFormData, trend: e.target.value})}
-                                        >
-                                            <option value="up">Worsening (↑)</option>
-                                            <option value="stable">Stable (→)</option>
-                                            <option value="down">Improving (↓)</option>
-                                            <option value="new">New Entry</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="field-label">Owner / HOD</label>
-                                        <input 
-                                            className="field-input" 
-                                            value={riskFormData.owner}
-                                            onChange={e => setRiskFormData({...riskFormData, owner: e.target.value})}
-                                            placeholder="Department Head"
-                                        />
-                                    </div>
-                                </div>
+                                        <div className="grid grid-cols-2 gap-6">
+                                            <div>
+                                                <label className="field-label">Trend</label>
+                                                <select 
+                                                    className="field-input"
+                                                    value={riskFormData.trend}
+                                                    onChange={e => setRiskFormData({...riskFormData, trend: e.target.value})}
+                                                >
+                                                    <option value="up">Worsening (↑)</option>
+                                                    <option value="stable">Stable (→)</option>
+                                                    <option value="down">Improving (↓)</option>
+                                                    <option value="new">New Entry</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Owner / Department</label>
+                                                <select 
+                                                    className="field-input"
+                                                    value={riskFormData.owner || ''}
+                                                    onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
+                                                >
+                                                    <option value="">-- Select Department --</option>
+                                                    {departments.map(d => (
+                                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
 
+                                {/* Editable fields for ALL users (including department-level) */}
                                 <div className="space-y-4">
+                                    {isDeptLevel && editingRisk && (
+                                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable Fields</div>
+                                    )}
+                                    <div>
+                                        <label className="field-label">Justification / Current Assessment</label>
+                                        <textarea 
+                                            className="field-input" 
+                                            rows={2}
+                                            value={riskFormData.justification}
+                                            onChange={e => setRiskFormData({...riskFormData, justification: e.target.value})}
+                                            placeholder="Why was this rating given?"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="field-label">Existing Controls</label>
+                                        <textarea 
+                                            className="field-input" 
+                                            rows={2}
+                                            value={riskFormData.existing_control}
+                                            onChange={e => setRiskFormData({...riskFormData, existing_control: e.target.value})}
+                                            placeholder="What is already in place?"
+                                        />
+                                    </div>
                                     <div>
                                         <label className="field-label">Mitigation Action</label>
                                         <textarea 

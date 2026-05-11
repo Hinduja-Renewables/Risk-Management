@@ -19,9 +19,9 @@ from .serializers import (
     ProjectSerializer, RiskCategorySerializer, SubRiskSerializer,
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
-    ProjectAttachmentSerializer
+    ProjectAttachmentSerializer, DepartmentRiskEntrySerializer
 )
-from .permissions import HasModuleAccess, HasColumnAccess
+from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level
 from .email_utils import notify_risk_creation, notify_project_change
 
 
@@ -48,9 +48,20 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
     
     def get_queryset(self):
-        if self.request.user.is_superuser:
-            return AuditLog.objects.all()
-        return AuditLog.objects.filter(user=self.request.user)
+        user = self.request.user
+        if user.is_superuser:
+            return AuditLog.objects.all().order_by('-timestamp')
+            
+        # Check if user has role-based permission to view all logs
+        try:
+            role = user.profile.role
+            perms = role.module_permissions if role else {}
+            if perms.get('all') in ['edit', 'view'] or perms.get('audit_logs', {}).get('view'):
+                return AuditLog.objects.all().order_by('-timestamp')
+        except:
+            pass
+            
+        return AuditLog.objects.filter(user=user).order_by('-timestamp')
     
     module_name = 'audit_logs'
 
@@ -126,16 +137,33 @@ class SubRiskViewSet(viewsets.ModelViewSet):
 class RiskEntryViewSet(viewsets.ModelViewSet):
     serializer_class = RiskEntrySerializer
     permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'projects' # Risks are part of projects in this app
+    module_name = 'risks'
     filterset_fields = ['project', 'sub_risk__category']
+
+    def get_serializer_class(self):
+        """Use restricted serializer for department-level users on write operations."""
+        access = get_risk_access_level(self.request.user)
+        if access == 'department' and self.request.method in ('PATCH', 'PUT'):
+            return DepartmentRiskEntrySerializer
+        return RiskEntrySerializer
 
     def get_queryset(self):
         user = self.request.user
-        qs = RiskEntry.objects.all()
+        qs = RiskEntry.objects.select_related('owner', 'sub_risk__category').all()
         project_id = self.request.query_params.get('project')
         
         if not user.is_superuser:
+            # Only show projects the user is assigned to
             qs = qs.filter(project__assigned_users__user=user)
+
+            # Department-level filtering: only show risks owned by user's department
+            access = get_risk_access_level(user)
+            if access == 'department':
+                user_dept = getattr(user.profile, 'department', None)
+                if user_dept:
+                    qs = qs.filter(owner=user_dept)
+                else:
+                    qs = qs.none()  # No department assigned = no risks visible
             
         if project_id:
             qs = qs.filter(project_id=project_id)
@@ -208,9 +236,13 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             serializer = self.get_serializer(profile, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
-            return Response(serializer.data)
+            data = serializer.data
+            data['risk_access'] = get_risk_access_level(request.user)
+            return Response(data)
         serializer = self.get_serializer(profile)
-        return Response(serializer.data)
+        data = serializer.data
+        data['risk_access'] = get_risk_access_level(request.user)
+        return Response(data)
 
     @action(detail=False, methods=['post'], url_path='change-password')
     def change_password(self, request):
@@ -410,21 +442,27 @@ class CheckUserView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        identifier = request.data.get('identifier')
+        identifier = request.data.get('identifier', '').strip()
         if not identifier:
             return Response({"error": "Identifier is required"}, status=status.HTTP_400_BAD_REQUEST)
         
-        user = User.objects.filter(email=identifier).first() or User.objects.filter(username=identifier).first()
+        print(f"Checking user: {identifier}")
+        from django.db.models import Q
+        user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
         
         if not user:
+            print(f"User not found: {identifier}")
             return Response({"exists": False}, status=status.HTTP_200_OK)
             
         if not user.is_active:
             return Response({"error": "Account is disabled. Please contact administrator."}, status=status.HTTP_403_FORBIDDEN)
         
+        has_pwd = user.has_usable_password()
+        print(f"User found: {user.username}, Has password: {has_pwd}")
+        
         return Response({
             "exists": True,
-            "has_password": user.has_usable_password(),
+            "has_password": has_pwd,
             "username": user.username
         }, status=status.HTTP_200_OK)
 
@@ -432,15 +470,18 @@ class SetInitialPasswordView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        identifier = request.data.get('identifier')
+        identifier = request.data.get('identifier', '').strip()
         password = request.data.get('password')
         
         if not identifier or not password:
             return Response({"error": "Identifier and password are required"}, status=status.HTTP_400_BAD_REQUEST)
             
-        user = User.objects.filter(email=identifier).first() or User.objects.filter(username=identifier).first()
+        print(f"Setting password for: {identifier}")
+        from django.db.models import Q
+        user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
         
         if not user:
+            print(f"Creating new user for: {identifier}")
             # Create a new user if they don't exist
             username = identifier.split('@')[0] if '@' in identifier else identifier
             
@@ -460,10 +501,12 @@ class SetInitialPasswordView(views.APIView):
             UserProfile.objects.get_or_create(user=user)
             
         if user.has_usable_password():
+            print(f"User {user.username} already has a password.")
             return Response({"error": "Password already set. Please login."}, status=status.HTTP_400_BAD_REQUEST)
             
         user.set_password(password)
         user.save()
+        print(f"Password set successfully for {user.username}")
         
         refresh = RefreshToken.for_user(user)
         return Response({
