@@ -13,5 +13,5 @@ export const APP_MENU = [
 ];
 
 export const ADMIN_MENU = [
-  { label: 'System Settings', path: ROUTES.ADMIN_SETTINGS, module: 'users', icon: 'settings' },
+  { label: 'System Settings', path: ROUTES.ADMIN_SETTINGS, module: 'system_settings', icon: 'settings' },
 ];

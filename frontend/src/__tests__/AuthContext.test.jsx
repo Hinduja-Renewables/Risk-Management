@@ -17,7 +17,7 @@ describe('AuthContext Permissions', () => {
         module_permissions: {
           dashboard: 'view',
           projects: 'edit',
-          users: 'none'
+          system_settings: 'none'
         }
       }
     };
@@ -42,7 +42,7 @@ describe('AuthContext Permissions', () => {
 
     expect(result.current.canView('dashboard')).toBe(true);
     expect(result.current.canEdit('projects')).toBe(true);
-    expect(result.current.canView('users')).toBe(false);
+    expect(result.current.canView('system_settings')).toBe(false);
   });
 
   it('should allow all permissions for superuser', async () => {
