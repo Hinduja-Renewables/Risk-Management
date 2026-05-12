@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import SectionCard from '../../components/common/SectionCard';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Shield, Plus, Edit2, Trash2, X, Check, Lock } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { useUi } from '../../contexts/UiContext';
@@ -12,6 +13,8 @@ const AdminRoles = () => {
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingRole, setEditingRole] = useState(null);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [roleToDelete, setRoleToDelete] = useState(null);
     const [formData, setFormData] = useState({ name: '', permissions: {} });
     const { pushToast } = useToast();
 
@@ -61,6 +64,19 @@ const AdminRoles = () => {
             fetchRoles();
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to save role.' });
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!roleToDelete) return;
+        try {
+            await axios.delete(`/api/roles/${roleToDelete.id}/`);
+            pushToast({ type: 'success', title: 'Deleted', message: 'Security role removed successfully.' });
+            setIsDeleteDialogOpen(false);
+            setRoleToDelete(null);
+            fetchRoles();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to delete role. It may be in use.' });
         }
     };
 
@@ -166,8 +182,19 @@ const AdminRoles = () => {
                                                         setIsModalOpen(true);
                                                     }}
                                                     className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                                                    title="Edit Role"
                                                 >
                                                     <Edit2 size={14} />
+                                                </button>
+                                                <button 
+                                                    onClick={() => {
+                                                        setRoleToDelete(role);
+                                                        setIsDeleteDialogOpen(true);
+                                                    }}
+                                                    className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                                                    title="Delete Role"
+                                                >
+                                                    <Trash2 size={14} />
                                                 </button>
                                             </div>
                                         </td>
@@ -294,6 +321,21 @@ const AdminRoles = () => {
                         </form>
                     </div>
                 </div>
+            )}
+            {isDeleteDialogOpen && (
+                <ConfirmDialog
+                    isOpen={isDeleteDialogOpen}
+                    title="Delete Security Role"
+                    message={`Are you sure you want to delete the "${roleToDelete?.name}" role? This action cannot be undone and may affect users assigned to this role.`}
+                    confirmText="Delete Role"
+                    cancelText="Cancel"
+                    onConfirm={handleDelete}
+                    onCancel={() => {
+                        setIsDeleteDialogOpen(false);
+                        setRoleToDelete(null);
+                    }}
+                    tone="danger"
+                />
             )}
         </>
     );

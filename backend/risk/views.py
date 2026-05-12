@@ -85,6 +85,11 @@ class RoleViewSet(viewsets.ModelViewSet):
             return [permissions.IsAuthenticated()]
         return [permissions.IsAuthenticated(), HasModuleAccess()]
 
+    def perform_destroy(self, instance):
+        name = instance.name
+        instance.delete()
+        create_audit_log(self.request.user, "DELETE", "Role", f"Deleted role: {name}", self.request)
+
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
     serializer_class = ProjectSerializer
@@ -278,7 +283,7 @@ class UserProfileViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get', 'patch'])
     def me(self, request):
-        profile = UserProfile.objects.get(user=request.user)
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
         if request.method == 'PATCH':
             serializer = self.get_serializer(profile, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
