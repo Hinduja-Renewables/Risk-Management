@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project, 
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment
+    ProjectAttachment, InAppNotification
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -21,7 +21,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_superuser']
 
 class DepartmentSerializer(serializers.ModelSerializer):
     class Meta:
@@ -212,4 +212,9 @@ class NotificationSettingSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = NotificationSetting
+        fields = '__all__'
+
+class InAppNotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InAppNotification
         fields = '__all__'

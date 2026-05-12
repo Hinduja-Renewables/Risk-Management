@@ -12,7 +12,7 @@ import AdminSettingsPage from "../pages/AdminSettingsPage";
 import AuditLogsPage from "../pages/AuditLogsPage";
 
 const AppRouter = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, canView } = useAuth();
 
   return (
     <Routes>
@@ -40,7 +40,7 @@ const AppRouter = () => {
         path="/"
         element={
           <Navigate
-            to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.LOGIN}
+            to={isAuthenticated ? (canView('dashboard') ? ROUTES.DASHBOARD : ROUTES.PROJECTS) : ROUTES.LOGIN}
             replace
           />
         }

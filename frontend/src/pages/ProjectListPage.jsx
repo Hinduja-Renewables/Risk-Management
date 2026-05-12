@@ -6,6 +6,7 @@ import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
+import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
 
 const ProjectListPage = () => {
@@ -16,6 +17,7 @@ const ProjectListPage = () => {
     const [editingProject, setEditingProject] = useState(null);
     const [formData, setFormData] = useState({ name: '', code: '', stage: 'Pipeline', location: '', technology: '' });
     const { pushToast } = useToast();
+    const { canEdit, getRiskAccess } = useAuth();
 
     useEffect(() => {
         fetchProjects();
@@ -93,9 +95,11 @@ const ProjectListPage = () => {
                                     <List size={18} />
                                 </button>
                             </div>
-                            <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
-                                <Plus size={18} /> Add Project
-                            </button>
+                            {canEdit('projects') && (
+                                <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
+                                    <Plus size={18} /> Add Project
+                                </button>
+                            )}
                         </div>
                     }
                 />
@@ -141,19 +145,27 @@ const ProjectListPage = () => {
                                 </div>
 
                                 <div className="mt-auto pt-3 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center group/btn">
-                                    <Link to={`/projects/${project.id}/risks`} className="text-[11px] font-black uppercase tracking-widest text-[#065f46] dark:text-emerald-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
-                                        Analyze Risks
-                                    </Link>
-                                    <div className="flex gap-2">
-                                        <button 
-                                            onClick={() => openEditModal(project)}
-                                            className="p-1 text-slate-300 hover:text-blue-600 transition"
-                                        >
-                                            <Edit2 size={14} />
-                                        </button>
-                                        <Link to={`/projects/${project.id}/risks`} className="h-6 w-6 rounded-md bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                                            <ChevronRight size={14} />
+                                    {getRiskAccess() !== 'none' ? (
+                                        <Link to={`/projects/${project.id}/risks`} className="text-[11px] font-black uppercase tracking-widest text-[#065f46] dark:text-emerald-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                                            Analyze Risks
                                         </Link>
+                                    ) : (
+                                        <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">Restricted</span>
+                                    )}
+                                    <div className="flex gap-2">
+                                        {canEdit('projects') && (
+                                            <button 
+                                                onClick={() => openEditModal(project)}
+                                                className="p-1 text-slate-300 hover:text-blue-600 transition"
+                                            >
+                                                <Edit2 size={14} />
+                                            </button>
+                                        )}
+                                        {getRiskAccess() !== 'none' && (
+                                            <Link to={`/projects/${project.id}/risks`} className="h-6 w-6 rounded-md bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
+                                                <ChevronRight size={14} />
+                                            </Link>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -192,15 +204,19 @@ const ProjectListPage = () => {
                                             <td className="py-1.5 px-3 text-slate-500 font-medium">{project.technology}</td>
                                             <td className="py-1.5 px-3 text-right pr-5">
                                                 <div className="flex justify-end gap-2">
-                                                    <Link 
-                                                        to={`/projects/${project.id}/risks`}
-                                                        className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-sm"
-                                                    >
-                                                        Open Dashboard
-                                                    </Link>
-                                                    <button onClick={() => openEditModal(project)} className="p-1 text-slate-300 hover:text-blue-600 transition">
-                                                        <Edit2 size={14} />
-                                                    </button>
+                                                    {getRiskAccess() !== 'none' && (
+                                                        <Link 
+                                                            to={`/projects/${project.id}/risks`}
+                                                            className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-sm"
+                                                        >
+                                                            Open Dashboard
+                                                        </Link>
+                                                    )}
+                                                    {canEdit('projects') && (
+                                                        <button onClick={() => openEditModal(project)} className="p-1 text-slate-300 hover:text-blue-600 transition">
+                                                            <Edit2 size={14} />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>

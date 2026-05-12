@@ -1,7 +1,7 @@
 from django.core.mail import send_mail
 from django.conf import settings
 import logging
-from .models import NotificationSetting
+from .models import NotificationSetting, InAppNotification, User
 from django.db.models import Q
 
 logger = logging.getLogger(__name__)
@@ -92,3 +92,29 @@ def notify_project_change(project, action_type="updated"):
         recipients = [settings.DEFAULT_FROM_EMAIL]
         
     return send_auto_email(subject, message, recipients)
+
+def notify_admin_risk_update(risk_entry, updated_by):
+    """
+    Notify admins when a department user updates a risk.
+    """
+    subject = f"Risk Updated by Department: {risk_entry.project.code} - {risk_entry.sub_risk.name}"
+    message = f"The risk '{risk_entry.sub_risk.name}' for project '{risk_entry.project.name}' was updated by {updated_by.username}.\n\n" \
+              f"View details in the Risk Management Portal."
+
+    # Find admins (superusers) or users who are subscribed to RISK_UPDATED
+    admins = User.objects.filter(is_superuser=True)
+    
+    # Create in-app notifications and collect emails
+    emails = []
+    for admin in admins:
+        InAppNotification.objects.create(
+            user=admin,
+            title="Risk Updated",
+            message=f"{updated_by.username} updated risk: {risk_entry.sub_risk.name} in {risk_entry.project.code}",
+            link=f"/projects/{risk_entry.project.id}/risks"
+        )
+        if admin.email:
+            emails.append(admin.email)
+
+    if emails:
+        send_auto_email(subject, message, list(set(emails)))

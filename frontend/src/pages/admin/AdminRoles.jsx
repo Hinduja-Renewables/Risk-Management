@@ -17,7 +17,7 @@ const AdminRoles = () => {
 
     // New permission matrix modules
     const standardModules = [
-        { id: 'dashboard', label: 'Dashboard' },
+        { id: 'dashboard', label: 'Dashboard', noEdit: true },
         { id: 'projects', label: 'Projects' },
         { id: 'system_settings', label: 'System Settings' },
         { id: 'audit_logs', label: 'Audit Logs' },
@@ -97,15 +97,15 @@ const AdminRoles = () => {
 
     return (
         <>
-            <div className="space-y-6 animate-slide-in">
-                <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+            <div className="flex-1 animate-slide-in flex flex-col min-h-0">
+                <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 shadow-sm rounded-md overflow-hidden min-h-0">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                         <div>
                             <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">System Access Directory</h3>
                             <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Manage user provisioning and roles</p>
                         </div>
                     </div>
-                    <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
+                    <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                         <table className="w-full text-left text-base border-separate border-spacing-0">
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-sm">
@@ -223,18 +223,20 @@ const AdminRoles = () => {
                                                         </div>
                                                         <span className="text-sm font-bold text-slate-600 dark:text-slate-400">View Access</span>
                                                     </label>
-                                                    <label className="flex items-center gap-2 cursor-pointer group">
-                                                        <input 
-                                                            type="checkbox" 
-                                                            className="hidden" 
-                                                            checked={perms.edit}
-                                                            onChange={() => togglePermission(mod.id, 'edit')}
-                                                        />
-                                                        <div className={clsx("h-5 w-5 rounded-lg flex items-center justify-center transition-all", perms.edit ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20" : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700")}>
-                                                            {perms.edit && <Check size={12} />}
-                                                        </div>
-                                                        <span className="text-sm font-bold text-slate-600 dark:text-slate-400">Edit Access</span>
-                                                    </label>
+                                                    {!mod.noEdit && (
+                                                        <label className="flex items-center gap-2 cursor-pointer group">
+                                                            <input 
+                                                                type="checkbox" 
+                                                                className="hidden" 
+                                                                checked={perms.edit}
+                                                                onChange={() => togglePermission(mod.id, 'edit')}
+                                                            />
+                                                            <div className={clsx("h-5 w-5 rounded-lg flex items-center justify-center transition-all", perms.edit ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20" : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700")}>
+                                                                {perms.edit && <Check size={12} />}
+                                                            </div>
+                                                            <span className="text-sm font-bold text-slate-600 dark:text-slate-400">Edit Access</span>
+                                                        </label>
+                                                    )}
                                                 </div>
                                             </div>
                                         );

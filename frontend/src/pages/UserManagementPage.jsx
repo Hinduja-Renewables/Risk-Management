@@ -142,9 +142,9 @@ const UserManagementPage = () => {
 
     return (
         <>
-            <div className="space-y-4 animate-slide-in">
-                <SectionCard noPadding className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+            <div className="flex-1 animate-slide-in flex flex-col min-h-0">
+                <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden min-h-0">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                         <div>
                             <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">System Access Directory</h3>
                             <p className="text-sm font-semibold text-slate-500 mt-1 uppercase tracking-widest">Manage user provisioning and roles</p>
@@ -166,9 +166,11 @@ const UserManagementPage = () => {
                     </div>
 
                     {usersView === 'viz' ? (
-                        <UserDeptChart users={users} />
+                        <div className="flex-1 min-h-0 overflow-y-auto">
+                            <UserDeptChart users={users} />
+                        </div>
                     ) : (
-                        <div className="max-h-[600px] overflow-y-auto overflow-x-auto">
+                        <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                             <table className="w-full text-left text-base border-separate border-spacing-0">
                                  <thead>
                                     <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold uppercase tracking-widest text-sm">

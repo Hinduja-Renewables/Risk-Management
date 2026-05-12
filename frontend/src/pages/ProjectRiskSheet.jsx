@@ -320,16 +320,12 @@ const ProjectRiskSheet = () => {
 
     const openAddModal = () => {
         setRiskFormData({
-            sub_risk: '',
+            category_id: '',
+            sub_risk_name: '',
             description: '',
             likelihood: 1,
             impact: 1,
-            weightage: '1.0',
-            trend: 'stable',
-            justification: '',
-            existing_control: '',
-            mitigation_action: '',
-            owner: ''
+            weightage: '1.0'
         });
         setIsAddModalOpen(true);
     };
@@ -380,7 +376,7 @@ const ProjectRiskSheet = () => {
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
                     rightNode={
-                        !isDeptLevel && canEdit('projects') && (
+                        riskAccess === 'all' && (
                             <button 
                                 onClick={openAddModal}
                                 className="btn-primary flex items-center gap-2"
@@ -658,23 +654,34 @@ const ProjectRiskSheet = () => {
                             )}
 
                             {!editingRisk && (
-                                <div>
-                                    <label className="field-label">Select Sub-Risk</label>
-                                    <select 
-                                        className="field-input"
-                                        required
-                                        value={riskFormData.sub_risk}
-                                        onChange={e => setRiskFormData({...riskFormData, sub_risk: e.target.value})}
-                                    >
-                                        <option value="">-- Choose from Taxonomy --</option>
-                                        {categories.map(cat => (
-                                            <optgroup key={cat.id} label={cat.name}>
-                                                {cat.sub_risks?.map(sub => (
-                                                    <option key={sub.id} value={sub.id}>{sub.name}</option>
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-2 gap-6">
+                                        <div>
+                                            <label className="field-label">Category</label>
+                                            <select 
+                                                className="field-input"
+                                                required
+                                                value={riskFormData.category_id}
+                                                onChange={e => setRiskFormData({...riskFormData, category_id: e.target.value})}
+                                            >
+                                                <option value="">-- Choose Category --</option>
+                                                {categories.map(cat => (
+                                                    <option key={cat.id} value={cat.id}>{cat.name}</option>
                                                 ))}
-                                            </optgroup>
-                                        ))}
-                                    </select>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="field-label">Sub-Risk</label>
+                                            <input 
+                                                type="text"
+                                                className="field-input"
+                                                required
+                                                placeholder="e.g. Regulatory Change"
+                                                value={riskFormData.sub_risk_name}
+                                                onChange={e => setRiskFormData({...riskFormData, sub_risk_name: e.target.value})}
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             )}
                             
@@ -726,42 +733,45 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-6">
-                                            <div>
-                                                <label className="field-label">Trend</label>
-                                                <select 
-                                                    className="field-input"
-                                                    value={riskFormData.trend}
-                                                    onChange={e => setRiskFormData({...riskFormData, trend: e.target.value})}
-                                                >
-                                                    <option value="up">Worsening (↑)</option>
-                                                    <option value="stable">Stable (→)</option>
-                                                    <option value="down">Improving (↓)</option>
-                                                    <option value="new">New Entry</option>
-                                                </select>
+                                        {editingRisk && (
+                                            <div className="grid grid-cols-2 gap-6">
+                                                <div>
+                                                    <label className="field-label">Trend</label>
+                                                    <select 
+                                                        className="field-input"
+                                                        value={riskFormData.trend}
+                                                        onChange={e => setRiskFormData({...riskFormData, trend: e.target.value})}
+                                                    >
+                                                        <option value="up">Worsening (↑)</option>
+                                                        <option value="stable">Stable (→)</option>
+                                                        <option value="down">Improving (↓)</option>
+                                                        <option value="new">New Entry</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label className="field-label">Owner / Department</label>
+                                                    <select 
+                                                        className="field-input"
+                                                        value={riskFormData.owner || ''}
+                                                        onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
+                                                    >
+                                                        <option value="">-- Select Department --</option>
+                                                        {departments.map(d => (
+                                                            <option key={d.id} value={d.id}>{d.name}</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <label className="field-label">Owner / Department</label>
-                                                <select 
-                                                    className="field-input"
-                                                    value={riskFormData.owner || ''}
-                                                    onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
-                                                >
-                                                    <option value="">-- Select Department --</option>
-                                                    {departments.map(d => (
-                                                        <option key={d.id} value={d.id}>{d.name}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                        </div>
+                                        )}
                                     </>
                                 )}
 
-                                {/* Editable fields for ALL users (including department-level) */}
-                                <div className="space-y-4">
-                                    {isDeptLevel && editingRisk && (
-                                        <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable Fields</div>
-                                    )}
+                                {/* Editable fields for ALL users (including department-level) ONLY when editing */}
+                                {editingRisk && (
+                                    <div className="space-y-4">
+                                        {isDeptLevel && editingRisk && (
+                                            <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable Fields</div>
+                                        )}
                                     <div>
                                         <label className="field-label">Justification / Current Assessment</label>
                                         <textarea 
@@ -793,6 +803,7 @@ const ProjectRiskSheet = () => {
                                         />
                                     </div>
                                 </div>
+                                )}
                             </div>
 
                             <div className="flex gap-4 pt-4">

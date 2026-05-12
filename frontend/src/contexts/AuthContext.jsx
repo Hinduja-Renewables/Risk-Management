@@ -80,12 +80,20 @@ const AuthProvider = ({ children }) => {
     // Check permissions
     const canView = (moduleName) => {
         if (user?.user?.is_superuser) return true;
-        return user?.role_details?.module_permissions?.[moduleName] !== 'none';
+        const perm = user?.role_details?.module_permissions?.[moduleName];
+        if (typeof perm === 'object' && perm !== null) {
+            return perm.view === true || perm.edit === true;
+        }
+        return perm === 'view' || perm === 'edit';
     };
 
     const canEdit = (moduleName) => {
         if (user?.user?.is_superuser) return true;
-        return user?.role_details?.module_permissions?.[moduleName] === 'edit';
+        const perm = user?.role_details?.module_permissions?.[moduleName];
+        if (typeof perm === 'object' && perm !== null) {
+            return perm.edit === true;
+        }
+        return perm === 'edit';
     };
 
     const canEditColumn = (columnName) => {

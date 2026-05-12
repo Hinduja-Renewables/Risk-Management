@@ -28,13 +28,13 @@ const AdminSettingsPage = () => {
     };
 
     return (
-        <div className="w-full space-y-6">
+        <div className="w-full flex-1 flex flex-col space-y-6 overflow-hidden">
             <PageTitleBar 
                 title="System Settings" 
                 subtitle="Configure users, departments, and roles" 
             />
 
-            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm">
+            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm shrink-0">
                 <div className="flex gap-1">
                     {tabs.map(tab => {
                         const Icon = tab.icon;
@@ -93,7 +93,7 @@ const AdminSettingsPage = () => {
                 </div>
             </div>
 
-            <div className="mt-1">
+            <div className="flex-1 min-h-0 mt-1 flex flex-col">
                 {renderContent()}
             </div>
         </div>

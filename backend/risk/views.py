@@ -12,17 +12,17 @@ from .auth_utils import acquire_token_by_auth_code, get_auth_url
 from .models import (
     Department, Role, UserProfile, Project, 
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment
+    ProjectAttachment, InAppNotification
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
     ProjectSerializer, RiskCategorySerializer, SubRiskSerializer,
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
-    ProjectAttachmentSerializer, DepartmentRiskEntrySerializer
+    ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level
-from .email_utils import notify_risk_creation, notify_project_change
+from .email_utils import notify_risk_creation, notify_project_change, notify_admin_risk_update
 
 
 def create_audit_log(user, action, module, details, request=None):
@@ -68,14 +68,22 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'departments'
+    module_name = 'system_settings'
+
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated(), HasModuleAccess()]
 
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
     serializer_class = RoleSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'roles'
+    module_name = 'system_settings'
+
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated(), HasModuleAccess()]
 
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
@@ -150,29 +158,47 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         qs = RiskEntry.objects.select_related('owner', 'sub_risk__category').all()
-        project_id = self.request.query_params.get('project')
-        
-        if not user.is_superuser:
-            # Only show projects the user is assigned to
-            qs = qs.filter(project__assigned_users__user=user)
-
-            # Department-level filtering: only show risks owned by user's department
-            access = get_risk_access_level(user)
-            if access == 'department':
-                user_dept = getattr(user.profile, 'department', None)
-                if user_dept:
-                    qs = qs.filter(owner=user_dept)
-                else:
-                    qs = qs.none()  # No department assigned = no risks visible
-            
-        if project_id:
+        # Base queryset filters by user's department access
+        qs = RiskEntry.objects.all()
+        # Ensure 'department' access users only see entries owned by their department
+        access_level = get_risk_access_level(self.request.user)
+        if access_level == 'department':
+            # department is the user profile department
+            dept = self.request.user.profile.department
+            if dept:
+                qs = qs.filter(owner=dept)
+            else:
+                return qs.none()
+                
+        # Optional filtering by project
+        project_id = self.request.query_params.get('project', None)
+        if project_id is not None:
             qs = qs.filter(project_id=project_id)
-            
         return qs
+
+    def create(self, request, *args, **kwargs):
+        # Handle dynamic SubRisk creation if provided
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+        category_id = data.get('category_id')
+        sub_risk_name = data.get('sub_risk_name')
+        
+        if category_id and sub_risk_name and not data.get('sub_risk'):
+            sub_risk, _ = SubRisk.objects.get_or_create(
+                category_id=category_id,
+                name=sub_risk_name,
+                defaults={'default_description': data.get('description', '')}
+            )
+            data['sub_risk'] = sub_risk.id
+
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def perform_create(self, serializer):
         risk = serializer.save(updated_by=self.request.user)
-        create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+        create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request)
         notify_risk_creation(risk)
 
 
@@ -180,6 +206,9 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk = serializer.save(updated_by=self.request.user)
         create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
         notify_risk_creation(risk) # Send notification on update as well
+        
+        if get_risk_access_level(self.request.user) == 'department':
+            notify_admin_risk_update(risk, self.request.user)
     
     def perform_destroy(self, instance):
         details = f"Deleted risk for project {instance.project.code}: {instance.sub_risk.name}"
@@ -211,6 +240,20 @@ class NotificationSettingViewSet(viewsets.ModelViewSet):
         instance.delete()
         create_audit_log(self.request.user, "DELETE", "Notification", f"Deleted notification rule: {name}", self.request)
 
+class InAppNotificationViewSet(viewsets.ModelViewSet):
+    serializer_class = InAppNotificationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return InAppNotification.objects.filter(user=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def mark_read(self, request, pk=None):
+        notif = self.get_object()
+        notif.is_read = True
+        notif.save()
+        return Response({'status': 'read'})
+
 class UserViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = User.objects.all()
     serializer_class = UserSerializer
@@ -219,8 +262,12 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
 class UserProfileViewSet(viewsets.ModelViewSet):
     queryset = UserProfile.objects.all()
     serializer_class = UserProfileSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'users'
+    module_name = 'system_settings'
+
+    def get_permissions(self):
+        if self.action in ['me', 'change_password']:
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated(), HasModuleAccess()]
 
     def perform_destroy(self, instance):
         if instance.user == self.request.user:

@@ -28,7 +28,7 @@ const LoginPage = () => {
 
     if (access && refresh) {
       loginWithTokens({ access, refresh });
-      navigate('/dashboard');
+      navigate('/');
       pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
     }
   }, [location, navigate, pushToast, loginWithTokens]);
@@ -82,7 +82,7 @@ const LoginPage = () => {
       if (step === 'password') {
         await login(trimmedIdentifier, password);
         pushToast({ type: 'success', title: 'Welcome back!', message: 'Login successful.' });
-        navigate('/dashboard');
+        navigate('/');
       } else if (step === 'create-password') {
         if (password !== confirmPassword) {
           pushToast({ type: 'error', title: 'Mismatch', message: 'Passwords do not match.' });
@@ -91,7 +91,7 @@ const LoginPage = () => {
         }
         await setInitialPassword(trimmedIdentifier, password);
         pushToast({ type: 'success', title: 'Account Ready', message: 'Password set and logged in.' });
-        navigate('/dashboard');
+        navigate('/');
       }
     } catch (err) {
       pushToast({
