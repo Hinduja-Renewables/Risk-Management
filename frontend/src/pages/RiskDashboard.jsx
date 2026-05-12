@@ -110,6 +110,48 @@ const IntensityChart = ({ data }) => {
     );
 };
 
+const DeptComplianceChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+    const chartData = data.map(d => ({
+        name: d.department,
+        'Missing Justification': d.missing_justification,
+        'Missing Mitigation': d.missing_mitigation
+    }));
+
+    return (
+        <div className="flex-1 min-h-[240px] w-full px-2 py-2">
+            <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 15, right: 10, left: -25, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f8fafc" vertical={false} />
+                    <XAxis 
+                        dataKey="name" 
+                        tick={{ fill: '#94a3b8', fontSize: 8, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#f1f5f9' }}
+                    />
+                    <YAxis 
+                        tick={{ fill: '#cbd5e1', fontSize: 8, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={false}
+                    />
+                    <Tooltip 
+                        contentStyle={{ 
+                            backgroundColor: '#ffffff', 
+                            border: '1px solid #f1f5f9', 
+                            borderRadius: '4px',
+                            boxShadow: '0 2px 8px -2px rgb(0 0 0 / 0.05)',
+                            fontSize: '10px',
+                            fontWeight: 700
+                        }}
+                    />
+                    <Bar dataKey="Missing Justification" fill="#f59e0b" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="Missing Mitigation" fill="#ef4444" radius={[2, 2, 0, 0]} />
+                </BarChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
     const themes = {
       rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400' },
@@ -152,6 +194,7 @@ const RiskDashboard = () => {
     const [data, setData] = useState(null);
     const [portfolioView, setPortfolioView] = useState('table');
     const [intensityView, setIntensityView] = useState('list');
+    const [deptView, setDeptView] = useState('table');
 
     useEffect(() => {
         axios.get('/api/dashboard/')
@@ -219,7 +262,7 @@ const RiskDashboard = () => {
                 />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-0 pb-2">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-2">
                 {/* Portfolio Summary Table */}
                 <SectionCard 
                     className="h-full min-h-0 flex flex-col"
@@ -379,6 +422,84 @@ const RiskDashboard = () => {
                     )}
                 </SectionCard>
             </div>
+
+            {/* Department Risk Compliance */}
+            <SectionCard 
+                title="Department Risk Compliance"
+                subtitle="Tracking assessment completeness and mitigation planning by owner"
+                className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl overflow-hidden bg-tint-rose"
+                rightNode={
+                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-md">
+                        <button 
+                            onClick={() => setDeptView('table')}
+                            className={clsx("p-1.5 rounded-sm transition-all text-sm font-bold uppercase px-4 py-2", deptView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                        >
+                            Table
+                        </button>
+                        <button 
+                            onClick={() => setDeptView('viz')}
+                            className={clsx("p-1.5 rounded-sm transition-all text-sm font-bold uppercase px-4 py-2", deptView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                        >
+                            Chart
+                        </button>
+                    </div>
+                }
+            >
+                {deptView === 'table' ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm border-separate border-spacing-0">
+                            <thead>
+                                <tr className="text-slate-400 font-bold uppercase tracking-widest text-[10px] bg-slate-50/50 dark:bg-slate-800/50">
+                                    <th className="p-3 border-b border-slate-100 dark:border-slate-800 pl-6">Department</th>
+                                    <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-center">Total Risks</th>
+                                    <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-center">Missing Just.</th>
+                                    <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-center">Missing Mit.</th>
+                                    <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-center">Unack. Just.</th>
+                                    <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-center pr-6">Avg Score</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+                                {data.department_stats?.map((dept, idx) => (
+                                    <tr key={idx} className="hover:bg-white dark:hover:bg-slate-800 transition-colors">
+                                        <td className="p-3 pl-6 font-bold text-slate-900 dark:text-slate-100">{dept.department}</td>
+                                        <td className="p-3 text-center font-medium text-slate-600">{dept.total}</td>
+                                        <td className="p-3 text-center">
+                                            <span className={clsx(
+                                                "px-2 py-0.5 rounded-sm text-[10px] font-black",
+                                                dept.missing_justification > 0 ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
+                                            )}>
+                                                {dept.missing_justification}
+                                            </span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <span className={clsx(
+                                                "px-2 py-0.5 rounded-sm text-[10px] font-black",
+                                                dept.missing_mitigation > 0 ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"
+                                            )}>
+                                                {dept.missing_mitigation}
+                                            </span>
+                                        </td>
+                                        <td className="p-3 text-center">
+                                            <span className={clsx(
+                                                "px-2 py-0.5 rounded-sm text-[10px] font-black",
+                                                dept.unacknowledged_justification > 0 ? "bg-red-500 text-white animate-pulse" : "bg-emerald-100 text-emerald-700"
+                                            )}>
+                                                {dept.unacknowledged_justification}
+                                            </span>
+                                        </td>
+                                        <td className="p-3 text-center pr-6 font-black text-slate-900 dark:text-slate-100">{dept.avg_score}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <div className="h-full min-h-[300px] flex flex-col">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 text-center">Data Completeness by Department</p>
+                        <DeptComplianceChart data={data.department_stats} />
+                    </div>
+                )}
+            </SectionCard>
         </div>
     );
 };

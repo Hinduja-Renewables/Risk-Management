@@ -172,7 +172,23 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
     owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    previous_justification = serializers.SerializerMethodField()
+    previous_mitigation = serializers.SerializerMethodField()
     
+    def get_previous_justification(self, obj):
+        last_snapshot = RiskSnapshot.objects.filter(
+            project=obj.project, 
+            sub_risk=obj.sub_risk
+        ).order_by('-snapshot_date').first()
+        return last_snapshot.justification if last_snapshot else ""
+
+    def get_previous_mitigation(self, obj):
+        last_snapshot = RiskSnapshot.objects.filter(
+            project=obj.project, 
+            sub_risk=obj.sub_risk
+        ).order_by('-snapshot_date').first()
+        return last_snapshot.mitigation_action if last_snapshot else ""
+
     class Meta:
         model = RiskEntry
         fields = '__all__'
@@ -185,6 +201,22 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
     owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    previous_justification = serializers.SerializerMethodField()
+    previous_mitigation = serializers.SerializerMethodField()
+
+    def get_previous_justification(self, obj):
+        last_snapshot = RiskSnapshot.objects.filter(
+            project=obj.project, 
+            sub_risk=obj.sub_risk
+        ).order_by('-snapshot_date').first()
+        return last_snapshot.justification if last_snapshot else ""
+
+    def get_previous_mitigation(self, obj):
+        last_snapshot = RiskSnapshot.objects.filter(
+            project=obj.project, 
+            sub_risk=obj.sub_risk
+        ).order_by('-snapshot_date').first()
+        return last_snapshot.mitigation_action if last_snapshot else ""
     
     class Meta:
         model = RiskEntry

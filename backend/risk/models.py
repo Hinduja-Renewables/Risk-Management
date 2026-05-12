@@ -94,12 +94,23 @@ class RiskEntry(models.Model):
     mitigation_action = models.TextField(blank=True)
     owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
     owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')
+    is_justification_acknowledged = models.BooleanField(default=True)
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
         # Calculation: (L * I * W) / 5
         self.risk_score = (self.likelihood * self.impact * float(self.weightage)) / 5.0
+        
+        # Track justification changes
+        if self.pk:
+            try:
+                old_entry = RiskEntry.objects.get(pk=self.pk)
+                if old_entry.justification != self.justification:
+                    self.is_justification_acknowledged = False
+            except RiskEntry.DoesNotExist:
+                pass
+        
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -109,6 +120,8 @@ class RiskSnapshot(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
     sub_risk = models.ForeignKey(SubRisk, on_delete=models.CASCADE)
     risk_score = models.DecimalField(max_digits=10, decimal_places=2)
+    justification = models.TextField(blank=True)
+    mitigation_action = models.TextField(blank=True)
     snapshot_date = models.DateField(auto_now_add=True)
 
     def __str__(self):

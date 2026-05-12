@@ -1,10 +1,11 @@
 from rest_framework import viewsets, permissions, status, views
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
 import requests
+# pyrefly: ignore [missing-import]
 from decouple import config
 from .auth_utils import acquire_token_by_auth_code, get_auth_url
 
@@ -117,6 +118,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Project.objects.all().prefetch_related('attachments')
         return Project.objects.filter(assigned_users__user=user).prefetch_related('attachments')
 
+    @action(detail=True, methods=['post'])
+    def snapshot(self, request, pk=None):
+        project = self.get_object()
+        risks = project.risk_entries.all()
+        snapshots = []
+        for r in risks:
+            snapshots.append(RiskSnapshot(
+                project=project,
+                sub_risk=r.sub_risk,
+                risk_score=r.risk_score,
+                justification=r.justification,
+                mitigation_action=r.mitigation_action
+            ))
+        RiskSnapshot.objects.bulk_create(snapshots)
+        create_audit_log(self.request.user, "SNAPSHOT", "Project", f"Captured monthly snapshot for {project.name}", self.request)
+        return Response({'status': f'Captured {len(snapshots)} snapshots'})
+
 class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
     serializer_class = ProjectAttachmentSerializer
@@ -159,6 +177,13 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         if access == 'department' and self.request.method in ('PATCH', 'PUT'):
             return DepartmentRiskEntrySerializer
         return RiskEntrySerializer
+
+    @action(detail=True, methods=['post'])
+    def acknowledge_justification(self, request, pk=None):
+        risk = self.get_object()
+        risk.is_justification_acknowledged = True
+        risk.save()
+        return Response({'status': 'justification acknowledged'})
 
     def get_queryset(self):
         user = self.request.user
@@ -361,9 +386,34 @@ class DashboardViewSet(viewsets.ViewSet):
                 'exposed_projects': exposed_projects
             })
 
+        # Department Stats
+        dept_stats = []
+        for dept in Department.objects.all():
+            dept_entries = RiskEntry.objects.filter(owner=dept)
+            if not user.is_superuser:
+                dept_entries = dept_entries.filter(project__assigned_users__user=user)
+            
+            total = dept_entries.count()
+            if total == 0: continue
+            
+            missing_justification = dept_entries.filter(Q(justification='') | Q(justification__isnull=True)).count()
+            missing_mitigation = dept_entries.filter(Q(mitigation_action='') | Q(mitigation_action__isnull=True)).count()
+            unacknowledged_justification = dept_entries.filter(is_justification_acknowledged=False).count()
+            avg_dept_score = dept_entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
+            
+            dept_stats.append({
+                'department': dept.name,
+                'total': total,
+                'missing_justification': missing_justification,
+                'missing_mitigation': missing_mitigation,
+                'unacknowledged_justification': unacknowledged_justification,
+                'avg_score': round(float(avg_dept_score), 2)
+            })
+
         return Response({
             'portfolio_summary': portfolio_summary,
-            'category_intensity': category_intensity
+            'category_intensity': category_intensity,
+            'department_stats': dept_stats
         })
 
 

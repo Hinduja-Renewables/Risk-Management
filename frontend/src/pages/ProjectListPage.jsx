@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
@@ -13,6 +13,7 @@ const ProjectListPage = () => {
     const [loading, setLoading] = useState(true);
     const [projects, setProjects] = useState([]);
     const [viewMode, setViewMode] = useState('grid');
+    const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
     const [formData, setFormData] = useState({ name: '', code: '', stage: 'Pipeline', location: '', technology: '' });
@@ -107,7 +108,14 @@ const ProjectListPage = () => {
                 {viewMode === 'grid' ? (
                     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {projects.map(project => (
-                            <div key={project.id} className="group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md">
+                            <div 
+                                key={project.id} 
+                                onClick={(e) => {
+                                    if (e.target.closest('button') || e.target.closest('a')) return;
+                                    navigate(`/projects/${project.id}/risks`);
+                                }}
+                                className="group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md cursor-pointer"
+                            >
                                 <div className="flex justify-between items-start mb-4">
                                     <div className="flex flex-col overflow-hidden">
                                         <h3 className="text-[15px] font-bold text-[#1e293b] dark:text-white leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
@@ -155,7 +163,7 @@ const ProjectListPage = () => {
                                     <div className="flex gap-2">
                                         {canEdit('projects') && (
                                             <button 
-                                                onClick={() => openEditModal(project)}
+                                                onClick={(e) => { e.stopPropagation(); openEditModal(project); }}
                                                 className="p-1 text-slate-300 hover:text-blue-600 transition"
                                             >
                                                 <Edit2 size={14} />
@@ -187,7 +195,14 @@ const ProjectListPage = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
                                     {projects.map(project => (
-                                        <tr key={project.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group">
+                                        <tr 
+                                            key={project.id} 
+                                            onClick={(e) => {
+                                                if (e.target.closest('button') || e.target.closest('a')) return;
+                                                navigate(`/projects/${project.id}/risks`);
+                                            }}
+                                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group cursor-pointer"
+                                        >
                                             <td className="py-1.5 px-3 pl-5 font-mono font-bold text-blue-600 dark:text-blue-400">{project.code}</td>
                                             <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-base">{project.name}</td>
                                             <td className="py-1.5 px-3">
@@ -213,7 +228,7 @@ const ProjectListPage = () => {
                                                         </Link>
                                                     )}
                                                     {canEdit('projects') && (
-                                                        <button onClick={() => openEditModal(project)} className="p-1 text-slate-300 hover:text-blue-600 transition">
+                                                        <button onClick={(e) => { e.stopPropagation(); openEditModal(project); }} className="p-1 text-slate-300 hover:text-blue-600 transition">
                                                             <Edit2 size={14} />
                                                         </button>
                                                     )}
