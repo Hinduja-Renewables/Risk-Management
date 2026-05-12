@@ -43,15 +43,15 @@ const AuditLogsPage = () => {
             <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden">
                 <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                     <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Operational Audit Trail</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">System-wide event monitoring</p>
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white">Operational Audit Trail</h3>
+                        <p className="text-[11px] text-slate-500 mt-0.5">System-wide event monitoring</p>
                     </div>
                 </div>
 
                 <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
-                    <table className="w-full text-left text-xs border-separate border-spacing-0">
+                    <table className="w-full text-left text-sm border-separate border-spacing-0">
                         <thead>
-                            <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-[10px]">
+                            <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-[11px]">
                                 <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 font-bold text-slate-500 uppercase tracking-wider pl-5">Timestamp</th>
                                 <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 font-bold text-slate-500 uppercase tracking-wider">User</th>
                                 <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 font-bold text-slate-500 uppercase tracking-wider">Action</th>
@@ -66,8 +66,8 @@ const AuditLogsPage = () => {
                                     <td colSpan={6} className="py-12 text-center">
                                         <div className="flex flex-col items-center justify-center text-slate-400">
                                             <History size={32} className="mb-2 opacity-20" />
-                                            <p className="text-[10px] font-black uppercase tracking-[0.2em]">No audit records found</p>
-                                            <p className="text-[9px] mt-1">Logs will appear here as system actions are performed.</p>
+                                            <p className="text-[11px] font-black uppercase tracking-[0.2em]">No audit records found</p>
+                                            <p className="text-[10px] mt-1">Logs will appear here as system actions are performed.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -89,19 +89,19 @@ const AuditLogsPage = () => {
                                         </td>
                                         <td className="p-3">
                                             <div className="flex items-center gap-2">
-                                                <div className="h-7 w-7 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-[10px]">
+                                                <div className="h-7 w-7 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-[11px]">
                                                     {log.user_name?.[0]?.toUpperCase() || 'S'}
                                                 </div>
                                                 <span className="font-bold text-slate-900 dark:text-slate-100">{log.user_name}</span>
                                             </div>
                                         </td>
                                         <td className="p-3">
-                                            <span className={`px-2 py-0.5 rounded-sm text-[9px] font-black tracking-widest border ${getActionColor(log.action)}`}>
+                                            <span className={`px-2 py-0.5 rounded-sm text-[10px] font-black tracking-widest border ${getActionColor(log.action)}`}>
                                                 {log.action}
                                             </span>
                                         </td>
                                         <td className="p-3">
-                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[10px]">
+                                            <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-[11px]">
                                                 <Shield size={12} className="text-slate-400" />
                                                 {log.module}
                                             </div>
@@ -109,7 +109,7 @@ const AuditLogsPage = () => {
                                         <td className="p-3 text-slate-600 dark:text-slate-400 font-medium max-w-md truncate group-hover:whitespace-normal transition-all">
                                             {log.details}
                                         </td>
-                                        <td className="p-3 text-slate-400 font-mono text-[10px] pr-5">
+                                        <td className="p-3 text-slate-400 font-mono text-[11px] pr-5">
                                             {log.ip_address || 'Internal'}
                                         </td>
                                     </tr>

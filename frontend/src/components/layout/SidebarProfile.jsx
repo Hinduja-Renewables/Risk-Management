@@ -25,7 +25,7 @@ const SidebarProfile = ({ user, collapsed, onLogoutClick }) => {
       <div className="flex justify-center py-2">
         <button
           type="button"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-enterprise-line bg-slate-50 text-[11px] font-semibold text-enterprise-text"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-enterprise-line bg-slate-50 text-[12px] font-semibold text-enterprise-text"
           onClick={onLogoutClick}
           aria-label="Logout"
         >
@@ -48,17 +48,17 @@ const SidebarProfile = ({ user, collapsed, onLogoutClick }) => {
           className="h-8 w-8 shrink-0 rounded-full border border-enterprise-line object-cover"
         />
       ) : (
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[12px] font-bold text-brand-900">
           {initialsFromName(user.name)}
         </span>
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-[12px] font-semibold text-enterprise-text">{user.name}</p>
-        <p className="truncate text-[11px] text-enterprise-muted">{roleDisplay}</p>
+        <p className="truncate text-[12px] text-enterprise-muted">{roleDisplay}</p>
       </div>
       <button
         type="button"
-        className="inline-flex items-center gap-1 rounded-md border border-enterprise-line px-2 py-1 text-[11px] font-semibold text-enterprise-muted transition hover:bg-slate-50"
+        className="inline-flex items-center gap-1 rounded-md border border-enterprise-line px-2 py-1 text-[12px] font-semibold text-enterprise-muted transition hover:bg-slate-50"
         onClick={onLogoutClick}
       >
         <LogOut size={12} />

@@ -105,7 +105,7 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-white dark:bg-slate-950 font-sans transition-colors duration-500">
+    <div className="flex h-full w-full overflow-hidden bg-white dark:bg-slate-950 font-sans transition-colors duration-500">
       {/* Left Branding Section */}
       <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-16 text-white overflow-hidden bg-[#003465]">
         {/* Abstract Background Effect */}
@@ -135,7 +135,7 @@ const LoginPage = () => {
           </p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-6 text-[11px] font-medium tracking-widest text-blue-200/50 uppercase animate-fade-in" style={{ animationDelay: '0.4s' }}>
+        <div className="relative z-10 flex items-center gap-6 text-[12px] font-medium tracking-widest text-blue-200/50 uppercase animate-fade-in" style={{ animationDelay: '0.4s' }}>
           <span>A Hinduja Group Company</span>
           <span className="w-1 h-1 rounded-full bg-blue-200/20"></span>
           <span>hindujarenewables.com</span>
@@ -165,7 +165,7 @@ const LoginPage = () => {
                 setPassword('');
                 setConfirmPassword('');
               }}
-              className="mb-8 flex items-center gap-2 text-[10px] font-bold text-slate-400 hover:text-[#15bba1] transition-colors uppercase tracking-[0.2em]"
+              className="mb-8 flex items-center gap-2 text-[11px] font-bold text-slate-400 hover:text-[#15bba1] transition-colors uppercase tracking-[0.2em]"
             >
               <ArrowLeft size={14} /> Back to Identity
             </button>
@@ -175,11 +175,11 @@ const LoginPage = () => {
             <div className="space-y-6">
               {step === 'email' ? (
                 <div className="space-y-3 group">
-                  <label className="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">Email Address</label>
+                  <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">Email Address</label>
                   <div className="relative">
                     <input
                       type="text"
-                      className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-sm font-medium dark:text-white placeholder:text-slate-400"
+                      className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white placeholder:text-slate-400"
                       placeholder="email@hindujarenewables.com"
                       value={identifier}
                       onChange={e => setIdentifier(e.target.value)}
@@ -198,19 +198,19 @@ const LoginPage = () => {
                       <User size={18} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Authenticating as</p>
-                      <p className="text-sm font-semibold text-slate-700 dark:text-white truncate">{identifier}</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Authenticating as</p>
+                      <p className="text-base font-semibold text-slate-700 dark:text-white truncate">{identifier}</p>
                     </div>
                   </div>
 
                   <div className="space-y-3">
-                    <label className="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">
+                    <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">
                       {step === 'password' ? 'Password' : 'Create New Password'}
                     </label>
                     <div className="relative group">
                       <input
                         type="password"
-                        className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-sm font-medium dark:text-white"
+                        className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white"
                         placeholder="••••••••"
                         value={password}
                         onChange={e => setPassword(e.target.value)}
@@ -225,11 +225,11 @@ const LoginPage = () => {
 
                   {step === 'create-password' && (
                     <div className="space-y-3 animate-fade-in" style={{ animationDelay: '0.1s' }}>
-                      <label className="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">Confirm Password</label>
+                      <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">Confirm Password</label>
                       <div className="relative group">
                         <input
                           type="password"
-                          className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-sm font-medium dark:text-white"
+                          className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white"
                           placeholder="••••••••"
                           value={confirmPassword}
                           onChange={e => setConfirmPassword(e.target.value)}
@@ -253,9 +253,9 @@ const LoginPage = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <span className="text-sm text-slate-500 dark:text-slate-400 font-medium">Keep me signed in</span>
+                <span className="text-base text-slate-500 dark:text-slate-400 font-medium">Keep me signed in</span>
               </label>
-              <button type="button" className="text-sm font-semibold text-[#15bba1] hover:text-[#129984] transition-colors">
+              <button type="button" className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors">
                 Forgot password?
               </button>
             </div>
@@ -265,7 +265,7 @@ const LoginPage = () => {
               disabled={loading}
               className="w-full bg-[#f0fdfa] dark:bg-[#15bba1]/10 text-[#15bba1] hover:bg-[#ccfbf1] dark:hover:bg-[#15bba1]/20 font-bold py-5 rounded-2xl transition-all duration-300 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 group shadow-sm"
             >
-              <span className="text-sm">
+              <span className="text-base">
                 {loading ? 'Processing...' : (
                   <>
                     {step === 'email' ? 'Next' : step === 'password' ? 'Sign In' : 'Create & Login'}
@@ -282,7 +282,7 @@ const LoginPage = () => {
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-slate-100 dark:border-slate-800"></div>
                 </div>
-                <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-[0.3em]">
+                <div className="relative flex justify-center text-[11px] font-bold uppercase tracking-[0.3em]">
                   <span className="bg-white dark:bg-slate-950 px-4 text-slate-300 dark:text-slate-600">or</span>
                 </div>
               </div>
@@ -305,7 +305,7 @@ const LoginPage = () => {
         </div>
 
         {/* Mobile Footer */}
-        <div className="lg:hidden mt-20 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">
+        <div className="lg:hidden mt-20 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center">
           <p>© Hinduja Renewables</p>
         </div>
       </div>

@@ -30,7 +30,7 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[110px] relative transition-all duration-300">
       <div className="flex justify-between items-start mb-1">
-        <h4 className="text-[11px] font-black uppercase tracking-wider text-[#64748b] leading-[1.3] max-w-[120px] pt-1">
+        <h4 className="text-[12px] font-black uppercase tracking-wider text-[#64748b] leading-[1.3] max-w-[120px] pt-1">
           {label}
         </h4>
         {Icon && (
@@ -45,7 +45,7 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
           {value}
         </p>
         {sub && (
-          <p className="text-[10px] font-bold text-[#065f46] uppercase tracking-tight">
+          <p className="text-[11px] font-bold text-[#065f46] uppercase tracking-tight">
             {sub}
           </p>
         )}
@@ -123,11 +123,11 @@ const DonutChart = ({ items, size = 200 }) => {
         })}
         <circle cx={cx} cy={cy} r={r * 0.55} fill="currentColor" className="text-white dark:text-slate-900" />
         <text x={cx} y={cy - 4} textAnchor="middle" className="fill-slate-400 text-[6px] font-medium">Total</text>
-        <text x={cx} y={cy + 6} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[9px] font-bold">{total}</text>
+        <text x={cx} y={cy + 6} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[10px] font-bold">{total}</text>
       </svg>
       <ul className="space-y-1.5 flex-1 min-w-0">
         {items.map((item, idx) => (
-          <li key={item.department || item.label} className="flex items-center gap-2 text-[11px]">
+          <li key={item.department || item.label} className="flex items-center gap-2 text-[12px]">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: palette[idx % palette.length] }} />
             <span className="text-enterprise-muted leading-tight">{item.department || item.label}</span>
             <strong className="text-enterprise-text ml-auto pl-2">{item.count}</strong>
@@ -152,7 +152,7 @@ const ProgressRing = ({ percent, size = 140, label }) => {
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#10b981" strokeWidth="6" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" transform={`rotate(-90 ${cx} ${cy})`} className="transition-all duration-700" />
         <text x={cx} y={cy + 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[18px] font-bold">{percent}%</text>
       </svg>
-      {label && <p className="mt-1 text-[11px] text-enterprise-muted text-center font-medium">{label}</p>}
+      {label && <p className="mt-1 text-[12px] text-enterprise-muted text-center font-medium">{label}</p>}
     </div>
   );
 };
@@ -161,7 +161,7 @@ const GradeBadge = ({ grade, delta }) => {
   let color = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
   if (delta > 0) color = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
   if (delta >= 2) color = 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400';
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${color}`}>{grade}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${color}`}>{grade}</span>;
 };
 
 // ─── Dashboard Page ─────────────────────────────────────────────────────────
@@ -287,12 +287,12 @@ const DashboardPage = () => {
             >
               <div className="min-w-0 flex-1">
                 <p className="text-[12px] font-semibold text-enterprise-text truncate">{e.employeeName}</p>
-                <p className="text-[11px] text-enterprise-muted">{e.role || e.designation} • {e.department}</p>
+                <p className="text-[12px] text-enterprise-muted">{e.role || e.designation} • {e.department}</p>
               </div>
               <div className="flex items-center gap-3 shrink-0 ml-3">
                 <div className="text-right">
                   <p className="text-[14px] font-bold text-enterprise-text">{e.totalScore}</p>
-                  <p className="text-[10px] text-enterprise-muted">score</p>
+                  <p className="text-[11px] text-enterprise-muted">score</p>
                 </div>
                 <GradeBadge grade={e.suggestedGrade} delta={e.delta} />
               </div>

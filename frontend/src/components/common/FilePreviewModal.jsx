@@ -14,7 +14,7 @@ const FilePreviewModal = ({ isOpen, onClose, file }) => {
       return (
         <div className="flex flex-col items-center gap-3 py-8">
           <Eye size={32} className="text-enterprise-muted" />
-          <p className="text-sm text-enterprise-muted">Preview not available in development mode.</p>
+          <p className="text-base text-enterprise-muted">Preview not available in development mode.</p>
           <div className="rounded-md border border-enterprise-line bg-slate-50 p-4 text-[12px] w-full">
             <p><strong>Name:</strong> {file.name || 'Unnamed'}</p>
             <p><strong>Size:</strong> {file.size || 'Unknown'}</p>
@@ -50,7 +50,7 @@ const FilePreviewModal = ({ isOpen, onClose, file }) => {
     return (
       <div className="flex flex-col items-center gap-3 py-8">
         <Eye size={32} className="text-enterprise-muted" />
-        <p className="text-sm text-enterprise-muted">Inline preview not supported for {ext} files.</p>
+        <p className="text-base text-enterprise-muted">Inline preview not supported for {ext} files.</p>
         <div className="rounded-md border border-enterprise-line bg-slate-50 p-4 text-[12px] w-full">
           <p><strong>Name:</strong> {file.name || 'Unnamed'}</p>
           <p><strong>Size:</strong> {file.size || 'Unknown'}</p>
@@ -70,7 +70,7 @@ const FilePreviewModal = ({ isOpen, onClose, file }) => {
         {renderPreview()}
 
         <div className="flex items-center justify-between border-t border-enterprise-line pt-3">
-          <span className="text-[11px] text-enterprise-muted">
+          <span className="text-[12px] text-enterprise-muted">
             {file.size ? `${file.size}` : ''} {ext ? `• ${ext}` : ''}
           </span>
           <div className="flex gap-2">

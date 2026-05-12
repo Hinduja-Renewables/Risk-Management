@@ -109,7 +109,7 @@ const ProjectListPage = () => {
                                         <h3 className="text-[15px] font-bold text-[#1e293b] dark:text-white leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
                                             {project.name}
                                         </h3>
-                                        <p className="text-[11px] font-medium text-[#64748b] mt-0.5">{project.code}</p>
+                                        <p className="text-[12px] font-medium text-[#64748b] mt-0.5">{project.code}</p>
                                     </div>
                                     <div className={clsx(
                                         "p-2.5 rounded-[12px] shrink-0 transition-colors",
@@ -123,25 +123,25 @@ const ProjectListPage = () => {
 
                                 <div className="grid grid-cols-2 gap-y-3 gap-x-2 mb-4">
                                     <div>
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Current Stage</p>
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.stage}</p>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Current Stage</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.stage}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Technology</p>
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.technology || 'N/A'}</p>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Technology</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.technology || 'N/A'}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Assessment Date</p>
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Pending</p>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Assessment Date</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">Pending</p>
                                     </div>
                                     <div>
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Next Review</p>
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">TBD</p>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Next Review</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">TBD</p>
                                     </div>
                                 </div>
 
                                 <div className="mt-auto pt-3 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center group/btn">
-                                    <Link to={`/projects/${project.id}/risks`} className="text-[10px] font-black uppercase tracking-widest text-[#065f46] hover:text-blue-600 transition">
+                                    <Link to={`/projects/${project.id}/risks`} className="text-[11px] font-black uppercase tracking-widest text-[#065f46] dark:text-emerald-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
                                         Analyze Risks
                                     </Link>
                                     <div className="flex gap-2">
@@ -162,9 +162,9 @@ const ProjectListPage = () => {
                 ) : (
                     <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
+                            <table className="w-full text-left text-sm">
                                 <thead>
-                                    <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                                    <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project Code</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Project Name</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Stage</th>
@@ -177,10 +177,10 @@ const ProjectListPage = () => {
                                     {projects.map(project => (
                                         <tr key={project.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group">
                                             <td className="py-1.5 px-3 pl-5 font-mono font-bold text-blue-600 dark:text-blue-400">{project.code}</td>
-                                            <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-sm">{project.name}</td>
+                                            <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-base">{project.name}</td>
                                             <td className="py-1.5 px-3">
                                                 <span className={clsx(
-                                                    "px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-wider border",
+                                                    "px-2 py-0.5 rounded-sm text-[10px] font-black uppercase tracking-wider border",
                                                     project.stage === 'Operational' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' :
                                                     project.stage === 'Under Construction' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' :
                                                     'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20'
@@ -194,7 +194,7 @@ const ProjectListPage = () => {
                                                 <div className="flex justify-end gap-2">
                                                     <Link 
                                                         to={`/projects/${project.id}/risks`}
-                                                        className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-xs"
+                                                        className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-sm"
                                                     >
                                                         Open Dashboard
                                                     </Link>
@@ -218,7 +218,7 @@ const ProjectListPage = () => {
                         <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Refine Project' : 'Initiate Project'}</h2>
-                                <p className="text-xs text-slate-500 mt-1">Configure asset details and tracking parameters</p>
+                                <p className="text-sm text-slate-500 mt-1">Configure asset details and tracking parameters</p>
                             </div>
                             <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
                         </div>

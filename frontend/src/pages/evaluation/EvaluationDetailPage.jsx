@@ -140,7 +140,7 @@ const EvaluationDetailPage = () => {
         <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
           {/* Total Score */}
           <div className="rounded-xl border border-enterprise-line bg-gradient-to-br from-indigo-50 to-blue-50 p-6 text-center dark:from-indigo-950/30 dark:to-blue-950/20 dark:border-indigo-800">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-enterprise-muted mb-1">Total Score</p>
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted mb-1">Total Score</p>
             <p className="text-[48px] font-bold tracking-tight text-indigo-700 dark:text-indigo-400 leading-none">{totalScore.toFixed(1)}</p>
             <p className="mt-1 text-[12px] text-enterprise-muted">out of 100</p>
             <div className="mt-3 h-2 rounded-full bg-indigo-200/50 dark:bg-indigo-800/30 overflow-hidden">
@@ -173,7 +173,7 @@ const EvaluationDetailPage = () => {
                       const weight = (customWeights && customWeights[sub.key] !== undefined) ? customWeights[sub.key] : sub.weight;
                       const weighted = calcWeightedScore(score, weight);
                       return (
-                        <div key={sub.key} className="flex items-center justify-between text-[10px]">
+                        <div key={sub.key} className="flex items-center justify-between text-[11px]">
                           <span className="text-enterprise-muted truncate mr-1">{sub.label}</span>
                           <span className="font-bold text-enterprise-text shrink-0">{score}/5 ({weighted.toFixed(1)})</span>
                         </div>
@@ -210,11 +210,11 @@ const EvaluationDetailPage = () => {
                    <div className="flex items-center justify-between mb-2">
                      <div>
                        <p className="text-[12px] font-semibold text-enterprise-text">{sub.label}</p>
-                       <p className="text-[10px] text-enterprise-muted">Weight: {(weight * 100).toFixed(0)}%</p>
+                       <p className="text-[11px] text-enterprise-muted">Weight: {(weight * 100).toFixed(0)}%</p>
                      </div>
                      <div className="text-right">
                        <p className="text-[18px] font-bold" style={{ color: dim.colorLight }}>{score}</p>
-                       <p className="text-[10px] text-enterprise-muted">{weighted.toFixed(1)} / {maxW.toFixed(0)}</p>
+                       <p className="text-[11px] text-enterprise-muted">{weighted.toFixed(1)} / {maxW.toFixed(0)}</p>
                      </div>
                    </div>
                   {/* Score bar */}
@@ -228,7 +228,7 @@ const EvaluationDetailPage = () => {
                     ))}
                   </div>
                   {q?.scoring && (
-                    <p className="text-[10px] text-enterprise-muted italic">
+                    <p className="text-[11px] text-enterprise-muted italic">
                       {q.scoring.find((s) => s.score === score)?.description || ''}
                     </p>
                   )}
@@ -254,7 +254,7 @@ const InfoField = ({ label, value, highlight, delta }) => {
 
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-enterprise-muted mb-0.5">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-enterprise-muted mb-0.5">{label}</p>
       <p className={valueClass}>{value || '—'}</p>
     </div>
   );

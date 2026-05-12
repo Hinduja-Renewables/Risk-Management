@@ -37,13 +37,13 @@ const AppSidebar = () => {
   return (
     <aside
       className={clsx(
-        "hidden h-screen shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
+        "hidden h-full shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
         sidebarCollapsed ? "w-20" : "w-64",
       )}
     >
       <div className={clsx(
-        "flex h-16 items-center px-6 gap-4 border-b border-slate-100 dark:border-slate-800",
-        sidebarCollapsed ? "justify-center" : "justify-start"
+        "flex h-16 items-center gap-4 border-b border-slate-100 dark:border-slate-800",
+        sidebarCollapsed ? "justify-center px-0" : "justify-start px-6"
       )}>
         <button
           onClick={toggleSidebar}
@@ -69,7 +69,8 @@ const AppSidebar = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) => clsx(
-                  "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                  "flex items-center gap-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                  sidebarCollapsed ? "justify-center px-0" : "px-3",
                   isActive 
                     ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -92,7 +93,7 @@ const AppSidebar = () => {
 
         {filteredAdminMenu.length > 0 && (
           <div className="space-y-1">
-            {!sidebarCollapsed && <p className="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Settings</p>}
+            {!sidebarCollapsed && <p className="px-4 text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Settings</p>}
             {filteredAdminMenu.map(item => {
               const Icon = iconMap[item.icon];
               return (
@@ -100,7 +101,8 @@ const AppSidebar = () => {
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) => clsx(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                    "flex items-center gap-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                    sidebarCollapsed ? "justify-center px-0" : "px-3",
                     isActive 
                       ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -129,12 +131,12 @@ const AppSidebar = () => {
         sidebarCollapsed ? "items-center" : "items-start"
       )}>
         <p className={clsx(
-          "text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-tight",
+          "text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-tight",
           sidebarCollapsed && "text-center"
         )}>
           {sidebarCollapsed ? "HR ©" : "All rights reserved © Hinduja Renewables"}
         </p>
-        {!sidebarCollapsed && <p className="text-[8px] font-black text-slate-300 dark:text-slate-600 uppercase mt-1">v1.0.0</p>}
+        {!sidebarCollapsed && <p className="text-[9px] font-black text-slate-300 dark:text-slate-600 uppercase mt-1">v1.0.0</p>}
       </div>
     </aside>
   );

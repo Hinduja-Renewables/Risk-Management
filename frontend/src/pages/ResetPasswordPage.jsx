@@ -56,7 +56,7 @@ const ResetPasswordPage = () => {
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
         <div className="w-full max-w-md rounded-2xl border border-enterprise-line bg-white p-8 shadow-panel text-center">
           <p className="text-red-600 font-medium">Invalid reset link.</p>
-          <Link to="/forgot-password" className="mt-4 inline-block text-brand-600 text-sm hover:underline">
+          <Link to="/forgot-password" className="mt-4 inline-block text-brand-600 text-base hover:underline">
             Request a new reset link
           </Link>
         </div>
@@ -72,7 +72,7 @@ const ResetPasswordPage = () => {
             <KeyRound size={24} className="text-brand-600" />
           </div>
           <h1 className="text-xl font-bold text-enterprise-text">Reset Password</h1>
-          <p className="mt-1 text-sm text-enterprise-muted">Enter your new password below.</p>
+          <p className="mt-1 text-base text-enterprise-muted">Enter your new password below.</p>
         </div>
 
         {success ? (
@@ -80,12 +80,12 @@ const ResetPasswordPage = () => {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
               <CheckCircle size={24} className="text-emerald-600" />
             </div>
-            <p className="text-sm text-emerald-700 font-medium">Password reset successfully! Redirecting to login...</p>
+            <p className="text-base text-emerald-700 font-medium">Password reset successfully! Redirecting to login...</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-base text-red-700">
                 {error}
               </div>
             )}
@@ -112,7 +112,7 @@ const ResetPasswordPage = () => {
                 required
               />
             </div>
-            <div className="rounded-md bg-slate-50 border border-enterprise-line px-3 py-2 text-[11px] text-enterprise-muted">
+            <div className="rounded-md bg-slate-50 border border-enterprise-line px-3 py-2 text-[12px] text-enterprise-muted">
               Password must be 8+ characters with uppercase, lowercase, digit, and special character.
             </div>
             <button
@@ -123,7 +123,7 @@ const ResetPasswordPage = () => {
               {loading ? 'Resetting...' : 'Reset Password'}
             </button>
             <div className="text-center">
-              <Link to="/login" className="inline-flex items-center gap-1 text-sm text-enterprise-muted hover:text-brand-600">
+              <Link to="/login" className="inline-flex items-center gap-1 text-base text-enterprise-muted hover:text-brand-600">
                 <ArrowLeft size={14} />
                 Back to Login
               </Link>

@@ -44,7 +44,7 @@ const Dashboard = () => {
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Total Risks</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Total Risks</p>
               <p className="text-2xl font-black text-slate-900 dark:text-white">{data.length}</p>
             </div>
             <Activity className="text-blue-500" size={24} />
@@ -54,7 +54,7 @@ const Dashboard = () => {
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Avg Risk Score</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Avg Risk Score</p>
               <p className="text-2xl font-black text-slate-900 dark:text-white">{avgRiskScore}</p>
             </div>
             <TrendingUp className="text-emerald-500" size={24} />
@@ -64,7 +64,7 @@ const Dashboard = () => {
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">High Risks</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">High Risks</p>
               <p className="text-2xl font-black text-rose-600">{highRisks}</p>
             </div>
             <AlertCircle className="text-rose-500" size={24} />
@@ -74,7 +74,7 @@ const Dashboard = () => {
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Controlled</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Controlled</p>
               <p className="text-2xl font-black text-indigo-600">{data.length - highRisks}</p>
             </div>
             <ShieldCheck className="text-indigo-500" size={24} />
@@ -85,7 +85,7 @@ const Dashboard = () => {
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4">Risk Score Trends</h3>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">Risk Score Trends</h3>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData}>
@@ -103,7 +103,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4">Risk Score Distribution</h3>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">Risk Score Distribution</h3>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data}>

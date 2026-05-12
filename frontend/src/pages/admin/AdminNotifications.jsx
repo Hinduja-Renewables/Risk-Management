@@ -108,13 +108,13 @@ const AdminNotifications = () => {
                 <SectionCard className="border border-slate-200 shadow-sm rounded-xl overflow-hidden">
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/30 dark:bg-slate-800/20">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Email Notification Rules</h3>
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">Email Notification Rules</h3>
                         </div>
                     </div>
                     <div className="max-h-[500px] overflow-y-auto overflow-x-auto">
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>
-                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-black uppercase tracking-[0.1em] text-[9px]">
+                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-black uppercase tracking-[0.1em] text-[10px]">
                                     <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
                                     <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Event Triggers</th>
                                     <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Scope</th>
@@ -130,13 +130,13 @@ const AdminNotifications = () => {
                                         <td className="p-2 pl-6">
                                             <div className="flex flex-col">
                                                 {setting.recipient_details?.slice(0, 2).map(r => (
-                                                    <div key={r.id} className="flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                                                    <div key={r.id} className="flex items-center gap-2 text-[12px] font-bold text-slate-900 dark:text-slate-100">
                                                         <div className="w-1 h-1 rounded-full bg-emerald-500" />
                                                         {r.first_name ? `${r.first_name} ${r.last_name}` : r.username}
                                                     </div>
                                                 ))}
                                                 {setting.recipient_details?.length > 2 && (
-                                                    <span className="text-[8px] text-slate-400 font-bold pl-3 italic uppercase tracking-wider">
+                                                    <span className="text-[9px] text-slate-400 font-bold pl-3 italic uppercase tracking-wider">
                                                         + {setting.recipient_details.length - 2} more
                                                     </span>
                                                 )}
@@ -145,7 +145,7 @@ const AdminNotifications = () => {
                                         <td className="p-2">
                                             <div className="flex flex-wrap gap-1">
                                                 {setting.trigger_details?.map(trigger => (
-                                                    <span key={trigger.id} className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded text-[8px] font-black uppercase tracking-tight shadow-sm">
+                                                    <span key={trigger.id} className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded text-[9px] font-black uppercase tracking-tight shadow-sm">
                                                         {trigger.name}
                                                     </span>
                                                 ))}
@@ -153,12 +153,12 @@ const AdminNotifications = () => {
                                         </td>
                                         <td className="p-2">
                                             {setting.project_details ? (
-                                                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                                                <div className="flex items-center gap-1.5 text-[12px] font-bold text-slate-700 dark:text-slate-300">
                                                     <Briefcase size={12} className="text-blue-500" />
                                                     {setting.project_details.code}
                                                 </div>
                                             ) : (
-                                                <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-400 italic uppercase">
+                                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 italic uppercase">
                                                     <Globe size={12} /> Global
                                                 </div>
                                             )}
@@ -190,12 +190,13 @@ const AdminNotifications = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
-                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center bg-slate-50/50 dark:bg-slate-800/50 relative">
-                            <div className="flex-1 text-center">
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">{editingSetting ? 'Edit Alert Rule' : 'New Notification'}</h2>
+                    <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
+                            <div>
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-tight">{editingSetting ? 'Edit Alert Rule' : 'New Notification'}</h2>
+                                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Configure event triggers and delivery recipients</p>
                             </div>
-                            <button onClick={() => setIsModalOpen(false)} className="absolute right-6 p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition dark:text-slate-400"><X size={18} /></button>
+                            <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400"><X size={18} /></button>
                         </div>
                         <form onSubmit={handleSave} className="p-6 space-y-6 overflow-y-auto">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -217,14 +218,14 @@ const AdminNotifications = () => {
                                                 >
                                                     <div className="flex items-center gap-2">
                                                         <div className={clsx(
-                                                            "w-7 h-7 rounded flex items-center justify-center font-bold text-[10px] transition-all",
+                                                            "w-7 h-7 rounded flex items-center justify-center font-bold text-[11px] transition-all",
                                                             isSelected ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-500"
                                                         )}>
                                                             {user.username[0].toUpperCase()}
                                                         </div>
                                                         <div>
-                                                            <div className="text-[11px] font-bold text-slate-900 dark:text-white">{user.first_name ? `${user.first_name} ${user.last_name}` : user.username}</div>
-                                                            <div className="text-[9px] font-medium text-slate-500 dark:text-slate-400">{user.email}</div>
+                                                            <div className="text-[12px] font-bold text-slate-900 dark:text-white">{user.first_name ? `${user.first_name} ${user.last_name}` : user.username}</div>
+                                                            <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{user.email}</div>
                                                         </div>
                                                     </div>
                                                     <div className={clsx(
@@ -259,8 +260,8 @@ const AdminNotifications = () => {
                                                         )}
                                                     >
                                                         <div className="flex flex-col">
-                                                            <span className={clsx("text-[10px] font-bold uppercase tracking-tight", isSelected ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300")}>{trigger.name}</span>
-                                                            <span className="text-[8px] font-medium text-slate-500 dark:text-slate-400 line-clamp-1">{trigger.description}</span>
+                                                            <span className={clsx("text-[11px] font-bold uppercase tracking-tight", isSelected ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300")}>{trigger.name}</span>
+                                                            <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 line-clamp-1">{trigger.description}</span>
                                                         </div>
                                                         <div className={clsx(
                                                             "h-4 w-4 rounded-full flex items-center justify-center transition-all",
@@ -276,11 +277,11 @@ const AdminNotifications = () => {
 
                                     {needsProjectSelector && (
                                         <div className="animate-fade-in p-4 bg-blue-50/50 rounded-xl border border-blue-100 space-y-2">
-                                            <label className="field-label flex items-center gap-2 text-blue-800 text-[9px]">
+                                            <label className="field-label flex items-center gap-2 text-blue-800 text-[10px]">
                                                 <Briefcase size={14} /> Project Scope
                                             </label>
                                             <select 
-                                                className="field-input h-8 text-[11px]"
+                                                className="field-input h-8 text-[12px]"
                                                 value={formData.project}
                                                 onChange={e => setFormData({...formData, project: e.target.value})}
                                                 required
@@ -306,14 +307,14 @@ const AdminNotifications = () => {
                                                 formData.is_active ? "translate-x-5" : "translate-x-0"
                                             )} />
                                         </div>
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Status</label>
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Status</label>
                                     </div>
                                 </div>
                             </div>
                             
-                            <div className="flex gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 h-10">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 h-10">Save</button>
+                            <div className="flex gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest">Cancel</button>
+                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest shadow-emerald-600/20">Save</button>
                             </div>
                         </form>
                     </div>

@@ -106,8 +106,8 @@ const RiskHeatmap = ({ risks }) => {
 
     return (
         <div className="flex flex-col items-center p-6">
-            <div className="text-[10px] font-bold text-slate-400 mb-6 uppercase tracking-widest">Likelihood vs Impact Heatmap</div>
-            <div className="grid grid-cols-6 gap-2 w-full max-w-lg aspect-square text-[10px]">
+            <div className="text-[11px] font-bold text-slate-400 mb-6 uppercase tracking-widest">Likelihood vs Impact Heatmap</div>
+            <div className="grid grid-cols-6 gap-2 w-full max-w-lg aspect-square text-[11px]">
                 {/* Empty top-left */}
                 <div className="flex items-center justify-center font-bold text-slate-400 border border-transparent">L \ I</div>
                 {/* Impact Headers */}
@@ -141,7 +141,7 @@ const RiskHeatmap = ({ risks }) => {
                                     <span className="text-xl">{count}</span>
                                     {count > 0 ? (
                                         <div className="flex flex-col items-center leading-none mt-1">
-                                            <span className="text-[8px] opacity-90">{avgScore} Score</span>
+                                            <span className="text-[9px] opacity-90">{avgScore} Score</span>
                                             <span className="text-[6px] opacity-70 mt-0.5">W: {avgWeight}</span>
                                         </div>
                                     ) : (
@@ -156,18 +156,18 @@ const RiskHeatmap = ({ risks }) => {
                                         )}>
                                             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-lg p-3 text-left pointer-events-auto">
                                                 <div className="flex justify-between items-center mb-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-                                                    <span className="font-black text-slate-400 uppercase text-[8px] tracking-wider">{count} Risks at L-{l} I-{i}</span>
-                                                    <span className="font-black text-blue-600 text-[8px] uppercase">Base Score: {l*i}</span>
+                                                    <span className="font-black text-slate-400 uppercase text-[9px] tracking-wider">{count} Risks at L-{l} I-{i}</span>
+                                                    <span className="font-black text-blue-600 text-[9px] uppercase">Base Score: {l*i}</span>
                                                 </div>
                                                 <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200">
                                                     {cellRisks.map((risk, idx) => (
                                                         <div key={idx} className="flex flex-col gap-0.5 border-l-2 border-blue-500 pl-2">
-                                                            <div className="text-[10px] font-black text-slate-900 dark:text-white leading-tight" title={risk.sub_risk_details.name}>
+                                                            <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight" title={risk.sub_risk_details.name}>
                                                                 {risk.sub_risk_details.name}
                                                             </div>
                                                             <div className="flex items-baseline gap-2">
                                                                 <span className="text-[12px] font-black text-blue-600">{Number(risk.risk_score).toFixed(1)}</span>
-                                                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tight">Weightage {Number(risk.weightage).toFixed(2)}</span>
+                                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Weightage {Number(risk.weightage).toFixed(2)}</span>
                                                             </div>
                                                         </div>
                                                     ))}
@@ -188,7 +188,7 @@ const RiskHeatmap = ({ risks }) => {
                     </React.Fragment>
                 ))}
             </div>
-            <div className="flex gap-4 mt-6 text-[9px] font-bold uppercase tracking-wider">
+            <div className="flex gap-4 mt-6 text-[10px] font-bold uppercase tracking-wider">
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (1-6)</div>
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded-sm"></div> Medium (7-12)</div>
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-500 rounded-sm"></div> High (13-19)</div>
@@ -444,13 +444,13 @@ const ProjectRiskSheet = () => {
                         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                             <button 
                                 onClick={() => setRiskView('table')}
-                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold uppercase px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Table
                             </button>
                             <button 
                                 onClick={() => setRiskView('viz')}
-                                className={clsx("p-1 rounded-sm transition-all text-[9px] font-bold uppercase px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold uppercase px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Heatmap
                             </button>
@@ -463,9 +463,9 @@ const ProjectRiskSheet = () => {
                         <RiskHeatmap risks={risks} />
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="w-full text-[11px] border-collapse">
+                            <table className="w-full text-[12px] border-collapse">
                                 <thead>
-                                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px]">
+                                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Category</th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">Sub-Risk</th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-64">Risk Description</th>
@@ -494,7 +494,7 @@ const ProjectRiskSheet = () => {
                                                         "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
                                                         idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                                     )}>
-                                                        <td className="py-3 px-4 font-black text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 align-top">
+                                                        <td className="py-3 px-4 font-black text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 align-top">
                                                             {cat.name}
                                                         </td>
                                                         <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
@@ -514,7 +514,7 @@ const ProjectRiskSheet = () => {
                                                         </td>
                                                         <td className="py-3 px-4 text-center align-top">
                                                             <span className={clsx(
-                                                                "inline-block px-2 py-0.5 rounded-sm font-black text-[10px] border",
+                                                                "inline-block px-2 py-0.5 rounded-sm font-black text-[11px] border",
                                                                 getScoreBadge(risk.risk_score)
                                                             )}>
                                                                 {Number(risk.risk_score).toFixed(1)}
@@ -525,14 +525,14 @@ const ProjectRiskSheet = () => {
                                                                 "h-2 w-full rounded-full mt-1.5",
                                                                 getScoreBadge(risk.risk_score).split(' ')[0]
                                                             )} />
-                                                            <span className="text-[8px] font-bold uppercase text-slate-400 mt-1 block">
+                                                            <span className="text-[9px] font-bold uppercase text-slate-400 mt-1 block">
                                                                 {Number(risk.risk_score) >= 20 ? 'Critical' : Number(risk.risk_score) >= 13 ? 'High' : Number(risk.risk_score) >= 7 ? 'Medium' : 'Low'}
                                                             </span>
                                                         </td>
-                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[10px] leading-normal align-top italic">
+                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top italic">
                                                             {risk.justification || '-'}
                                                         </td>
-                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[10px] leading-normal align-top">
+                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top">
                                                             {risk.existing_control || '-'}
                                                         </td>
                                                         <td className="py-3 px-4 align-top">
@@ -540,10 +540,10 @@ const ProjectRiskSheet = () => {
                                                         </td>
                                                         <td className="py-3 px-4 align-top">
                                                             <div className="flex items-center gap-2">
-                                                                <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase shrink-0">
+                                                                <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase shrink-0">
                                                                     {(risk.owner_name || 'U')[0]}
                                                                 </div>
-                                                                <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[11px]">{risk.owner_name || '-'}</span>
+                                                                <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[12px]">{risk.owner_name || '-'}</span>
                                                             </div>
                                                         </td>
                                                         <td className="py-3 px-4 text-center align-top">
@@ -582,7 +582,7 @@ const ProjectRiskSheet = () => {
                     title="Project Attachments"
                     subtitle="Supporting documents and evidence"
                     rightNode={
-                        <label className="btn-primary flex items-center gap-2 cursor-pointer text-xs py-1.5 px-3">
+                        <label className="btn-primary flex items-center gap-2 cursor-pointer text-sm py-1.5 px-3">
                             {uploading ? (
                                 <div className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                             ) : (
@@ -597,7 +597,7 @@ const ProjectRiskSheet = () => {
                     {project.attachments?.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-8 text-slate-400">
                             <Paperclip size={24} className="mb-2 opacity-20" />
-                            <p className="text-[10px] font-bold uppercase tracking-widest">No attachments yet</p>
+                            <p className="text-[11px] font-bold uppercase tracking-widest">No attachments yet</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -607,10 +607,10 @@ const ProjectRiskSheet = () => {
                                         <FileText size={16} />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-[11px] font-black text-slate-900 dark:text-white truncate" title={file.filename}>
+                                        <p className="text-[12px] font-black text-slate-900 dark:text-white truncate" title={file.filename}>
                                             {file.filename}
                                         </p>
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tight">
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">
                                             {new Date(file.uploaded_at).toLocaleDateString()} • {file.uploaded_by_name}
                                         </p>
                                     </div>
@@ -644,7 +644,7 @@ const ProjectRiskSheet = () => {
                         <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
-                                <p className="text-xs text-slate-500 mt-1">{editingRisk ? editingRisk.sub_risk_details.name : 'Select a taxonomy sub-risk to begin'}</p>
+                                <p className="text-sm text-slate-500 mt-1">{editingRisk ? editingRisk.sub_risk_details.name : 'Select a taxonomy sub-risk to begin'}</p>
                             </div>
                             <button onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
                         </div>
@@ -653,7 +653,7 @@ const ProjectRiskSheet = () => {
                             {isDeptLevel && editingRisk && (
                                 <div className="flex items-center gap-3 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg">
                                     <AlertCircle size={16} className="text-amber-600 shrink-0" />
-                                    <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">Department-level access — only Justification, Existing Controls, and Mitigation Action can be edited.</p>
+                                    <p className="text-[12px] font-bold text-amber-700 dark:text-amber-400">Department-level access — only Justification, Existing Controls, and Mitigation Action can be edited.</p>
                                 </div>
                             )}
 
@@ -760,7 +760,7 @@ const ProjectRiskSheet = () => {
                                 {/* Editable fields for ALL users (including department-level) */}
                                 <div className="space-y-4">
                                     {isDeptLevel && editingRisk && (
-                                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable Fields</div>
+                                        <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable Fields</div>
                                     )}
                                     <div>
                                         <label className="field-label">Justification / Current Assessment</label>
@@ -821,7 +821,7 @@ const ProjectRiskSheet = () => {
                                 <a 
                                     href={viewerUrl} 
                                     download 
-                                    className="btn-secondary py-1.5 px-3 flex items-center gap-2 text-xs"
+                                    className="btn-secondary py-1.5 px-3 flex items-center gap-2 text-sm"
                                 >
                                     <Download size={14} /> Download
                                 </a>

@@ -59,7 +59,7 @@ export const ToastProvider = ({ children }) => {
                 <Icon size={15} className="mt-0.5" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-semibold">{toast.title || 'Alert'}</p>
-                  {toast.message ? <p className="text-[11px]">{toast.message}</p> : null}
+                  {toast.message ? <p className="text-[12px]">{toast.message}</p> : null}
                 </div>
                 <button
                   type="button"

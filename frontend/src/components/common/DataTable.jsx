@@ -48,7 +48,7 @@ const FilterPopup = ({ column, value, onChange, onClose }) => {
       onClick={(e) => e.stopPropagation()}
     >
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-enterprise-muted">Filter {column.label}</span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-enterprise-muted">Filter {column.label}</span>
         <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
           <X size={14} />
         </button>
@@ -56,7 +56,7 @@ const FilterPopup = ({ column, value, onChange, onClose }) => {
 
       {column.filterType === 'select' ? (
         <select
-          className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+          className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1.5 text-[12px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
           value={value || 'All'}
           onChange={(e) => onChange(e.target.value)}
         >
@@ -70,19 +70,19 @@ const FilterPopup = ({ column, value, onChange, onClose }) => {
       ) : column.filterType === 'date-range' ? (
         <div className="flex flex-col gap-2">
           <div className="space-y-1">
-            <span className="text-[9px] text-enterprise-muted">From</span>
+            <span className="text-[10px] text-enterprise-muted">From</span>
             <input
               type="date"
-              className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1 text-[12px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
               value={value?.from || ''}
               onChange={(e) => onChange({ ...(value || {}), from: e.target.value })}
             />
           </div>
           <div className="space-y-1">
-            <span className="text-[9px] text-enterprise-muted">To</span>
+            <span className="text-[10px] text-enterprise-muted">To</span>
             <input
               type="date"
-              className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1 text-[12px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
               value={value?.to || ''}
               onChange={(e) => onChange({ ...(value || {}), to: e.target.value })}
             />
@@ -92,7 +92,7 @@ const FilterPopup = ({ column, value, onChange, onClose }) => {
         <input
           type="text"
           placeholder={`Search ${column.label}...`}
-          className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+          className="w-full rounded border border-enterprise-line bg-white dark:bg-slate-900 px-2 py-1.5 text-[12px] text-enterprise-text outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
           autoFocus
@@ -102,7 +102,7 @@ const FilterPopup = ({ column, value, onChange, onClose }) => {
       {(value && value !== 'All' && (typeof value !== 'object' || value.from || value.to)) && (
         <button 
           onClick={() => onChange(column.filterType === 'date-range' ? {} : '')}
-          className="mt-2 w-full text-center text-[10px] font-medium text-brand-600 dark:text-brand-300 hover:text-brand-700"
+          className="mt-2 w-full text-center text-[11px] font-medium text-brand-600 dark:text-brand-300 hover:text-brand-700"
         >
           Clear Filter
         </button>
@@ -220,7 +220,7 @@ const DataTable = ({
             onChange={(e) => setGlobalSearch(e.target.value)}
           />
         </div>
-        <div className="text-[11px] text-enterprise-muted">
+        <div className="text-[12px] text-enterprise-muted">
           Showing {filteredRows.length} of {rows.length} records
         </div>
       </div>
@@ -242,7 +242,7 @@ const DataTable = ({
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className="group border-b border-enterprise-line px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-enterprise-muted"
+                  className="group border-b border-enterprise-line px-3 py-2 text-left text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted"
                 >
                   <div className="relative flex items-center gap-1.5">
                     <button

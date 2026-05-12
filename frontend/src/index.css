@@ -53,6 +53,14 @@
 }
 
 @layer base {
+  html, body, #root {
+    height: 100%;
+  }
+
+  html {
+    zoom: 80%;
+  }
+  
   body {
     @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 antialiased;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -137,16 +145,16 @@
 
   /* Taxonomy Table Compact */
   .risk-table {
-    @apply w-full border-separate border-spacing-0 text-[0.6875rem];
+    @apply w-full border-separate border-spacing-0 text-sm;
   }
   .risk-table th {
-    @apply bg-[var(--tax-header)] text-white p-2.5 font-semibold border-r border-b border-white/5 uppercase tracking-wider text-[0.5625rem];
+    @apply bg-[var(--tax-header)] text-white p-3 font-semibold border-r border-b border-white/5 uppercase tracking-wider text-xs;
   }
   .risk-table td {
-    @apply p-2 border-r border-b border-[var(--border-light)] text-slate-600 font-normal;
+    @apply p-2.5 border-r border-b border-[var(--border-light)] text-slate-600 font-normal;
   }
   .risk-table tr.category-row {
-    @apply bg-[var(--tax-category)] text-white font-semibold uppercase tracking-[0.05em] text-[0.625rem];
+    @apply bg-[var(--tax-category)] text-white font-semibold uppercase tracking-[0.05em] text-xs;
   }
 
   /* Premium Background Tints */

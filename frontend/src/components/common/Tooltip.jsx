@@ -43,7 +43,7 @@ const Tooltip = ({ text, children, placement = 'bottom', maxWidthClass = 'max-w-
         id={tooltipId}
         role="tooltip"
         className={clsx(
-          'pointer-events-none z-30 rounded-md bg-slate-900 px-2.5 py-1.5 text-[10px] font-medium leading-tight text-white shadow-lg ring-1 ring-black/10',
+          'pointer-events-none z-30 rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium leading-tight text-white shadow-lg ring-1 ring-black/10',
           maxWidthClass,
           isFixed
             ? fixedPosition

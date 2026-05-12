@@ -42,7 +42,7 @@ const AppHeader = () => {
           <div className="flex min-w-0 items-center gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">Risk Register</h1>
-              <p className="hidden text-[10px] font-bold text-slate-400 sm:block uppercase tracking-widest mt-1.5">Enterprise Risk Management</p>
+              <p className="hidden text-[11px] font-bold text-slate-400 sm:block uppercase tracking-widest -mt-0.5">Enterprise Risk Management</p>
             </div>
           </div>
         </div>
@@ -79,7 +79,7 @@ const AppHeader = () => {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-[10px] font-black text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-[11px] font-black text-white">
                     {initialsFromName(user?.user?.first_name ? `${user.user.first_name} ${user.user.last_name || ''}` : user?.user?.username || '')}
                   </span>
                 )}

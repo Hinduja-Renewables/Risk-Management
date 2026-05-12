@@ -18,7 +18,7 @@ const Modal = ({ isOpen, onClose, title, children, widthClass = 'max-w-2xl' }) =
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-enterprise-line px-4 py-3">
-          <h2 className="text-sm font-semibold text-enterprise-text">{title}</h2>
+          <h2 className="text-base font-semibold text-enterprise-text">{title}</h2>
           <button
             type="button"
             className="rounded-md p-1 text-enterprise-muted transition hover:bg-slate-100"

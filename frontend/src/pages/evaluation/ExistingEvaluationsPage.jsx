@@ -22,13 +22,13 @@ const DIMENSION_HEADER_COLORS = {
 };
 
 const DeltaBadge = ({ delta }) => {
-  if (delta === 0) return <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">0</span>;
-  if (Math.abs(delta) === 1) return <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">{delta > 0 ? `+${delta}` : delta}</span>;
-  return <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">{delta > 0 ? `+${delta}` : delta}</span>;
+  if (delta === 0) return <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">0</span>;
+  if (Math.abs(delta) === 1) return <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">{delta > 0 ? `+${delta}` : delta}</span>;
+  return <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">{delta > 0 ? `+${delta}` : delta}</span>;
 };
 
 const IsEqualBadge = ({ value }) => (
-  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${value ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'}`}>
+  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${value ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'}`}>
     {value ? 'Yes' : 'No'}
   </span>
 );
@@ -37,7 +37,7 @@ const ScoreCell = ({ score }) => {
   let bg = '';
   if (score >= 4) bg = 'bg-emerald-50 dark:bg-emerald-950/20';
   else if (score <= 2) bg = 'bg-rose-50 dark:bg-rose-950/20';
-  return <td className={`px-2 py-2 text-center text-[11px] font-medium ${bg}`}>{score}</td>;
+  return <td className={`px-2 py-2 text-center text-[12px] font-medium ${bg}`}>{score}</td>;
 };
 
 const ExistingEvaluationsPage = () => {
@@ -305,7 +305,7 @@ const ExistingEvaluationsPage = () => {
       {/* Progress Bar */}
       {importing && (
         <div className="panel p-3">
-          <div className="flex justify-between items-center text-[11px] mb-1.5 font-semibold text-enterprise-muted">
+          <div className="flex justify-between items-center text-[12px] mb-1.5 font-semibold text-enterprise-muted">
             <span className="flex items-center gap-2">
               <Upload size={12} className="animate-pulse text-emerald-500" />
               Importing Evaluations...
@@ -341,13 +341,13 @@ const ExistingEvaluationsPage = () => {
           <option value="">All Grades</option>
           {grades.map((g) => <option key={g} value={g}>{g}</option>)}
         </select>
-        <span className="text-[11px] text-enterprise-muted">{filtered.length} of {evaluations.length} results</span>
+        <span className="text-[12px] text-enterprise-muted">{filtered.length} of {evaluations.length} results</span>
       </div>
 
       {/* Table */}
       <div className="panel overflow-hidden" id="evaluations-table">
         <div className="overflow-x-auto">
-          <table className="w-full text-[11px]">
+          <table className="w-full text-[12px]">
             <thead>
               {/* Dimension Group Header Row */}
               <tr>
@@ -359,7 +359,7 @@ const ExistingEvaluationsPage = () => {
                     <th
                       key={dim.key}
                       colSpan={dim.subDimensions.length}
-                      className="border-b border-r border-enterprise-line px-2 py-2 text-center text-[10px] font-bold uppercase tracking-wider"
+                      className="border-b border-r border-enterprise-line px-2 py-2 text-center text-[11px] font-bold uppercase tracking-wider"
                       style={{ 
                         backgroundColor: darkMode ? colors.darkBg : colors.bg, 
                         color: darkMode ? colors.darkText : colors.text 
@@ -482,13 +482,13 @@ const ExistingEvaluationsPage = () => {
                   </td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-left whitespace-nowrap">{evaluation.designation}</td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-center">
-                    <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold dark:bg-slate-700">{evaluation.currentGrade}</span>
+                    <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold dark:bg-slate-700">{evaluation.currentGrade}</span>
                   </td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-left whitespace-nowrap">{evaluation.department}</td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-left whitespace-nowrap">{evaluation.role}</td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-center"><IsEqualBadge value={evaluation.isEqual} /></td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-center">
-                    <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{evaluation.suggestedGrade}</span>
+                    <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{evaluation.suggestedGrade}</span>
                   </td>
                   <td className="border-r border-enterprise-line px-2 py-2 text-center"><DeltaBadge delta={evaluation.delta} /></td>
                   <td 
@@ -509,7 +509,7 @@ const ExistingEvaluationsPage = () => {
                     <div className="flex items-center justify-center gap-1">
                       <Link
                         to={ROUTES.EVALUATION_DETAIL.replace(':id', evaluation.id)}
-                        className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[10px] font-semibold text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                        className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
                         id={`view-details-${evaluation.id}`}
                         title="View Details"
                       >
@@ -517,7 +517,7 @@ const ExistingEvaluationsPage = () => {
                       </Link>
                       <Link
                         to={`/evaluation/edit/${evaluation.id}`}
-                        className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[10px] font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30"
+                        className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-semibold text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30"
                         id={`edit-eval-${evaluation.id}`}
                         title="Edit Evaluation"
                       >
@@ -526,7 +526,7 @@ const ExistingEvaluationsPage = () => {
                       <button
                         type="button"
                         onClick={() => { setDeleteId(evaluation.id); setDeleteName(evaluation.employeeName); }}
-                        className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[10px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                        className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
                         id={`delete-eval-${evaluation.id}`}
                         title="Delete Evaluation"
                       >

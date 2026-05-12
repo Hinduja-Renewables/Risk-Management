@@ -62,14 +62,14 @@ const AdminDepartments = () => {
                 <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">System Access Directory</h3>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">Manage user provisioning and roles</p>
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">System Access Directory</h3>
+                            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Manage user provisioning and roles</p>
                         </div>
                     </div>
                     <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
-                        <table className="w-full text-left text-xs border-separate border-spacing-0">
+                        <table className="w-full text-left text-base border-separate border-spacing-0">
                             <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[10px]">
+                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-sm">
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/3">Department Name</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 w-1/2">Description</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
@@ -119,15 +119,15 @@ const AdminDepartments = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-slide-in">
-                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingDept ? 'Refine Department' : 'New Department'}</h2>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Configure departmental mapping and descriptions</p>
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-tight">{editingDept ? 'Refine Department' : 'New Department'}</h2>
+                                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Configure departmental mapping and descriptions</p>
                             </div>
-                            <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-white dark:hover:bg-slate-800 rounded-xl transition shadow-sm dark:text-slate-400"><X size={20} /></button>
+                            <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400"><X size={18} /></button>
                         </div>
-                        <form onSubmit={handleSave} className="p-8 space-y-6">
+                        <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-5">
                             <div className="space-y-4">
                                 <div>
                                     <label className="field-label">Department Name</label>
@@ -150,9 +150,9 @@ const AdminDepartments = () => {
                                     />
                                 </div>
                             </div>
-                            <div className="flex gap-3 pt-4">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-3">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-3 shadow-blue-600/20">Save Department</button>
+                            <div className="flex gap-3 pt-2">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest">Cancel</button>
+                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest shadow-blue-600/20">Save Department</button>
                             </div>
                         </form>
                     </div>

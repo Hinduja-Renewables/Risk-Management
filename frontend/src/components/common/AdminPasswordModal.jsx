@@ -32,7 +32,7 @@ const AdminPasswordModal = ({ isOpen, onClose, onConfirm, title = 'Verify Identi
         <p className="text-[12px] text-enterprise-muted">{message}</p>
         
         {error && (
-          <div className="rounded-md bg-rose-50 p-2 text-[11px] font-medium text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
+          <div className="rounded-md bg-rose-50 p-2 text-[12px] font-medium text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
             {error}
           </div>
         )}

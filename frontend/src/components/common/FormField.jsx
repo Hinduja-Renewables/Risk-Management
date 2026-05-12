@@ -53,12 +53,12 @@ const FormField = ({
       </span>
       {renderField()}
       {helperText && !error ? (
-        <span id={`${id}-hint`} className="mt-1 block text-[11px] text-enterprise-muted">
+        <span id={`${id}-hint`} className="mt-1 block text-[12px] text-enterprise-muted">
           {helperText}
         </span>
       ) : null}
       {error ? (
-        <span id={`${id}-error`} role="alert" className="mt-1 block text-[11px] font-medium text-red-600">
+        <span id={`${id}-error`} role="alert" className="mt-1 block text-[12px] font-medium text-red-600">
           {error}
         </span>
       ) : null}

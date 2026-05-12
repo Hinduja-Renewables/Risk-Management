@@ -39,7 +39,7 @@ const MobileNav = () => {
               to={item.path}
               className={({ isActive }) =>
                 clsx(
-                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold',
+                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-semibold',
                   isActive ? 'bg-brand-100 text-brand-900' : 'bg-slate-100 text-enterprise-muted',
                 )
               }

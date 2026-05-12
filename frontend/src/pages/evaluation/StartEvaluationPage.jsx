@@ -53,7 +53,7 @@ const ScoreSlider = ({ value, onChange, dimensionColor }) => {
           input[type=range]::-moz-range-thumb { background: ${dimensionColor}; border-color: white; }
         `}</style>
       </div>
-      <div className="mt-2 flex justify-between text-[10px] text-enterprise-muted">
+      <div className="mt-2 flex justify-between text-[11px] text-enterprise-muted">
         {marks.map((m) => (
           <span key={m} className={`${m === value ? 'font-bold text-enterprise-text' : ''}`}>{m}</span>
         ))}
@@ -73,7 +73,7 @@ const QuestionnairePanel = ({ subKey, isOpen, toggle, customLiterature }) => {
       <button
         type="button"
         onClick={toggle}
-        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30"
+        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30"
       >
         <Info size={12} />
         {isOpen ? 'Hide Guide' : 'Evaluation Guide'}
@@ -82,10 +82,10 @@ const QuestionnairePanel = ({ subKey, isOpen, toggle, customLiterature }) => {
         <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-800 dark:bg-blue-950/20">
           {q.questions?.length > 0 && (
             <div className="mb-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Questions to Consider</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Questions to Consider</p>
               <ul className="space-y-0.5">
                 {q.questions.map((question, i) => (
-                  <li key={i} className="text-[11px] text-slate-600 dark:text-slate-300 flex gap-1.5">
+                  <li key={i} className="text-[12px] text-slate-600 dark:text-slate-300 flex gap-1.5">
                     <span className="text-blue-400 shrink-0">•</span>
                     {question}
                   </li>
@@ -95,20 +95,20 @@ const QuestionnairePanel = ({ subKey, isOpen, toggle, customLiterature }) => {
           )}
           {q.evidence?.length > 0 && (
             <div className="mb-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Evidence to Collect</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Evidence to Collect</p>
               <div className="flex flex-wrap gap-1">
                 {q.evidence.map((e, i) => (
-                  <span key={i} className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">{e}</span>
+                  <span key={i} className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">{e}</span>
                 ))}
               </div>
             </div>
           )}
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Scoring Rubric</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Scoring Rubric</p>
             <div className="space-y-1">
               {q.scoring?.map((s) => (
-                <div key={s.score} className="flex gap-2 text-[11px]">
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-200 text-[10px] font-bold text-blue-800 dark:bg-blue-800 dark:text-blue-200">{s.score}</span>
+                <div key={s.score} className="flex gap-2 text-[12px]">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-200 text-[11px] font-bold text-blue-800 dark:bg-blue-800 dark:text-blue-200">{s.score}</span>
                   <span className="text-slate-600 dark:text-slate-300">{s.description}</span>
                 </div>
               ))}
@@ -133,11 +133,11 @@ const SubDimensionRow = ({ sub, score, onChange, dimensionColor, customWeights, 
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex-1 min-w-0">
           <p className="text-[12px] font-semibold text-enterprise-text">{sub.label}</p>
-          <p className="text-[10px] text-enterprise-muted">Weight: {(weight * 100).toFixed(0)}%</p>
+          <p className="text-[11px] text-enterprise-muted">Weight: {(weight * 100).toFixed(0)}%</p>
         </div>
         <div className="text-right shrink-0">
           <p className="text-[14px] font-bold" style={{ color: dimensionColor }}>{score}</p>
-          <p className="text-[10px] text-enterprise-muted">{weighted.toFixed(1)} / {maxWeighted.toFixed(0)}</p>
+          <p className="text-[11px] text-enterprise-muted">{weighted.toFixed(1)} / {maxWeighted.toFixed(0)}</p>
         </div>
       </div>
       <ScoreSlider value={score} onChange={onChange} dimensionColor={dimensionColor} />
@@ -162,7 +162,7 @@ const LiveScorePanel = ({ scores, currentGrade, customWeights }) => {
   return (
     <div className="panel sticky top-2">
       <div className="p-4 border-b border-enterprise-line bg-gradient-to-br from-slate-50 to-white dark:from-slate-800 dark:to-slate-900">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-enterprise-muted mb-1">Total Score</p>
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted mb-1">Total Score</p>
         <p className="text-[36px] font-bold tracking-tight text-enterprise-text leading-none">{total.toFixed(1)}</p>
         <div className="mt-1 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
           <div
@@ -173,7 +173,7 @@ const LiveScorePanel = ({ scores, currentGrade, customWeights }) => {
             }}
           />
         </div>
-        <p className="text-[10px] text-enterprise-muted mt-1">Min: 20 • Max: 100</p>
+        <p className="text-[11px] text-enterprise-muted mt-1">Min: 20 • Max: 100</p>
       </div>
 
       {/* Dimension Subtotals */}
@@ -186,8 +186,8 @@ const LiveScorePanel = ({ scores, currentGrade, customWeights }) => {
           return (
             <div key={dim.key}>
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[11px] font-semibold text-enterprise-text">{dim.label}</p>
-                <p className="text-[11px] font-bold" style={{ color: dim.colorLight }}>{dimScore.toFixed(1)} / {dimMax}</p>
+                <p className="text-[12px] font-semibold text-enterprise-text">{dim.label}</p>
+                <p className="text-[12px] font-bold" style={{ color: dim.colorLight }}>{dimScore.toFixed(1)} / {dimMax}</p>
               </div>
               <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                 <div
@@ -203,23 +203,23 @@ const LiveScorePanel = ({ scores, currentGrade, customWeights }) => {
       {/* Suggested Grade */}
       <div className="p-3 border-t border-enterprise-line">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold text-enterprise-muted">Suggested Grade</p>
+          <p className="text-[12px] font-semibold text-enterprise-muted">Suggested Grade</p>
           <span className="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-[13px] font-bold text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
             {suggested || '—'}
           </span>
         </div>
         {delta !== null && delta !== 0 && (
           <div className="mt-2 flex items-center justify-between">
-            <p className="text-[11px] text-enterprise-muted">Delta</p>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${delta > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}`}>
+            <p className="text-[12px] text-enterprise-muted">Delta</p>
+            <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${delta > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}`}>
               {delta > 0 ? `↑ ${delta}` : `↓ ${Math.abs(delta)}`}
             </span>
           </div>
         )}
         {suggestedDesig && (
           <div className="mt-2 flex items-center justify-between border-t border-enterprise-line/50 pt-2">
-            <p className="text-[11px] font-semibold text-enterprise-muted">Suggested Designation</p>
-            <span className="text-[11px] font-bold text-enterprise-text text-right max-w-[150px]">
+            <p className="text-[12px] font-semibold text-enterprise-muted">Suggested Designation</p>
+            <span className="text-[12px] font-bold text-enterprise-text text-right max-w-[150px]">
               {suggestedDesig}
             </span>
           </div>
@@ -478,7 +478,7 @@ const StartEvaluationPage = () => {
                 isCompleted={complete}
                 rightNode={
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold" style={{ color: dim.colorLight }}>{dimScore.toFixed(1)} / {dimMax}</span>
+                    <span className="text-[12px] font-bold" style={{ color: dim.colorLight }}>{dimScore.toFixed(1)} / {dimMax}</span>
                   </div>
                 }
                 id={`dimension-${dim.key}`}
@@ -548,9 +548,9 @@ const MobileScoreButton = ({ scores, currentGrade, customWeights }) => {
         className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-white shadow-lg transition hover:bg-blue-700"
       >
         <span className="text-[14px] font-bold">{total.toFixed(1)}</span>
-        <span className="text-[11px] opacity-80">pts</span>
+        <span className="text-[12px] opacity-80">pts</span>
         {suggested && (
-          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold">{suggested}</span>
+          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">{suggested}</span>
         )}
       </button>
     </div>

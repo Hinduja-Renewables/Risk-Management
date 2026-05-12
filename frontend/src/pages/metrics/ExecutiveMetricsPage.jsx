@@ -12,9 +12,9 @@ const MetricCard = ({ label, value, sub, icon: Icon, color = '#3b82f6' }) => (
   <div className="rounded-xl border border-enterprise-line bg-white p-4 transition-all hover:shadow-md dark:bg-slate-800/50">
     <div className="flex items-start justify-between">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-enterprise-muted">{label}</p>
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted">{label}</p>
         <p className="mt-1 text-[28px] font-bold tracking-tight text-enterprise-text">{value}</p>
-        {sub && <p className="mt-0.5 text-[11px] text-enterprise-muted">{sub}</p>}
+        {sub && <p className="mt-0.5 text-[12px] text-enterprise-muted">{sub}</p>}
       </div>
       {Icon && (
         <div className="rounded-lg p-2" style={{ backgroundColor: `${color}15` }}>
@@ -31,13 +31,13 @@ const HorizontalBar = ({ items, maxValue }) => {
     <div className="space-y-2">
       {items.map((item) => (
         <div key={item.label} className="flex items-center gap-3">
-          <span className="text-[11px] text-enterprise-muted w-28 shrink-0 text-right truncate">{item.label}</span>
+          <span className="text-[12px] text-enterprise-muted w-28 shrink-0 text-right truncate">{item.label}</span>
           <div className="flex-1 h-5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
             <div
               className="h-5 rounded-full flex items-center px-2 transition-all duration-500"
               style={{ width: `${(item.value / max) * 100}%`, backgroundColor: item.color || '#3b82f6', minWidth: item.value > 0 ? '28px' : '0' }}
             >
-              <span className="text-[9px] font-bold text-white">{item.value}</span>
+              <span className="text-[10px] font-bold text-white">{item.value}</span>
             </div>
           </div>
         </div>
@@ -126,7 +126,7 @@ const ExecutiveMetricsPage = () => {
             <ProgressRing percent={data.completionPercent} />
             <div className="text-center">
               <p className="text-[12px] font-semibold text-enterprise-text">{data.evaluated} evaluated</p>
-              <p className="text-[11px] text-enterprise-muted">{data.totalRoles - data.evaluated} remaining</p>
+              <p className="text-[12px] text-enterprise-muted">{data.totalRoles - data.evaluated} remaining</p>
             </div>
           </div>
         </SectionCard>
@@ -139,7 +139,7 @@ const ExecutiveMetricsPage = () => {
       {/* Grade Mismatch Analysis */}
       <SectionCard title="Grade Mismatch Analysis" id="metrics-mismatch-table">
         <div className="overflow-x-auto">
-          <table className="w-full text-[11px]">
+          <table className="w-full text-[12px]">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/80">
                 <th className="border-b border-enterprise-line px-3 py-2 text-left font-semibold text-enterprise-muted">Employee</th>
@@ -167,19 +167,19 @@ const ExecutiveMetricsPage = () => {
                   <tr key={i} className="border-b border-enterprise-line hover:bg-slate-100/80 dark:hover:bg-slate-800/60">
                     <td className="px-3 py-2 font-semibold text-enterprise-text">{item.employeeName}</td>
                     <td className="px-3 py-2 text-center">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold dark:bg-slate-700">{item.currentGrade}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold dark:bg-slate-700">{item.currentGrade}</span>
                     </td>
                     <td className="px-3 py-2 text-center">
-                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">{item.suggestedGrade}</span>
+                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">{item.suggestedGrade}</span>
                     </td>
                     <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${riskColor}`}>
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${riskColor}`}>
                         {item.delta > 0 ? `+${item.delta}` : item.delta}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-center font-bold">{item.totalScore}</td>
                     <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${riskColor}`}>{risk}</span>
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${riskColor}`}>{risk}</span>
                     </td>
                   </tr>
                 );
@@ -196,8 +196,8 @@ const ExecutiveMetricsPage = () => {
             {data.highRiskRoles.map((role) => (
               <div key={role.id || role.employeeName} className="rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-800 dark:bg-rose-950/20">
                 <p className="text-[12px] font-semibold text-rose-800 dark:text-rose-300">{role.employeeName}</p>
-                <p className="text-[11px] text-rose-600 dark:text-rose-400">{role.role || role.designation} • {role.department}</p>
-                <div className="mt-2 flex gap-3 text-[10px]">
+                <p className="text-[12px] text-rose-600 dark:text-rose-400">{role.role || role.designation} • {role.department}</p>
+                <div className="mt-2 flex gap-3 text-[11px]">
                   <span>Score: <strong>{role.totalScore}</strong></span>
                   <span>Current: <strong>{role.currentGrade}</strong></span>
                   <span>Suggested: <strong>{role.suggestedGrade}</strong></span>

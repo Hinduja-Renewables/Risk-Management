@@ -33,18 +33,18 @@ const ForgotPasswordPage = () => {
             <Mail size={24} className="text-brand-600" />
           </div>
           <h1 className="text-xl font-bold text-enterprise-text">Forgot Password</h1>
-          <p className="mt-1 text-sm text-enterprise-muted">
+          <p className="mt-1 text-base text-enterprise-muted">
             Enter your email and we'll send you a reset link.
           </p>
         </div>
 
         {sent ? (
           <div className="space-y-4">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-800">
               <strong>Check your email.</strong> If an account exists with that address, a password reset link has been sent. The link expires in 1 hour.
             </div>
             <div className="text-center">
-              <Link to="/login" className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700">
+              <Link to="/login" className="inline-flex items-center gap-1 text-base font-medium text-brand-600 hover:text-brand-700">
                 <ArrowLeft size={14} />
                 Back to Login
               </Link>
@@ -53,7 +53,7 @@ const ForgotPasswordPage = () => {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-base text-red-700">
                 {error}
               </div>
             )}
@@ -77,7 +77,7 @@ const ForgotPasswordPage = () => {
               {loading ? 'Sending...' : 'Send Reset Link'}
             </button>
             <div className="text-center">
-              <Link to="/login" className="inline-flex items-center gap-1 text-sm text-enterprise-muted hover:text-brand-600">
+              <Link to="/login" className="inline-flex items-center gap-1 text-base text-enterprise-muted hover:text-brand-600">
                 <ArrowLeft size={14} />
                 Back to Login
               </Link>

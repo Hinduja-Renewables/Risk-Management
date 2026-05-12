@@ -101,14 +101,14 @@ const AdminRoles = () => {
                 <SectionCard className="border border-slate-200 shadow-sm rounded-md overflow-hidden">
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">System Access Directory</h3>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">Manage user provisioning and roles</p>
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">System Access Directory</h3>
+                            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Manage user provisioning and roles</p>
                         </div>
                     </div>
                     <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
-                        <table className="w-full text-left text-xs border-separate border-spacing-0">
+                        <table className="w-full text-left text-base border-separate border-spacing-0">
                             <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[10px]">
+                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest text-sm">
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/4">Role Name</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 w-2/3">Permissions Matrix</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
@@ -136,10 +136,10 @@ const AdminRoles = () => {
                                                     if (!perms.view && !perms.edit) return null;
                                                     return (
                                                         <div key={mod.id} className="flex items-center gap-1.5 px-1.5 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
-                                                            <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">{mod.label}</span>
+                                                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">{mod.label}</span>
                                                             <div className="flex gap-1">
-                                                                {perms.view && <span className="text-[8px] font-black text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-1 rounded-sm border border-blue-100 dark:border-blue-500/20">View</span>}
-                                                                {perms.edit && <span className="text-[8px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-1 rounded-sm border border-indigo-100 dark:border-indigo-500/20">Edit</span>}
+                                                                {perms.view && <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-1 rounded-sm border border-blue-100 dark:border-blue-500/20">View</span>}
+                                                                {perms.edit && <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-1 rounded-sm border border-indigo-100 dark:border-indigo-500/20">Edit</span>}
                                                             </div>
                                                         </div>
                                                     );
@@ -150,8 +150,8 @@ const AdminRoles = () => {
                                                     if (!badge) return null;
                                                     return (
                                                         <div className="flex items-center gap-1.5 px-1.5 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
-                                                            <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">Risks</span>
-                                                            <span className={clsx("text-[8px] font-black px-1 rounded-sm border", badge.color)}>{badge.label}</span>
+                                                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight">Risks</span>
+                                                            <span className={clsx("text-[10px] font-black px-1 rounded-sm border", badge.color)}>{badge.label}</span>
                                                         </div>
                                                     );
                                                 })()}
@@ -181,15 +181,15 @@ const AdminRoles = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
-                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingRole ? 'Refine Role' : 'New Security Role'}</h2>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Configure modular access control and functional permissions</p>
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-tight">{editingRole ? 'Refine Role' : 'New Security Role'}</h2>
+                                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Configure modular access control and functional permissions</p>
                             </div>
-                            <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-white dark:hover:bg-slate-800 rounded-xl transition shadow-sm dark:text-slate-400"><X size={20} /></button>
+                            <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400"><X size={18} /></button>
                         </div>
-                        <form onSubmit={handleSave} className="p-8 overflow-y-auto space-y-8">
+                        <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-6">
                             <div>
                                 <label className="field-label">Role Identifier</label>
                                 <input 
@@ -209,7 +209,7 @@ const AdminRoles = () => {
                                         const perms = formData.permissions[mod.id] || { view: false, edit: false };
                                         return (
                                             <div key={mod.id} className="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col gap-4">
-                                                <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">{mod.label}</h4>
+                                                <h4 className="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">{mod.label}</h4>
                                                 <div className="flex gap-4">
                                                     <label className="flex items-center gap-2 cursor-pointer group">
                                                         <input 
@@ -221,7 +221,7 @@ const AdminRoles = () => {
                                                         <div className={clsx("h-5 w-5 rounded-lg flex items-center justify-center transition-all", perms.view ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700")}>
                                                             {perms.view && <Check size={12} />}
                                                         </div>
-                                                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400">View Access</span>
+                                                        <span className="text-sm font-bold text-slate-600 dark:text-slate-400">View Access</span>
                                                     </label>
                                                     <label className="flex items-center gap-2 cursor-pointer group">
                                                         <input 
@@ -233,7 +233,7 @@ const AdminRoles = () => {
                                                         <div className={clsx("h-5 w-5 rounded-lg flex items-center justify-center transition-all", perms.edit ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20" : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700")}>
                                                             {perms.edit && <Check size={12} />}
                                                         </div>
-                                                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400">Edit Access</span>
+                                                        <span className="text-sm font-bold text-slate-600 dark:text-slate-400">Edit Access</span>
                                                     </label>
                                                 </div>
                                             </div>
@@ -243,10 +243,10 @@ const AdminRoles = () => {
                                     {/* Risks module: Department-level / All */}
                                     <div className="p-5 bg-gradient-to-br from-amber-50/80 to-orange-50/40 dark:from-amber-500/5 dark:to-orange-500/5 rounded-2xl border border-amber-200/60 dark:border-amber-500/20 flex flex-col gap-4 md:col-span-2">
                                         <div className="flex items-center gap-2">
-                                            <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">Risks</h4>
-                                            <span className="text-[8px] font-black text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/10 px-1.5 py-0.5 rounded-sm border border-amber-200 dark:border-amber-500/20 uppercase tracking-wider">Special</span>
+                                            <h4 className="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">Risks</h4>
+                                            <span className="text-[9px] font-black text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/10 px-1.5 py-0.5 rounded-sm border border-amber-200 dark:border-amber-500/20 uppercase tracking-wider">Special</span>
                                         </div>
-                                        <p className="text-[10px] text-slate-500 dark:text-slate-400 -mt-2">
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-2">
                                             Controls which risk entries users can view and edit on project risk sheets
                                         </p>
                                         <div className="flex gap-3">
@@ -271,10 +271,10 @@ const AdminRoles = () => {
                                                             colors[opt.color]
                                                         )}
                                                     >
-                                                        <div className={clsx("text-[11px] font-black uppercase tracking-tight", isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300')}>
+                                                        <div className={clsx("text-[12px] font-black uppercase tracking-tight", isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300')}>
                                                             {opt.label}
                                                         </div>
-                                                        <div className={clsx("text-[9px] mt-1 leading-snug", isActive ? 'text-white/80' : 'text-slate-400')}>
+                                                        <div className={clsx("text-[10px] mt-1 leading-snug", isActive ? 'text-white/80' : 'text-slate-400')}>
                                                             {opt.desc}
                                                         </div>
                                                     </button>
@@ -285,9 +285,9 @@ const AdminRoles = () => {
                                 </div>
                             </div>
 
-                            <div className="flex gap-4 pt-4">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-3">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-3 shadow-blue-600/20">Save Permissions</button>
+                            <div className="flex gap-3 pt-2">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest">Cancel</button>
+                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest shadow-blue-600/20">Save Permissions</button>
                             </div>
                         </form>
                     </div>

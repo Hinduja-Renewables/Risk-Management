@@ -84,7 +84,7 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
               </span>
             )}
             {/* Option to edit profile picture */}
-            <label className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 text-white text-[8px] font-bold rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+            <label className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 text-white text-[9px] font-bold rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
               <Camera size={12} className="mb-0.5" />
               EDIT
               <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
@@ -92,12 +92,12 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-bold text-slate-900 dark:text-white">{displayName}</p>
-            <p className="truncate text-[11px] text-slate-500 mb-1">{user?.user?.email || 'No email provided'}</p>
+            <p className="truncate text-[12px] text-slate-500 mb-1">{user?.user?.email || 'No email provided'}</p>
             <div className="flex flex-wrap gap-1">
-              <span className="inline-flex rounded-full bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+              <span className="inline-flex rounded-full bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
                 {user?.role_details?.name || 'Staff'}
               </span>
-              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                 {user?.department_details?.name || 'N/A'}
               </span>
             </div>
@@ -124,7 +124,7 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
               <input
                 type="password"
                 placeholder="New Password"
-                className="w-full px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 value={passwords.new}
                 onChange={(e) => setPasswords({ ...passwords, new: e.target.value })}
                 required
@@ -132,19 +132,19 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
               <input
                 type="password"
                 placeholder="Confirm Password"
-                className="w-full px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 value={passwords.confirm}
                 onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })}
                 required
               />
               {passwordMessage.text && (
-                <p className={`text-[10px] font-semibold ${passwordMessage.type === 'error' ? 'text-rose-500' : 'text-emerald-500'}`}>
+                <p className={`text-[11px] font-semibold ${passwordMessage.type === 'error' ? 'text-rose-500' : 'text-emerald-500'}`}>
                   {passwordMessage.text}
                 </p>
               )}
               <button
                 type="submit"
-                className="w-full py-1.5 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition"
+                className="w-full py-1.5 text-sm font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition"
               >
                 Update Password
               </button>
