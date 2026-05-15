@@ -135,8 +135,8 @@ const LoginPage = () => {
           </p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-6 text-[12px] font-medium tracking-widest text-blue-200/50 uppercase animate-fade-in" style={{ animationDelay: '0.4s' }}>
-          <span>A Hinduja Group Company</span>
+        <div className="relative z-10 flex items-center gap-6 text-[12px] font-medium text-blue-200/50 animate-fade-in" style={{ animationDelay: '0.4s' }}>
+          <span>A Hinduja Group company</span>
           <span className="w-1 h-1 rounded-full bg-blue-200/20"></span>
           <span>hindujarenewables.com</span>
         </div>
@@ -165,9 +165,9 @@ const LoginPage = () => {
                 setPassword('');
                 setConfirmPassword('');
               }}
-              className="mb-8 flex items-center gap-2 text-[11px] font-bold text-slate-400 hover:text-[#15bba1] transition-colors uppercase tracking-[0.2em]"
+              className="mb-8 flex items-center gap-2 text-[11px] font-bold text-slate-400 hover:text-[#15bba1] transition-colors"
             >
-              <ArrowLeft size={14} /> Back to Identity
+              <ArrowLeft size={14} /> Back to identity
             </button>
           )}
 
@@ -175,7 +175,7 @@ const LoginPage = () => {
             <div className="space-y-6">
               {step === 'email' ? (
                 <div className="space-y-3 group">
-                  <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">Email Address</label>
+                  <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">Email address</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -198,13 +198,13 @@ const LoginPage = () => {
                       <User size={18} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">Authenticating as</p>
+                      <p className="text-[10px] font-bold text-slate-400 mb-0.5">Authenticating as</p>
                       <p className="text-base font-semibold text-slate-700 dark:text-white truncate">{identifier}</p>
                     </div>
                   </div>
 
                   <div className="space-y-3">
-                    <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">
+                    <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">
                       {step === 'password' ? 'Password' : 'Create New Password'}
                     </label>
                     <div className="relative group">
@@ -225,7 +225,7 @@ const LoginPage = () => {
 
                   {step === 'create-password' && (
                     <div className="space-y-3 animate-fade-in" style={{ animationDelay: '0.1s' }}>
-                      <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-1">Confirm Password</label>
+                      <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">Confirm password</label>
                       <div className="relative group">
                         <input
                           type="password"
@@ -282,7 +282,7 @@ const LoginPage = () => {
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-slate-100 dark:border-slate-800"></div>
                 </div>
-                <div className="relative flex justify-center text-[11px] font-bold uppercase tracking-[0.3em]">
+                <div className="relative flex justify-center text-[11px] font-bold">
                   <span className="bg-white dark:bg-slate-950 px-4 text-slate-300 dark:text-slate-600">or</span>
                 </div>
               </div>
@@ -305,7 +305,7 @@ const LoginPage = () => {
         </div>
 
         {/* Mobile Footer */}
-        <div className="lg:hidden mt-20 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center">
+        <div className="lg:hidden mt-20 text-[11px] font-bold text-slate-400 text-center">
           <p>© Hinduja Renewables</p>
         </div>
       </div>

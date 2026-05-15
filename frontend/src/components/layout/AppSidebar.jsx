@@ -7,7 +7,8 @@ import {
   Shield,
   Menu as MenuIcon,
   History,
-  Settings
+  Settings,
+  FolderCog
 } from "lucide-react";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
@@ -25,6 +26,7 @@ const iconMap = {
   "shield": Shield,
   "history": History,
   "settings": Settings,
+  "folder-cog": FolderCog,
 };
 
 const AppSidebar = () => {

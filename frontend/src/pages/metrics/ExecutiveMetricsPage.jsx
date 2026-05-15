@@ -12,9 +12,9 @@ const MetricCard = ({ label, value, sub, icon: Icon, color = '#3b82f6' }) => (
   <div className="rounded-xl border border-enterprise-line bg-white p-4 transition-all hover:shadow-md dark:bg-slate-800/50">
     <div className="flex items-start justify-between">
       <div>
-        <p className="text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted">{label}</p>
-        <p className="mt-1 text-[28px] font-bold tracking-tight text-enterprise-text">{value}</p>
-        {sub && <p className="mt-0.5 text-[12px] text-enterprise-muted">{sub}</p>}
+        <p className="text-xs font-bold text-slate-500">{label}</p>
+        <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-none">{value}</p>
+        {sub && <p className="mt-1 text-xs text-slate-400">{sub}</p>}
       </div>
       {Icon && (
         <div className="rounded-lg p-2" style={{ backgroundColor: `${color}15` }}>
@@ -31,13 +31,13 @@ const HorizontalBar = ({ items, maxValue }) => {
     <div className="space-y-2">
       {items.map((item) => (
         <div key={item.label} className="flex items-center gap-3">
-          <span className="text-[12px] text-enterprise-muted w-28 shrink-0 text-right truncate">{item.label}</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400 w-28 shrink-0 text-right truncate font-medium">{item.label}</span>
           <div className="flex-1 h-5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
             <div
               className="h-5 rounded-full flex items-center px-2 transition-all duration-500"
               style={{ width: `${(item.value / max) * 100}%`, backgroundColor: item.color || '#3b82f6', minWidth: item.value > 0 ? '28px' : '0' }}
             >
-              <span className="text-[10px] font-bold text-white">{item.value}</span>
+              <span className="text-[10px] font-bold text-white leading-none">{item.value}</span>
             </div>
           </div>
         </div>
@@ -58,8 +58,8 @@ const ProgressRing = ({ percent, size = 120 }) => {
     <svg viewBox={`0 0 ${size} ${size}`} className="w-28 h-28 mx-auto">
       <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--enfa-border)" strokeWidth="8" opacity="0.2" />
       <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="8" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" transform={`rotate(-90 ${cx} ${cy})`} className="transition-all duration-700" />
-      <text x={cx} y={cy - 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[16px] font-bold">{percent}%</text>
-      <text x={cx} y={cy + 10} textAnchor="middle" className="fill-slate-400 text-[6px]">Complete</text>
+      <text x={cx} y={cy + 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-lg font-bold">{percent}%</text>
+      <text x={cx} y={cy + 12} textAnchor="middle" className="fill-slate-400 text-[10px] font-medium uppercase tracking-widest">Complete</text>
     </svg>
   );
 };
@@ -125,8 +125,8 @@ const ExecutiveMetricsPage = () => {
           <div className="flex flex-col items-center py-4 gap-3">
             <ProgressRing percent={data.completionPercent} />
             <div className="text-center">
-              <p className="text-[12px] font-semibold text-enterprise-text">{data.evaluated} evaluated</p>
-              <p className="text-[12px] text-enterprise-muted">{data.totalRoles - data.evaluated} remaining</p>
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{data.evaluated} evaluated</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{data.totalRoles - data.evaluated} remaining</p>
             </div>
           </div>
         </SectionCard>
@@ -139,15 +139,15 @@ const ExecutiveMetricsPage = () => {
       {/* Grade Mismatch Analysis */}
       <SectionCard title="Grade Mismatch Analysis" id="metrics-mismatch-table">
         <div className="overflow-x-auto">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-left border-separate border-spacing-0">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/80">
-                <th className="border-b border-enterprise-line px-3 py-2 text-left font-semibold text-enterprise-muted">Employee</th>
-                <th className="border-b border-enterprise-line px-3 py-2 text-center font-semibold text-enterprise-muted">Current Grade</th>
-                <th className="border-b border-enterprise-line px-3 py-2 text-center font-semibold text-enterprise-muted">Suggested Grade</th>
-                <th className="border-b border-enterprise-line px-3 py-2 text-center font-semibold text-enterprise-muted">Delta</th>
-                <th className="border-b border-enterprise-line px-3 py-2 text-center font-semibold text-enterprise-muted">Total Score</th>
-                <th className="border-b border-enterprise-line px-3 py-2 text-center font-semibold text-enterprise-muted">Risk Level</th>
+              <tr className="bg-slate-50 dark:bg-slate-800/80 text-xs uppercase font-bold tracking-tight">
+                <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-slate-500">Employee</th>
+                <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500">Current Grade</th>
+                <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500">Suggested Grade</th>
+                <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500">Delta</th>
+                <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500">Total Score</th>
+                <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500 pr-3">Risk Level</th>
               </tr>
             </thead>
             <tbody>
@@ -164,22 +164,22 @@ const ExecutiveMetricsPage = () => {
                 const riskColor = absDelta >= 2 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
 
                 return (
-                  <tr key={i} className="border-b border-enterprise-line hover:bg-slate-100/80 dark:hover:bg-slate-800/60">
-                    <td className="px-3 py-2 font-semibold text-enterprise-text">{item.employeeName}</td>
+                  <tr key={i} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors group">
+                    <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-100">{item.employeeName}</td>
                     <td className="px-3 py-2 text-center">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold dark:bg-slate-700">{item.currentGrade}</span>
+                      <span className="badge border bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700">{item.currentGrade}</span>
                     </td>
                     <td className="px-3 py-2 text-center">
-                      <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">{item.suggestedGrade}</span>
+                      <span className="badge border bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-100 dark:border-blue-500/20">{item.suggestedGrade}</span>
                     </td>
                     <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${riskColor}`}>
+                      <span className={clsx("badge border", riskColor)}>
                         {item.delta > 0 ? `+${item.delta}` : item.delta}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-center font-bold">{item.totalScore}</td>
-                    <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${riskColor}`}>{risk}</span>
+                    <td className="px-3 py-2 text-center font-bold text-sm">{item.totalScore}</td>
+                    <td className="px-3 py-2 text-center pr-3">
+                      <span className={clsx("badge border", riskColor)}>{risk}</span>
                     </td>
                   </tr>
                 );
@@ -194,13 +194,13 @@ const ExecutiveMetricsPage = () => {
         <SectionCard title="High Risk Roles (Delta ≥ 2)" id="metrics-high-risk">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {data.highRiskRoles.map((role) => (
-              <div key={role.id || role.employeeName} className="rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-800 dark:bg-rose-950/20">
-                <p className="text-[12px] font-semibold text-rose-800 dark:text-rose-300">{role.employeeName}</p>
-                <p className="text-[12px] text-rose-600 dark:text-rose-400">{role.role || role.designation} • {role.department}</p>
-                <div className="mt-2 flex gap-3 text-[11px]">
-                  <span>Score: <strong>{role.totalScore}</strong></span>
-                  <span>Current: <strong>{role.currentGrade}</strong></span>
-                  <span>Suggested: <strong>{role.suggestedGrade}</strong></span>
+              <div key={role.id || role.employeeName} className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-800 dark:bg-rose-950/20">
+                <p className="text-sm font-bold text-rose-800 dark:text-rose-300">{role.employeeName}</p>
+                <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{role.role || role.designation} • {role.department}</p>
+                <div className="mt-3 flex gap-3 text-xs font-medium">
+                  <span>Score: <strong className="text-rose-900 dark:text-rose-200">{role.totalScore}</strong></span>
+                  <span>Curr: <strong className="text-rose-900 dark:text-rose-200">{role.currentGrade}</strong></span>
+                  <span>Sug: <strong className="text-rose-900 dark:text-rose-200">{role.suggestedGrade}</strong></span>
                 </div>
               </div>
             ))}

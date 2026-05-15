@@ -114,11 +114,11 @@ const AdminNotifications = () => {
                     <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>
-                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-black uppercase tracking-[0.1em] text-[10px]">
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Event Triggers</th>
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800">Scope</th>
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-2.5 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
+                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs uppercase tracking-tight">
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800">Event triggers</th>
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800">Scope</th>
+                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
@@ -136,7 +136,7 @@ const AdminNotifications = () => {
                                                     </div>
                                                 ))}
                                                 {setting.recipient_details?.length > 2 && (
-                                                    <span className="text-[9px] text-slate-400 font-bold pl-3 italic uppercase tracking-wider">
+                                                    <span className="text-xs text-slate-400 font-bold pl-3 italic">
                                                         + {setting.recipient_details.length - 2} more
                                                     </span>
                                                 )}
@@ -145,7 +145,7 @@ const AdminNotifications = () => {
                                         <td className="p-2">
                                             <div className="flex flex-wrap gap-1">
                                                 {setting.trigger_details?.map(trigger => (
-                                                    <span key={trigger.id} className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded text-[9px] font-black uppercase tracking-tight shadow-sm">
+                                                    <span key={trigger.id} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 badge shadow-sm">
                                                         {trigger.name}
                                                     </span>
                                                 ))}
@@ -153,12 +153,12 @@ const AdminNotifications = () => {
                                         </td>
                                         <td className="p-2">
                                             {setting.project_details ? (
-                                                <div className="flex items-center gap-1.5 text-[12px] font-bold text-slate-700 dark:text-slate-300">
+                                                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-300">
                                                     <Briefcase size={12} className="text-blue-500" />
                                                     {setting.project_details.code}
                                                 </div>
                                             ) : (
-                                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 italic uppercase">
+                                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 italic">
                                                     <Globe size={12} /> Global
                                                 </div>
                                             )}
@@ -192,9 +192,9 @@ const AdminNotifications = () => {
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
                     <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
                         <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
-                            <div>
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-tight">{editingSetting ? 'Edit Alert Rule' : 'New Notification'}</h2>
-                                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Configure event triggers and delivery recipients</p>
+                             <div>
+                                <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{editingSetting ? 'Edit alert rule' : 'New notification'}</h2>
+                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Configure event triggers and delivery recipients</p>
                             </div>
                             <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400"><X size={18} /></button>
                         </div>
@@ -260,7 +260,7 @@ const AdminNotifications = () => {
                                                         )}
                                                     >
                                                         <div className="flex flex-col">
-                                                            <span className={clsx("text-[11px] font-bold uppercase tracking-tight", isSelected ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300")}>{trigger.name}</span>
+                                                            <span className={clsx("text-[11px] font-bold", isSelected ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300")}>{trigger.name}</span>
                                                             <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 line-clamp-1">{trigger.description}</span>
                                                         </div>
                                                         <div className={clsx(
@@ -307,14 +307,14 @@ const AdminNotifications = () => {
                                                 formData.is_active ? "translate-x-5" : "translate-x-0"
                                             )} />
                                         </div>
-                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Status</label>
+                                        <label className="text-[10px] font-bold text-slate-400">Active status</label>
                                     </div>
                                 </div>
                             </div>
                             
                             <div className="flex gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest shadow-emerald-600/20">Save</button>
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold">Cancel</button>
+                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold shadow-emerald-600/20">Save</button>
                             </div>
                         </form>
                     </div>

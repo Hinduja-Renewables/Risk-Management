@@ -106,7 +106,7 @@ const RiskHeatmap = ({ risks }) => {
 
     return (
         <div className="flex flex-col items-center p-6">
-            <div className="text-[11px] font-bold text-slate-400 mb-6 uppercase tracking-widest">Likelihood vs Impact Heatmap</div>
+            <div className="text-[11px] font-bold text-slate-400 mb-6">Likelihood vs impact heatmap</div>
             <div className="grid grid-cols-6 gap-2 w-full max-w-lg aspect-square text-[11px]">
                 {/* Empty top-left */}
                 <div className="flex items-center justify-center font-bold text-slate-400 border border-transparent">L \ I</div>
@@ -156,8 +156,8 @@ const RiskHeatmap = ({ risks }) => {
                                         )}>
                                             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-lg p-3 text-left pointer-events-auto">
                                                 <div className="flex justify-between items-center mb-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-                                                    <span className="font-black text-slate-400 uppercase text-[9px] tracking-wider">{count} Risks at L-{l} I-{i}</span>
-                                                    <span className="font-black text-blue-600 text-[9px] uppercase">Base Score: {l*i}</span>
+                                                    <span className="font-bold text-slate-400 text-[9px]">{count} risks at L-{l} I-{i}</span>
+                                                    <span className="font-bold text-blue-600 text-[9px]">Base score: {l*i}</span>
                                                 </div>
                                                 <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200">
                                                     {cellRisks.map((risk, idx) => (
@@ -167,7 +167,7 @@ const RiskHeatmap = ({ risks }) => {
                                                             </div>
                                                             <div className="flex items-baseline gap-2">
                                                                 <span className="text-[12px] font-black text-blue-600">{Number(risk.risk_score).toFixed(1)}</span>
-                                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Weightage {Number(risk.weightage).toFixed(2)}</span>
+                                                                <span className="text-[10px] font-bold text-slate-400">Weightage {Number(risk.weightage).toFixed(2)}</span>
                                                             </div>
                                                         </div>
                                                     ))}
@@ -188,7 +188,7 @@ const RiskHeatmap = ({ risks }) => {
                     </React.Fragment>
                 ))}
             </div>
-            <div className="flex gap-4 mt-6 text-[10px] font-bold uppercase tracking-wider">
+            <div className="flex gap-4 mt-6 text-[10px] font-bold">
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (1-6)</div>
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded-sm"></div> Medium (7-12)</div>
                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-500 rounded-sm"></div> High (13-19)</div>
@@ -484,8 +484,8 @@ const ProjectRiskSheet = () => {
                         />
                         <KpiCard 
                             label="Assessment Date" 
-                            value={project.assessment_date || 'Pending'} 
-                            sub="Last risk audit"
+                            value={project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Pending'} 
+                            sub="5 business days prior"
                             icon={AlertCircle}
                             theme="indigo"
                             editable
@@ -498,7 +498,7 @@ const ProjectRiskSheet = () => {
                         />
                         <KpiCard 
                             label="Next Review" 
-                            value={project.next_review_date || 'TBD'} 
+                            value={project.next_review_date ? new Date(project.next_review_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBD'} 
                             sub="Upcoming oversight"
                             icon={ChevronRight}
                             theme="emerald"
@@ -520,13 +520,13 @@ const ProjectRiskSheet = () => {
                         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                             <button 
                                 onClick={() => setRiskView('table')}
-                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold uppercase px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Table
                             </button>
                             <button 
                                 onClick={() => setRiskView('viz')}
-                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold uppercase px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Heatmap
                             </button>
@@ -542,59 +542,59 @@ const ProjectRiskSheet = () => {
                             <table className="w-full text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px]">
                                             Category
                                             <input type="text" className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1.5 py-0.5 text-[9px] font-normal" placeholder="Filter..." value={filters.category} onChange={e => setFilters({...filters, category: e.target.value})} />
                                         </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest">
-                                            Sub-Risk
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px]">
+                                            Sub-risk
                                         </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-64">
-                                            Risk Description
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
+                                            Risk description
                                         </th>
                                         {!isDeptLevel && (
                                             <>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                                     L
                                                     <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.likelihood} onChange={e => setFilters({...filters, likelihood: e.target.value})}>
                                                         <option value="">All</option>
                                                         {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
                                                     </select>
                                                 </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                                     I
                                                     <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.impact} onChange={e => setFilters({...filters, impact: e.target.value})}>
                                                         <option value="">All</option>
                                                         {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
                                                     </select>
                                                 </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                                     W
                                                     <input type="text" className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1.5 py-0.5 text-[9px] font-normal" placeholder="1.0" value={filters.weightage} onChange={e => setFilters({...filters, weightage: e.target.value})} />
                                                 </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20">Score</th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-24">Intensity</th>
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20">Score</th>
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
                                             </>
                                         )}
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-48">
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
                                             Justification
                                         </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-48">
-                                            Existing Control
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
+                                            Existing control
                                         </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-64">
-                                            Mitigation Action
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
+                                            Mitigation action
                                         </th>
                                         {!isDeptLevel && (
                                             <>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-black uppercase tracking-widest w-32">
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32">
                                                     Owner
                                                     <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.owner} onChange={e => setFilters({...filters, owner: e.target.value})}>
                                                         <option value="">All Owners</option>
                                                         {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
                                                     </select>
                                                 </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-16">
+                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                                     Trend
                                                     <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.trend} onChange={e => setFilters({...filters, trend: e.target.value})}>
                                                         <option value="">All</option>
@@ -605,7 +605,7 @@ const ProjectRiskSheet = () => {
                                                 </th>
                                             </>
                                         )}
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-black uppercase tracking-widest w-20 pr-5">Actions</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -620,7 +620,7 @@ const ProjectRiskSheet = () => {
                                                         "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
                                                         idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                                     )}>
-                                                        <td className="py-3 px-4 font-black text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 align-top">
+                                                        <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
                                                             {cat.name}
                                                         </td>
                                                         <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
@@ -676,7 +676,7 @@ const ProjectRiskSheet = () => {
                                                                 </td>
                                                                 <td className="py-3 px-4 text-center align-top">
                                                                     <span className={clsx(
-                                                                        "inline-block px-2 py-0.5 rounded-sm font-black text-[11px] border",
+                                                                        "inline-block px-2 py-0.5 rounded-sm font-bold text-[11px] border",
                                                                         getScoreBadge(risk.risk_score)
                                                                     )}>
                                                                         {Number(risk.risk_score).toFixed(1)}
@@ -687,7 +687,7 @@ const ProjectRiskSheet = () => {
                                                                         "h-2 w-full rounded-full mt-1.5",
                                                                         getScoreBadge(risk.risk_score).split(' ')[0]
                                                                     )} />
-                                                                    <span className="text-[9px] font-bold uppercase text-slate-400 mt-1 block">
+                                                                    <span className="text-[9px] font-bold text-slate-400 mt-1 block">
                                                                         {Number(risk.risk_score) >= 20 ? 'Critical' : Number(risk.risk_score) >= 13 ? 'High' : Number(risk.risk_score) >= 7 ? 'Medium' : 'Low'}
                                                                     </span>
                                                                 </td>
@@ -769,7 +769,7 @@ const ProjectRiskSheet = () => {
                                                                         </select>
                                                                     ) : (
                                                                         <div className="flex items-center gap-2">
-                                                                            <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase shrink-0">
+                                                                            <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
                                                                                 {(risk.owner_name || 'U')[0]}
                                                                             </div>
                                                                             <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[12px]">{risk.owner_name || '-'}</span>
@@ -841,7 +841,7 @@ const ProjectRiskSheet = () => {
                     {project.attachments?.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-8 text-slate-400">
                             <Paperclip size={24} className="mb-2 opacity-20" />
-                            <p className="text-[11px] font-bold uppercase tracking-widest">No attachments yet</p>
+                            <p className="text-[11px] font-bold">No attachments yet</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -854,7 +854,7 @@ const ProjectRiskSheet = () => {
                                         <p className="text-[12px] font-black text-slate-900 dark:text-white truncate" title={file.filename}>
                                             {file.filename}
                                         </p>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">
+                                        <p className="text-[10px] font-bold text-slate-400">
                                             {new Date(file.uploaded_at).toLocaleDateString()} • {file.uploaded_by_name}
                                         </p>
                                     </div>
@@ -1018,7 +1018,7 @@ const ProjectRiskSheet = () => {
                                 {editingRisk && (
                                     <div className="space-y-4">
                                         {isDeptLevel && editingRisk && (
-                                            <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable Fields</div>
+                                            <div className="text-[11px] font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable fields</div>
                                         )}
                                     <div>
                                         <label className="field-label">Justification / Current Assessment</label>

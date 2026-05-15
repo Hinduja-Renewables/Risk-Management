@@ -11,10 +11,10 @@ const AdminSettingsPage = () => {
     const [activeTab, setActiveTab] = useState('users');
 
     const tabs = [
-        { id: 'users', label: 'User Management', icon: Users },
+        { id: 'users', label: 'User management', icon: Users },
         { id: 'departments', label: 'Departments', icon: Building2 },
-        { id: 'roles', label: 'Roles & Permissions', icon: Shield },
-        { id: 'notifications', label: 'Email Notifications', icon: Mail },
+        { id: 'roles', label: 'Roles & permissions', icon: Shield },
+        { id: 'notifications', label: 'Email notifications', icon: Mail },
     ];
 
     const renderContent = () => {
@@ -44,7 +44,7 @@ const AdminSettingsPage = () => {
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 className={clsx(
-                                    "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-black uppercase tracking-wider transition-all duration-200",
+                                    "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200",
                                     isActive 
                                         ? "bg-slate-900 dark:bg-emerald-600 text-white shadow-md" 
                                         : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -61,33 +61,33 @@ const AdminSettingsPage = () => {
                     {activeTab === 'users' && (
                         <button 
                             onClick={() => window.dispatchEvent(new Event('open-provision-modal'))}
-                            className="btn-primary h-9 px-4 text-sm font-bold uppercase tracking-widest"
+                            className="btn-primary h-9 px-4 text-sm font-bold"
                         >
-                            <UserPlus size={16} /> Provision User
+                            <UserPlus size={16} /> Provision user
                         </button>
                     )}
                     {activeTab === 'departments' && (
                         <button 
                             onClick={() => window.dispatchEvent(new Event('open-department-modal'))}
-                            className="btn-primary h-9 px-4 text-sm font-bold uppercase tracking-widest"
+                            className="btn-primary h-9 px-4 text-sm font-bold"
                         >
-                            <Plus size={16} /> Add Department
+                            <Plus size={16} /> Add department
                         </button>
                     )}
                     {activeTab === 'roles' && (
                         <button 
                             onClick={() => window.dispatchEvent(new Event('open-role-modal'))}
-                            className="btn-primary h-9 px-4 text-sm font-bold uppercase tracking-widest"
+                            className="btn-primary h-9 px-4 text-sm font-bold"
                         >
-                            <Plus size={16} /> Define Role
+                            <Plus size={16} /> Define role
                         </button>
                     )}
                     {activeTab === 'notifications' && (
                         <button 
                             onClick={() => window.dispatchEvent(new Event('open-notification-modal'))}
-                            className="btn-primary h-9 px-4 text-sm font-bold uppercase tracking-widest"
+                            className="btn-primary h-9 px-4 text-sm font-bold"
                         >
-                            <Plus size={16} /> Add Rule
+                            <Plus size={16} /> Add rule
                         </button>
                     )}
                 </div>

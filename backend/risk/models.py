@@ -30,13 +30,28 @@ class Project(models.Model):
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=50, unique=True)
     stage = models.CharField(max_length=50, choices=STAGE_CHOICES)
+    operational_status = models.CharField(max_length=100, default='Active')
     location = models.CharField(max_length=255, blank=True)
     technology = models.CharField(max_length=255, blank=True)
+    generation_type = models.CharField(max_length=100, blank=True)
     capacity_mw = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     assessment_date = models.DateField(null=True, blank=True)
     next_review_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.next_review_date:
+            # Calculate 5 weekdays prior skipping weekends
+            from datetime import timedelta
+            curr = self.next_review_date
+            count = 0
+            while count < 5:
+                curr -= timedelta(days=1)
+                if curr.weekday() < 5: # Monday is 0, Sunday is 6. 0-4 are weekdays.
+                    count += 1
+            self.assessment_date = curr
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} ({self.code})"

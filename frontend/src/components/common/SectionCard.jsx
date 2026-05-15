@@ -24,8 +24,8 @@ const SectionCard = ({
         <div className="flex items-center gap-2">
           {isCollapsible && isCompleted && <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />}
           {title && (
-            <div>
-              <h2 className="text-[12px] font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">{title}</h2>
+            <div className="py-0.5">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h2>
             </div>
           )}
         </div>

@@ -8,7 +8,7 @@ const PageTitleBar = ({ title, subtitle, rightNode, sticky = false }) => (
     <div className="flex items-center justify-between gap-4">
       <div>
         <h1 className="text-lg font-black text-slate-900 tracking-tight leading-none mb-0">{title}</h1>
-        {subtitle && <p className="text-[11px] font-medium text-slate-500 mt-1.5 leading-none uppercase tracking-wider">{subtitle}</p>}
+        {subtitle && <p className="text-[11px] font-medium text-slate-500 mt-1.5 leading-none">{subtitle}</p>}
       </div>
       {rightNode && <div className="flex items-center gap-2">{rightNode}</div>}
     </div>

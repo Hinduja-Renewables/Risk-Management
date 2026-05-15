@@ -7,6 +7,7 @@ import NotFoundPage from "../pages/NotFoundPage";
 import ProtectedRoute from "./ProtectedRoute";
 import RiskDashboard from "../pages/RiskDashboard";
 import ProjectListPage from "../pages/ProjectListPage";
+import ProjectConfigurationPage from "../pages/ProjectConfigurationPage";
 import ProjectRiskSheet from "../pages/ProjectRiskSheet";
 import AdminSettingsPage from "../pages/AdminSettingsPage";
 import AuditLogsPage from "../pages/AuditLogsPage";
@@ -27,6 +28,7 @@ const AppRouter = () => {
       >
         <Route path={ROUTES.DASHBOARD} element={<RiskDashboard />} />
         <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
+        <Route path={ROUTES.PROJECT_CONFIG} element={<ProjectConfigurationPage />} />
         <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
         
         {/* Consolidated Admin Settings */}

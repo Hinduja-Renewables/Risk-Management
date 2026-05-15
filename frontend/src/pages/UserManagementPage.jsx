@@ -146,19 +146,19 @@ const UserManagementPage = () => {
                 <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden min-h-0">
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                         <div>
-                            <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">System Access Directory</h3>
-                            <p className="text-sm font-semibold text-slate-500 mt-1 uppercase tracking-widest">Manage user provisioning and roles</p>
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System access directory</h3>
+                            <p className="text-sm font-medium text-slate-500 mt-1">Manage user provisioning and roles</p>
                         </div>
                         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                             <button 
                                 onClick={() => setUsersView('table')}
-                                className={clsx("p-1.5 rounded-sm transition-all text-sm font-bold uppercase px-4 py-2", usersView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                className={clsx("px-4 py-1.5 rounded-md transition-all text-xs font-bold", usersView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Table
                             </button>
                             <button 
                                 onClick={() => setUsersView('viz')}
-                                className={clsx("p-1.5 rounded-sm transition-all text-sm font-bold uppercase px-4 py-2", usersView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                className={clsx("px-4 py-1.5 rounded-md transition-all text-xs font-bold", usersView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                             >
                                 Chart
                             </button>
@@ -173,12 +173,12 @@ const UserManagementPage = () => {
                         <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                             <table className="w-full text-left text-base border-separate border-spacing-0">
                                  <thead>
-                                    <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold uppercase tracking-widest text-sm">
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 pl-4">User Identity</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Department</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">System Role</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800">Projects</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-2 py-1 border-b border-slate-100 dark:border-slate-800 text-right pr-4">Actions</th>
+                                    <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold text-xs uppercase tracking-tight">
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-4">User identity</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Department</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">System role</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Projects</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-4">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
@@ -198,29 +198,29 @@ const UserManagementPage = () => {
                                                 </div>
                                             </td>
                                             <td className="py-2 px-3">
-                                                <div className="flex items-center gap-2 text-slate-600 font-bold uppercase tracking-tight text-sm">
+                                                <div className="flex items-center gap-2 text-slate-600 font-bold text-sm">
                                                     <Briefcase size={12} className="text-slate-300" />
                                                     {profile.department_details?.name || 'N/A'}
                                                 </div>
                                             </td>
-                                            <td className="py-1 px-3">
+                                            <td className="py-2 px-3">
                                                 <div className="flex items-center gap-2">
                                                     <span className={clsx(
-                                                        "px-2 py-1 rounded-sm text-[11px] font-black uppercase tracking-widest border",
+                                                        "badge border",
                                                         profile.role_details?.name === 'Admin' ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
                                                     )}>
                                                         {profile.role_details?.name || 'Staff'}
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td className="py-1 px-3">
+                                            <td className="py-2 px-3">
                                                 <div className="flex items-center gap-1">
                                                     {profile.assigned_projects?.length > 0 ? (
-                                                        <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 px-2 py-1 rounded-sm text-[11px] font-bold uppercase">
+                                                        <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 badge">
                                                             {profile.assigned_projects.length} Proj
                                                         </span>
                                                     ) : (
-                                                        <span className="text-slate-400 text-sm font-medium italic">None</span>
+                                                        <span className="text-slate-400 text-xs font-medium italic">None</span>
                                                     )}
                                                 </div>
                                             </td>
@@ -266,8 +266,12 @@ const UserManagementPage = () => {
                     <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
                         <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                             <div>
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-tight">{editingUser ? 'Update Profile' : 'New User Account'}</h2>
-                                <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-widest">Configure system access and organizational mapping</p>
+                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                                    {editingUser ? 'Update profile' : 'New user account'}
+                                </h2>
+                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">
+                                    Configure system access and organizational mapping
+                                </p>
                             </div>
                             <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400"><X size={18} /></button>
                         </div>
@@ -280,7 +284,7 @@ const UserManagementPage = () => {
                                     </div>
                                 )}
                                 <div>
-                                    <label className="field-label">Email Address</label>
+                                    <label className="field-label">Email address</label>
                                     <input 
                                         type="email" 
                                         className="field-input" 
@@ -291,22 +295,22 @@ const UserManagementPage = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="field-label">Departmental Association</label>
+                                    <label className="field-label">Departmental association</label>
                                     <select className="field-input" value={formData.department} onChange={e => setFormData({...formData, department: e.target.value})}>
-                                        <option value="">-- Choose Department --</option>
+                                        <option value="">-- Choose department --</option>
                                         {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="field-label">Security Role</label>
+                                    <label className="field-label">Security role</label>
                                     <select className="field-input" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
-                                        <option value="">-- Choose Role --</option>
+                                        <option value="">-- Choose role --</option>
                                         {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                                     </select>
                                 </div>
                                 <div>
                                     <div className="flex justify-between items-center mb-1.5">
-                                        <label className="field-label mb-0">Assigned Projects</label>
+                                        <label className="field-label mb-0">Assigned projects</label>
                                         {projects.length > 0 && (
                                             <button 
                                                 type="button"
@@ -315,9 +319,9 @@ const UserManagementPage = () => {
                                                     const isAllSelected = formData.assigned_projects.length === projects.length;
                                                     setFormData({...formData, assigned_projects: isAllSelected ? [] : allIds});
                                                 }}
-                                                className="text-[10px] font-black uppercase text-blue-600 hover:text-blue-800 transition-colors"
+                                                className="text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors"
                                             >
-                                                {formData.assigned_projects.length === projects.length ? 'Deselect All' : 'Select All'}
+                                                {formData.assigned_projects.length === projects.length ? 'Deselect all' : 'Select all'}
                                             </button>
                                         )}
                                     </div>
@@ -336,7 +340,7 @@ const UserManagementPage = () => {
                                                         setFormData({...formData, assigned_projects: updated});
                                                     }}
                                                 />
-                                                <span className="text-[12px] font-bold text-slate-600 dark:text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors uppercase tracking-tight">
+                                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors tracking-tight">
                                                     {proj.name} ({proj.code})
                                                 </span>
                                             </label>
@@ -346,8 +350,8 @@ const UserManagementPage = () => {
                                 </div>
                             </div>
                             <div className="flex gap-3 pt-2">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold uppercase tracking-widest shadow-blue-600/20">{editingUser ? 'Update Access' : 'Provision User'}</button>
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1">Cancel</button>
+                                <button type="submit" className="btn-primary flex-1 shadow-blue-600/20">{editingUser ? 'Update access' : 'Provision user'}</button>
                             </div>
                         </form>
                     </div>

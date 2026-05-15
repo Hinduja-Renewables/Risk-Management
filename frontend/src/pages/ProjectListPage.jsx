@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
@@ -16,7 +17,15 @@ const ProjectListPage = () => {
     const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
-    const [formData, setFormData] = useState({ name: '', code: '', stage: 'Pipeline', location: '', technology: '' });
+    const [formData, setFormData] = useState({ 
+        name: '', 
+        code: '', 
+        stage: 'Pipeline', 
+        location: '', 
+        technology: '',
+        next_review_date: '',
+        assessment_date: ''
+    });
     const { pushToast } = useToast();
     const { canEdit, getRiskAccess } = useAuth();
 
@@ -47,7 +56,15 @@ const ProjectListPage = () => {
             }
             setIsModalOpen(false);
             setEditingProject(null);
-            setFormData({ name: '', code: '', stage: 'Pipeline', location: '', technology: '' });
+            setFormData({ 
+                name: '', 
+                code: '', 
+                stage: 'Pipeline', 
+                location: '', 
+                technology: '',
+                next_review_date: '',
+                assessment_date: ''
+            });
             fetchProjects();
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Operation failed.' });
@@ -61,22 +78,158 @@ const ProjectListPage = () => {
             code: project.code,
             stage: project.stage,
             location: project.location,
-            technology: project.technology
+            technology: project.technology,
+            next_review_date: project.next_review_date || '',
+            assessment_date: project.assessment_date || ''
         });
         setIsModalOpen(true);
     };
 
     const openCreateModal = () => {
         setEditingProject(null);
-        setFormData({ name: '', code: '', stage: 'Pipeline', location: '', technology: '' });
+        setFormData({ 
+            name: '', 
+            code: '', 
+            stage: 'Pipeline', 
+            location: '', 
+            technology: '',
+            next_review_date: '',
+            assessment_date: ''
+        });
         setIsModalOpen(true);
     };
 
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-64" /></div>;
 
+    const renderModal = () => {
+        if (!isModalOpen) return null;
+        
+        const modalContent = (
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
+                <div 
+                    className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div>
+                            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Refine Project' : 'Initiate Project'}</h2>
+                            <p className="text-sm text-slate-500 mt-1">Configure asset details and tracking parameters</p>
+                        </div>
+                        <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
+                    </div>
+                    <form onSubmit={handleSubmit} className="p-8 space-y-6">
+                        <div className="space-y-4">
+                            <div>
+                                <label className="field-label">Full Project Name</label>
+                                <input 
+                                    className="field-input" 
+                                    value={formData.name}
+                                    onChange={e => setFormData({...formData, name: e.target.value})}
+                                    required
+                                    placeholder="e.g. Baramati Solar 112 MWp"
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="field-label">Project Code</label>
+                                    <input 
+                                        className="field-input" 
+                                        value={formData.code}
+                                        onChange={e => setFormData({...formData, code: e.target.value})}
+                                        required
+                                        placeholder="HRSPL-123"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="field-label">Current Stage</label>
+                                    <select 
+                                        className="field-input"
+                                        value={formData.stage}
+                                        onChange={e => setFormData({...formData, stage: e.target.value})}
+                                    >
+                                        <option value="Pipeline">Pipeline</option>
+                                        <option value="Under Construction">Under Construction</option>
+                                        <option value="Operational">Operational</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="field-label">Project Location</label>
+                                <input 
+                                    className="field-input" 
+                                    value={formData.location}
+                                    onChange={e => setFormData({...formData, location: e.target.value})}
+                                    placeholder="City, State"
+                                />
+                            </div>
+                            <div>
+                                <label className="field-label">Generation Technology</label>
+                                <input 
+                                    className="field-input" 
+                                    value={formData.technology}
+                                    onChange={e => setFormData({...formData, technology: e.target.value})}
+                                    placeholder="e.g. Solar Photovoltaic"
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="field-label">Next Review Date</label>
+                                    <input 
+                                        type="date"
+                                        className="field-input" 
+                                        value={formData.next_review_date}
+                                        onChange={e => {
+                                            const reviewDate = e.target.value;
+                                            // Calculate assessment date: 5 weekdays prior
+                                            let assessmentDate = '';
+                                            if (reviewDate) {
+                                                let curr = new Date(reviewDate);
+                                                let count = 0;
+                                                while (count < 5) {
+                                                    curr.setDate(curr.getDate() - 1);
+                                                    let day = curr.getDay();
+                                                    if (day !== 0 && day !== 6) {
+                                                        count++;
+                                                    }
+                                                }
+                                                assessmentDate = curr.toISOString().split('T')[0];
+                                            }
+                                            setFormData({
+                                                ...formData, 
+                                                next_review_date: reviewDate,
+                                                assessment_date: assessmentDate
+                                            });
+                                        }}
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label className="field-label">Assessment Date (Auto)</label>
+                                    <input 
+                                        type="date"
+                                        className="field-input bg-slate-50 text-slate-500 cursor-not-allowed" 
+                                        value={formData.assessment_date}
+                                        readOnly
+                                        disabled
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex gap-3 pt-4">
+                            <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-3">Cancel</button>
+                            <button type="submit" className="btn-primary flex-1 py-3 shadow-blue-600/20">{editingProject ? 'Update Project' : 'Create Project'}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        );
+
+        return createPortal(modalContent, document.body);
+    };
+
     return (
-        <>
-            <div className="space-y-8 animate-slide-in">
+        <div className="space-y-8">
+            <div className="animate-slide-in space-y-8">
                 <PageTitleBar 
                     title="Project Portfolio" 
                     subtitle="Manage and monitor risk profiles across the entire asset portfolio"
@@ -135,30 +288,34 @@ const ProjectListPage = () => {
 
                                 <div className="grid grid-cols-2 gap-y-3 gap-x-2 mb-4">
                                     <div>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Current Stage</p>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Current stage</p>
                                         <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.stage}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Technology</p>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Technology</p>
                                         <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.technology || 'N/A'}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Assessment Date</p>
-                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">Pending</p>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Assessment date</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">
+                                            {project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Pending'}
+                                        </p>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Next Review</p>
-                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">TBD</p>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Next review</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">
+                                            {project.next_review_date ? new Date(project.next_review_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBD'}
+                                        </p>
                                     </div>
                                 </div>
 
                                 <div className="mt-auto pt-3 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center group/btn">
                                     {getRiskAccess() !== 'none' ? (
-                                        <Link to={`/projects/${project.id}/risks`} className="text-[11px] font-black uppercase tracking-widest text-[#065f46] dark:text-emerald-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
-                                            Analyze Risks
+                                        <Link to={`/projects/${project.id}/risks`} className="text-[11px] font-bold text-[#065f46] dark:text-emerald-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                                            Analyze risks
                                         </Link>
                                     ) : (
-                                        <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">Restricted</span>
+                                        <span className="text-[11px] font-bold text-slate-400">Restricted</span>
                                     )}
                                     <div className="flex gap-2">
                                         {canEdit('projects') && (
@@ -184,9 +341,9 @@ const ProjectListPage = () => {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
                                 <thead>
-                                    <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project Code</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Project Name</th>
+                                    <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold text-[11px]">
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project code</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Project name</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Stage</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Location</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Technology</th>
@@ -207,7 +364,7 @@ const ProjectListPage = () => {
                                             <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-base">{project.name}</td>
                                             <td className="py-1.5 px-3">
                                                 <span className={clsx(
-                                                    "px-2 py-0.5 rounded-sm text-[10px] font-black uppercase tracking-wider border",
+                                                    "px-2 py-0.5 rounded-sm text-[10px] font-bold border",
                                                     project.stage === 'Operational' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' :
                                                     project.stage === 'Under Construction' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' :
                                                     'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20'
@@ -242,81 +399,8 @@ const ProjectListPage = () => {
                     </SectionCard>
                 )}
             </div>
-
-            {isModalOpen && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in">
-                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                            <div>
-                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Refine Project' : 'Initiate Project'}</h2>
-                                <p className="text-sm text-slate-500 mt-1">Configure asset details and tracking parameters</p>
-                            </div>
-                            <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
-                        </div>
-                        <form onSubmit={handleSubmit} className="p-8 space-y-6">
-                            <div className="space-y-4">
-                                <div>
-                                    <label className="field-label">Full Project Name</label>
-                                    <input 
-                                        className="field-input" 
-                                        value={formData.name}
-                                        onChange={e => setFormData({...formData, name: e.target.value})}
-                                        required
-                                        placeholder="e.g. Baramati Solar 112 MWp"
-                                    />
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="field-label">Project Code</label>
-                                        <input 
-                                            className="field-input" 
-                                            value={formData.code}
-                                            onChange={e => setFormData({...formData, code: e.target.value})}
-                                            required
-                                            placeholder="HRSPL-123"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="field-label">Current Stage</label>
-                                        <select 
-                                            className="field-input"
-                                            value={formData.stage}
-                                            onChange={e => setFormData({...formData, stage: e.target.value})}
-                                        >
-                                            <option value="Pipeline">Pipeline</option>
-                                            <option value="Under Construction">Under Construction</option>
-                                            <option value="Operational">Operational</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="field-label">Project Location</label>
-                                    <input 
-                                        className="field-input" 
-                                        value={formData.location}
-                                        onChange={e => setFormData({...formData, location: e.target.value})}
-                                        placeholder="City, State"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="field-label">Generation Technology</label>
-                                    <input 
-                                        className="field-input" 
-                                        value={formData.technology}
-                                        onChange={e => setFormData({...formData, technology: e.target.value})}
-                                        placeholder="e.g. Solar Photovoltaic"
-                                    />
-                                </div>
-                            </div>
-                            <div className="flex gap-3 pt-4">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-3">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-3 shadow-blue-600/20">{editingProject ? 'Update Project' : 'Create Project'}</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-        </>
+            {renderModal()}
+        </div>
     );
 };
 

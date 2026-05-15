@@ -136,10 +136,10 @@ const WeightageManagementPage = () => {
             {/* Validation Tooltip/Indicator */}
             <div className="flex flex-col items-end">
               <span className={clsx(
-                "text-[11px] font-bold uppercase tracking-widest",
+                "text-xs font-bold",
                 isValid ? "text-emerald-600" : "text-rose-500"
               )}>
-                Total Weightage
+                Total weightage
               </span>
               <span className={clsx(
                 "text-xl font-semibold tabular-nums transition-colors duration-300",
@@ -153,7 +153,7 @@ const WeightageManagementPage = () => {
               onClick={onOpenSave}
               disabled={!isValid || saving}
               className={clsx(
-                "btn-primary flex items-center gap-2 px-6 py-2.5 shadow-lg transition-all",
+                "btn-primary flex items-center gap-2 shadow-lg transition-all",
                 !isValid && "opacity-50 grayscale cursor-not-allowed"
               )}
             >
@@ -178,24 +178,24 @@ const WeightageManagementPage = () => {
         <button
           onClick={() => setActiveTab('weights')}
           className={clsx(
-            "px-6 py-3 text-base font-bold transition-all border-b-2",
+            "px-6 py-3 text-sm font-bold transition-all border-b-2",
             activeTab === 'weights' 
               ? "border-blue-600 text-blue-600" 
-              : "border-transparent text-enterprise-muted hover:text-enterprise-text"
+              : "border-transparent text-slate-500 hover:text-slate-900"
           )}
         >
-          Impact Weights
+          Impact weights
         </button>
         <button
           onClick={() => setActiveTab('literature')}
           className={clsx(
-            "px-6 py-3 text-base font-bold transition-all border-b-2",
+            "px-6 py-3 text-sm font-bold transition-all border-b-2",
             activeTab === 'literature' 
               ? "border-blue-600 text-blue-600" 
-              : "border-transparent text-enterprise-muted hover:text-enterprise-text"
+              : "border-transparent text-slate-500 hover:text-slate-900"
           )}
         >
-          Questionnaire Literature
+          Questionnaire literature
         </button>
       </div>
 
@@ -211,7 +211,7 @@ const WeightageManagementPage = () => {
                   {dim.subDimensions.map((sub) => (
                     <div key={sub.key} className="flex items-center justify-between gap-4 p-4 rounded-xl bg-white border border-enterprise-line shadow-sm hover:border-blue-200 transition-colors">
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-bold text-enterprise-text">{sub.label}</p>
+                        <p className="text-sm font-bold text-enterprise-text">{sub.label}</p>
                       </div>
                       <div className="shrink-0 flex items-center gap-3">
                         <div className="relative">
@@ -221,7 +221,7 @@ const WeightageManagementPage = () => {
                             max="100"
                             value={Math.round((weights[sub.key] || 0) * 100)}
                             onChange={(e) => handleWeightPercentChange(sub.key, e.target.value)}
-                            className="w-20 p-2 text-right text-[13px] font-medium border-2 border-slate-100 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-500 transition-all outline-none pr-7"
+                            className="w-20 p-2 text-right text-sm font-medium border-2 border-slate-100 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-500 transition-all outline-none pr-7"
                           />
                           <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400 pointer-events-none">
                             %
@@ -238,7 +238,7 @@ const WeightageManagementPage = () => {
           <div className="space-y-8">
             {DIMENSIONS.map((dim) => (
               <div key={dim.key} className="space-y-4">
-                <h3 className="text-lg font-black text-enterprise-text flex items-center gap-2">
+                <h3 className="text-lg font-bold text-enterprise-text flex items-center gap-2">
                   <ChevronRight size={18} className="text-blue-600" />
                   {dim.label}
                 </h3>
@@ -250,7 +250,7 @@ const WeightageManagementPage = () => {
                         <div>
                           <div className="flex items-center gap-2 mb-3">
                             <Info size={14} className="text-blue-600" />
-                            <span className="text-[12px] font-bold uppercase tracking-widest text-enterprise-muted">Questions to Consider</span>
+                            <span className="text-xs font-bold text-enterprise-muted">Questions to consider</span>
                           </div>
                           <div className="space-y-3">
                             {(literature[sub.key]?.questions || []).map((q, idx) => (
@@ -270,14 +270,18 @@ const WeightageManagementPage = () => {
                         <div>
                           <div className="flex items-center gap-2 mb-3">
                             <CheckCircle2 size={14} className="text-emerald-600" />
-                            <span className="text-[12px] font-bold uppercase tracking-widest text-enterprise-muted">Scoring Rubric (1-5)</span>
+                            <span className="text-xs font-bold text-enterprise-muted">Scoring rubric (1-5)</span>
                           </div>
                           <div className="space-y-3">
                             {(literature[sub.key]?.scoring || []).map((s, idx) => (
                               <div key={idx} className="flex gap-4 group">
                                 <div className={clsx(
-                                  "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-base font-black border-2 transition-all",
-                                  "bg-slate-50 border-slate-100 text-enterprise-text group-hover:bg-blue-50 group-hover:border-blue-200 group-hover:text-blue-600"
+                                  "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold border-2 transition-all",
+                                  s.score === 1 && "bg-rose-50 border-rose-100 text-rose-600",
+                                  s.score === 2 && "bg-orange-50 border-orange-100 text-orange-600",
+                                  s.score === 3 && "bg-amber-50 border-amber-100 text-amber-600",
+                                  s.score === 4 && "bg-blue-50 border-blue-100 text-blue-600",
+                                  s.score === 5 && "bg-emerald-50 border-emerald-100 text-emerald-600"
                                 )}>
                                   {s.score}
                                 </div>
@@ -314,27 +318,27 @@ const WeightageManagementPage = () => {
             </div>
             <div>
               <p className="text-base font-bold text-enterprise-text">Authenticate to apply changes</p>
-              <p className="text-[12px] text-enterprise-muted mt-1 px-4 leading-relaxed">
+              <p className="text-xs text-enterprise-muted mt-1 px-4 leading-relaxed">
                 You are about to modify the core scoring weightages and literature. This action will affect all future evaluations.
               </p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[12px] font-black text-enterprise-muted uppercase tracking-widest ml-1">Current Password</label>
+            <label className="text-xs font-bold text-enterprise-muted ml-1">Current password</label>
             <input 
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
               className={clsx(
-                "w-full p-4 text-[13px] border-2 rounded-xl transition-all outline-none",
+                "w-full p-4 text-sm border-2 rounded-xl transition-all outline-none",
                 passwordError ? "border-rose-200 bg-rose-50 focus:border-rose-400" : "border-slate-100 bg-slate-50 focus:border-blue-500 focus:bg-white"
               )}
               autoFocus
             />
             {passwordError && (
-              <p className="text-[11px] font-bold text-rose-500 ml-1 flex items-center gap-1">
+              <p className="text-xs font-bold text-rose-500 ml-1 flex items-center gap-1">
                 <AlertCircle size={10} /> {passwordError}
               </p>
             )}
@@ -344,17 +348,17 @@ const WeightageManagementPage = () => {
             <button
               type="submit"
               disabled={saving || !password}
-              className="btn-primary w-full py-4 text-base font-black flex items-center justify-center gap-2 rounded-xl shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all"
+              className="btn-primary w-full py-3.5 flex items-center justify-center gap-2 rounded-xl shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all"
             >
-              {saving ? 'Verifying...' : 'Push Configuration Changes'}
+              {saving ? 'Verifying...' : 'Push configuration changes'}
             </button>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
               disabled={saving}
-              className="text-sm font-bold text-enterprise-muted hover:text-enterprise-text py-2 transition-colors uppercase tracking-widest"
+              className="text-sm font-bold text-enterprise-muted hover:text-enterprise-text py-2 transition-colors"
             >
-              Go Back
+              Go back
             </button>
           </div>
         </form>

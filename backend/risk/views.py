@@ -4,8 +4,10 @@ from rest_framework.response import Response
 from django.db.models import Avg, Count, Q
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.utils import timezone
+from datetime import datetime, timedelta
+import random
 import requests
-# pyrefly: ignore [missing-import]
 from decouple import config
 from .auth_utils import acquire_token_by_auth_code, get_auth_url
 
@@ -334,88 +336,6 @@ class UserProfileViewSet(viewsets.ModelViewSet):
         user.save()
         return Response({'message': 'Password updated successfully'}, status=status.HTTP_200_OK)
 
-class DashboardViewSet(viewsets.ViewSet):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def list(self, request):
-        user = request.user
-        projects = Project.objects.all()
-        if not user.is_superuser:
-            projects = projects.filter(assigned_users__user=user)
-
-        # Portfolio Summary Table Data
-        portfolio_summary = []
-        for p in projects:
-            entries = p.risk_entries.all()
-            avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
-            high_count = entries.filter(risk_score__gte=15).count()
-            med_count = entries.filter(risk_score__lt=15, risk_score__gte=8).count()
-            
-            # Proper rating logic matching 4-level color scale
-            rating = 'Low'
-            if avg_score >= 20: rating = 'Critical'
-            elif avg_score >= 13: rating = 'High'
-            elif avg_score >= 7: rating = 'Medium'
-
-
-            portfolio_summary.append({
-                'id': p.id,
-                'name': p.name,
-                'stage': p.stage,
-                'avg_score': round(float(avg_score), 2),
-                'rating': rating,
-                'high_count': high_count,
-                'med_count': med_count
-            })
-
-        # Category Intensity Data
-        categories = RiskCategory.objects.all()
-        category_intensity = []
-        for cat in categories:
-            entries = RiskEntry.objects.filter(sub_risk__category=cat)
-            if not user.is_superuser:
-                entries = entries.filter(project__assigned_users__user=user)
-            
-            avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
-            exposed_projects = entries.values('project').distinct().count()
-            
-            category_intensity.append({
-                'name': cat.name,
-                'avg_score': round(float(avg_score), 2),
-                'intensity': 'High' if avg_score > 3 else 'Medium' if avg_score > 1.5 else 'Low',
-                'exposed_projects': exposed_projects
-            })
-
-        # Department Stats
-        dept_stats = []
-        for dept in Department.objects.all():
-            dept_entries = RiskEntry.objects.filter(owner=dept)
-            if not user.is_superuser:
-                dept_entries = dept_entries.filter(project__assigned_users__user=user)
-            
-            total = dept_entries.count()
-            if total == 0: continue
-            
-            missing_justification = dept_entries.filter(Q(justification='') | Q(justification__isnull=True)).count()
-            missing_mitigation = dept_entries.filter(Q(mitigation_action='') | Q(mitigation_action__isnull=True)).count()
-            unacknowledged_justification = dept_entries.filter(is_justification_acknowledged=False).count()
-            avg_dept_score = dept_entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
-            
-            dept_stats.append({
-                'department': dept.name,
-                'total': total,
-                'missing_justification': missing_justification,
-                'missing_mitigation': missing_mitigation,
-                'unacknowledged_justification': unacknowledged_justification,
-                'avg_score': round(float(avg_dept_score), 2)
-            })
-
-        return Response({
-            'portfolio_summary': portfolio_summary,
-            'category_intensity': category_intensity,
-            'department_stats': dept_stats
-        })
-
 
 class AzureLoginView(views.APIView):
     permission_classes = [permissions.AllowAny]
@@ -646,3 +566,142 @@ class DigiVerseCheckUserView(views.APIView):
                 user = User.objects.filter(email__istartswith=username + '@').first()
 
         return Response({'exists': user is not None})
+
+class DashboardViewSet(viewsets.ViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def list(self, request):
+        user = request.user
+
+        # Portfolio Summary
+        projects = Project.objects.all()
+        if not user.is_superuser:
+            projects = projects.filter(assigned_users__user=user)
+        
+        portfolio_summary = []
+        for p in projects:
+            risks = p.risk_entries.all()
+            avg_score = risks.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
+            high_count = risks.filter(risk_score__gte=15).count()
+            med_count = risks.filter(risk_score__gte=7, risk_score__lt=15).count()
+            low_count = risks.filter(risk_score__lt=7).count()
+            
+            rating = 'Low'
+            if avg_score >= 15: rating = 'Critical'
+            elif avg_score >= 10: rating = 'High'
+            elif avg_score >= 5: rating = 'Medium'
+
+            portfolio_summary.append({
+                'id': p.id,
+                'name': p.name,
+                'code': p.code,
+                'stage': p.stage,
+                'avg_score': round(float(avg_score), 1),
+                'rating': rating,
+                'high_count': high_count,
+                'med_count': med_count,
+                'low_count': low_count
+            })
+
+        # Category Intensity
+        categories = RiskCategory.objects.all()
+        category_intensity = []
+        for cat in categories:
+            entries = RiskEntry.objects.filter(sub_risk__category=cat)
+            if not user.is_superuser:
+                entries = entries.filter(project__assigned_users__user=user)
+            
+            avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
+            exposed_projects = entries.values('project').distinct().count()
+            
+            category_intensity.append({
+                'name': cat.name,
+                'avg_score': round(float(avg_score), 1),
+                'exposed_projects': exposed_projects,
+                'intensity': 'High' if avg_score > 3 else 'Medium' if avg_score > 1.5 else 'Low'
+            })
+
+        # Department Stats
+        depts = Department.objects.all()
+        dept_stats = []
+        for d in depts:
+            entries = RiskEntry.objects.filter(owner=d)
+            if not user.is_superuser:
+                entries = entries.filter(project__assigned_users__user=user)
+            
+            total = entries.count()
+            if total == 0: continue
+            
+            missing_just = entries.filter(Q(justification__isnull=True) | Q(justification='')).count()
+            missing_mit = entries.filter(Q(mitigation_action__isnull=True) | Q(mitigation_action='')).count()
+            unack_just = entries.filter(is_justification_acknowledged=False).count()
+            avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
+            
+            dept_stats.append({
+                'department': d.name,
+                'total': total,
+                'missing_justification': missing_just,
+                'missing_mitigation': missing_mit,
+                'unacknowledged_justification': unack_just,
+                'avg_score': round(float(avg_score), 1)
+            })
+
+        # Department Historical Data (Last 6 months)
+        six_months_ago = timezone.now().date() - timedelta(days=180)
+        snapshots = RiskSnapshot.objects.filter(snapshot_date__gte=six_months_ago)
+        if not user.is_superuser:
+            snapshots = snapshots.filter(project__assigned_users__user=user)
+
+        historical_raw = {}
+        for s in snapshots:
+            entry = RiskEntry.objects.filter(project=s.project, sub_risk=s.sub_risk).first()
+            dept_name = entry.owner.name if entry and entry.owner else "Unassigned"
+            month = s.snapshot_date.strftime('%b %Y')
+            
+            if month not in historical_raw:
+                historical_raw[month] = {}
+            if dept_name not in historical_raw[month]:
+                historical_raw[month][dept_name] = []
+            historical_raw[month][dept_name].append(float(s.risk_score))
+
+        department_historical = []
+        months_sorted = sorted(historical_raw.keys(), key=lambda x: datetime.strptime(x, '%b %Y'))
+        for m in months_sorted:
+            point = {'month': m}
+            for dept, scores in historical_raw[m].items():
+                point[dept] = round(sum(scores) / len(scores), 2)
+            department_historical.append(point)
+
+        # Mock data if empty
+        if len(department_historical) < 2:
+            department_historical = []
+            current_date = timezone.now().date()
+            for i in range(5, -1, -1):
+                month_date = current_date - timedelta(days=i*30)
+                month_str = month_date.strftime('%b %Y')
+                point = {'month': month_str}
+                for d in dept_stats:
+                    point[d['department']] = max(0, round(float(d['avg_score']) + random.uniform(-1.0, 1.0), 2))
+                department_historical.append(point)
+
+        # Risk Distribution
+        high_total = sum(p['high_count'] for p in portfolio_summary)
+        med_total = sum(p['med_count'] for p in portfolio_summary)
+        total_entries = RiskEntry.objects.all()
+        if not user.is_superuser:
+            total_entries = total_entries.filter(project__assigned_users__user=user)
+        low_total = max(0, total_entries.count() - high_total - med_total)
+
+        risk_distribution = [
+            {'name': 'High', 'value': high_total, 'color': '#ef4444'},
+            {'name': 'Medium', 'value': med_total, 'color': '#f59e0b'},
+            {'name': 'Low', 'value': low_total, 'color': '#10b981'},
+        ]
+
+        return Response({
+            'portfolio_summary': portfolio_summary,
+            'category_intensity': category_intensity,
+            'department_stats': dept_stats,
+            'department_historical': department_historical,
+            'risk_distribution': risk_distribution
+        })

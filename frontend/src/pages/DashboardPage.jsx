@@ -30,7 +30,7 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[110px] relative transition-all duration-300">
       <div className="flex justify-between items-start mb-1">
-        <h4 className="text-[12px] font-black uppercase tracking-wider text-[#64748b] leading-[1.3] max-w-[120px] pt-1">
+        <h4 className="text-xs font-bold text-slate-500 leading-tight pt-1">
           {label}
         </h4>
         {Icon && (
@@ -41,11 +41,11 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
       </div>
       
       <div className="mt-auto">
-        <p className="text-2xl font-black text-[#1e293b] dark:text-white leading-none mb-1.5">
+        <p className="text-2xl font-bold text-[#1e293b] dark:text-white leading-none mb-1.5">
           {value}
         </p>
         {sub && (
-          <p className="text-[11px] font-bold text-[#065f46] uppercase tracking-tight">
+          <p className="text-xs font-bold text-emerald-700 mt-0.5">
             {sub}
           </p>
         )}
@@ -127,10 +127,10 @@ const DonutChart = ({ items, size = 200 }) => {
       </svg>
       <ul className="space-y-1.5 flex-1 min-w-0">
         {items.map((item, idx) => (
-          <li key={item.department || item.label} className="flex items-center gap-2 text-[12px]">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: palette[idx % palette.length] }} />
-            <span className="text-enterprise-muted leading-tight">{item.department || item.label}</span>
-            <strong className="text-enterprise-text ml-auto pl-2">{item.count}</strong>
+          <li key={item.department || item.label} className="flex items-center gap-2 text-xs">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: palette[idx % palette.length] }} />
+            <span className="text-slate-500 dark:text-slate-400 leading-tight truncate">{item.department || item.label}</span>
+            <strong className="text-slate-700 dark:text-slate-200 ml-auto pl-2">{item.count}</strong>
           </li>
         ))}
       </ul>
@@ -150,9 +150,9 @@ const ProgressRing = ({ percent, size = 140, label }) => {
       <svg viewBox={`0 0 ${size} ${size}`} className="w-36 h-36">
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="6" />
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#10b981" strokeWidth="6" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" transform={`rotate(-90 ${cx} ${cy})`} className="transition-all duration-700" />
-        <text x={cx} y={cy + 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[18px] font-bold">{percent}%</text>
+        <text x={cx} y={cy + 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-xl font-bold">{percent}%</text>
       </svg>
-      {label && <p className="mt-1 text-[12px] text-enterprise-muted text-center font-medium">{label}</p>}
+      {label && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 text-center font-medium">{label}</p>}
     </div>
   );
 };
@@ -161,7 +161,7 @@ const GradeBadge = ({ grade, delta }) => {
   let color = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
   if (delta > 0) color = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
   if (delta >= 2) color = 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400';
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${color}`}>{grade}</span>;
+  return <span className={clsx("badge border", color)}>{grade}</span>;
 };
 
 // ─── Dashboard Page ─────────────────────────────────────────────────────────
@@ -257,19 +257,19 @@ const DashboardPage = () => {
             <ProgressRing percent={data.completionPercent} label="Overall Progress" />
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-[12px] text-enterprise-muted">Evaluated</span>
-                <strong className="text-[12px] text-enterprise-text ml-auto">{data.evaluated}</strong>
+                <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span className="text-xs text-slate-500 dark:text-slate-400">Evaluated</span>
+                <strong className="text-xs text-slate-700 dark:text-slate-200 ml-auto">{data.evaluated}</strong>
               </div>
               <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-slate-300" />
-                <span className="text-[12px] text-enterprise-muted">Remaining</span>
-                <strong className="text-[12px] text-enterprise-text ml-auto">{data.totalRoles - data.evaluated}</strong>
+                <div className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                <span className="text-xs text-slate-500 dark:text-slate-400">Remaining</span>
+                <strong className="text-xs text-slate-700 dark:text-slate-200 ml-auto">{data.totalRoles - data.evaluated}</strong>
               </div>
               <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-amber-500" />
-                <span className="text-[12px] text-enterprise-muted">Mismatches</span>
-                <strong className="text-[12px] text-enterprise-text ml-auto">{data.mismatchCount}</strong>
+                <div className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                <span className="text-xs text-slate-500 dark:text-slate-400">Mismatches</span>
+                <strong className="text-xs text-slate-700 dark:text-slate-200 ml-auto">{data.mismatchCount}</strong>
               </div>
             </div>
           </div>
@@ -286,13 +286,13 @@ const DashboardPage = () => {
               className="flex items-center justify-between rounded-lg border border-enterprise-line bg-slate-50 px-3 py-2.5 transition hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-700/50"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-semibold text-enterprise-text truncate">{e.employeeName}</p>
-                <p className="text-[12px] text-enterprise-muted">{e.role || e.designation} • {e.department}</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{e.employeeName}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{e.role || e.designation} • {e.department}</p>
               </div>
               <div className="flex items-center gap-3 shrink-0 ml-3">
                 <div className="text-right">
-                  <p className="text-[14px] font-bold text-enterprise-text">{e.totalScore}</p>
-                  <p className="text-[11px] text-enterprise-muted">score</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{e.totalScore}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">score</p>
                 </div>
                 <GradeBadge grade={e.suggestedGrade} delta={e.delta} />
               </div>
