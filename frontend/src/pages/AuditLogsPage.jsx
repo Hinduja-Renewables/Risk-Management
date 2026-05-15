@@ -4,6 +4,7 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { History, User, Info, Clock, Shield } from 'lucide-react';
+import clsx from 'clsx';
 // Remove missing dependency import
 // import { format } from 'date-fns';
 

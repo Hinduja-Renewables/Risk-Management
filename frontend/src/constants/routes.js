@@ -5,11 +5,14 @@ export const ROUTES = {
   PROJECT_CONFIG: '/admin/project-config',
   ADMIN_SETTINGS: '/admin/settings',
   AUDIT_LOGS: '/audit-logs',
+  HISTORICAL_REPOSITORY: '/historical-repository',
+  NOTIFICATIONS: '/notifications',
 };
 
 export const APP_MENU = [
   { label: 'Dashboard', path: ROUTES.DASHBOARD, module: 'dashboard', icon: 'layout-dashboard' },
   { label: 'Projects', path: ROUTES.PROJECTS, module: 'projects', icon: 'zap' },
+  { label: 'Historical Repository', path: ROUTES.HISTORICAL_REPOSITORY, module: 'projects', icon: 'archive' },
   { label: 'Audit Logs', path: ROUTES.AUDIT_LOGS, module: 'audit_logs', icon: 'history' },
 ];
 

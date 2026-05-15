@@ -109,6 +109,7 @@ def notify_admin_risk_update(risk_entry, updated_by):
     for admin in admins:
         InAppNotification.objects.create(
             user=admin,
+            project=risk_entry.project,
             title="Risk Updated",
             message=f"{updated_by.username} updated risk: {risk_entry.sub_risk.name} in {risk_entry.project.code}",
             link=f"/projects/{risk_entry.project.id}/risks"

@@ -8,6 +8,7 @@ import { useUi } from '../../contexts/UiContext';
 import { useToast } from '../../contexts/ToastContext';
 import ProfileSettingsModal from './ProfileSettingsModal';
 import clsx from 'clsx';
+import { ROUTES } from '../../constants/routes';
 
 const initialsFromName = (name = '') =>
   name
@@ -16,6 +17,23 @@ const initialsFromName = (name = '') =>
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('');
+
+const groupNotifications = (items) => {
+  const groups = new Map();
+  items.forEach((item) => {
+    const key = item.group_key || item.project_code || item.link || `notification:${item.id}`;
+    if (!groups.has(key)) {
+      groups.set(key, { key, latest: item.created_at, link: item.link, items: [], projectCode: item.project_code });
+    }
+    const group = groups.get(key);
+    group.items.push(item);
+    if (new Date(item.created_at) > new Date(group.latest)) {
+      group.latest = item.created_at;
+      group.link = item.link || group.link;
+    }
+  });
+  return Array.from(groups.values()).sort((a, b) => new Date(b.latest) - new Date(a.latest));
+};
 
 const AppHeader = () => {
   const { user } = useAuth();
@@ -64,6 +82,8 @@ const AppHeader = () => {
   };
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
+  const notificationGroups = groupNotifications(notifications);
+  const previewGroups = notificationGroups.slice(0, 5);
 
 
   useEffect(() => {
@@ -85,14 +105,16 @@ const AppHeader = () => {
 
 
   return (
-    <header className="sticky top-0 z-20 h-16 border-b border-slate-200 dark:border-slate-800 bg-white/95 shadow-sm backdrop-blur-lg dark:bg-slate-950/95">
-      <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">Risk Register</h1>
-              <p className="hidden text-[11px] font-bold text-slate-400 sm:block uppercase tracking-widest -mt-0.5">Enterprise Risk Management</p>
-            </div>
+    <header className="sticky top-0 z-20 h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
+      <div className="flex h-full w-full items-center justify-between gap-4 px-5">
+        <div className="flex h-full min-w-0 items-center">
+          <div className="flex min-w-0 flex-col justify-center gap-1">
+            <span className="block truncate text-[14px] font-black leading-none tracking-normal text-slate-900 dark:text-white">
+              Risk Register
+            </span>
+            <span className="hidden text-[9px] font-black leading-none tracking-widest text-slate-400 sm:block">
+              Enterprise Risk Management
+            </span>
           </div>
         </div>
 
@@ -100,7 +122,7 @@ const AppHeader = () => {
           <Tooltip text={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
             <button
               type="button"
-              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 p-2 text-slate-500 transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 shadow-sm"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500 shadow-sm transition hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800"
               onClick={toggleDarkMode}
               aria-label={darkMode ? 'Enable light mode' : 'Enable dark mode'}
             >
@@ -114,16 +136,16 @@ const AppHeader = () => {
                 type="button"
                 onClick={() => setNotifOpen(!notifOpen)}
                 className={clsx(
-                  "relative rounded-lg border p-2 transition shadow-sm",
+                  "relative inline-flex h-8 w-8 items-center justify-center rounded-md border shadow-sm transition",
                   notifOpen 
-                    ? "bg-white dark:bg-slate-800 border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400" 
-                    : "border-slate-200 dark:border-slate-800 bg-slate-50 text-slate-500 hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700"
+                    ? "border-blue-200 bg-white text-blue-600 dark:border-blue-500/30 dark:bg-slate-800 dark:text-blue-400" 
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800"
                 )}
                 aria-label="Notifications"
               >
                 <Bell size={16} />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 flex h-3 w-3 items-center justify-center rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-950 text-[8px] font-black text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white ring-2 ring-white dark:ring-slate-950">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -151,35 +173,49 @@ const AppHeader = () => {
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
-                      {notifications.map(n => (
+                      {previewGroups.map(group => {
+                        const latest = group.items[0];
+                        const unreadInGroup = group.items.filter(n => !n.is_read).length;
+                        return (
                         <div 
-                          key={n.id} 
-                          onClick={() => {
-                            if (n.link) {
-                              navigate(n.link);
+                          key={group.key} 
+                          onClick={async () => {
+                            if (unreadInGroup > 0) {
+                              await axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key });
+                              fetchNotifications();
+                            }
+                            if (group.link) {
+                              navigate(group.link);
                               setNotifOpen(false);
                             }
                           }}
                           className={clsx(
                             "p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group relative",
-                            n.link ? "cursor-pointer" : "",
-                            !n.is_read ? "bg-blue-50/30 dark:bg-blue-500/5" : ""
+                            group.link ? "cursor-pointer" : "",
+                            unreadInGroup ? "bg-blue-50/30 dark:bg-blue-500/5" : ""
                           )}
                         >
-                          {!n.is_read && <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500" />}
+                          {unreadInGroup > 0 && <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500" />}
                           <div className="flex gap-3">
                             <div className="flex-1 min-w-0">
-                              <h4 className="text-[12px] font-bold text-slate-900 dark:text-white mb-0.5">{n.title}</h4>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">{n.message}</p>
+                              <h4 className="text-[12px] font-bold text-slate-900 dark:text-white mb-0.5">
+                                {latest.project_code ? `${latest.project_code} notifications` : latest.title}
+                                {group.items.length > 1 && (
+                                  <span className="ml-1 rounded bg-slate-100 px-1 text-[9px] text-slate-500 dark:bg-slate-800">
+                                    {group.items.length}
+                                  </span>
+                                )}
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">{latest.message}</p>
                               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-2">
-                                {new Date(n.created_at).toLocaleString()}
+                                {new Date(group.latest).toLocaleString()}
                               </p>
                             </div>
-                            {!n.is_read && (
+                            {unreadInGroup > 0 && (
                               <button 
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  markAsRead(n.id);
+                                  axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key }).then(fetchNotifications);
                                 }}
                                 className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-start"
                                 title="Mark as read"
@@ -189,9 +225,21 @@ const AppHeader = () => {
                             )}
                           </div>
                         </div>
-                      ))}
+                      )})}
                     </div>
                   )}
+                </div>
+                <div className="border-t border-slate-100 dark:border-slate-800 p-2 bg-slate-50/60 dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate(ROUTES.NOTIFICATIONS);
+                    }}
+                    className="w-full rounded-md px-3 py-2 text-[11px] font-black uppercase tracking-widest text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10"
+                  >
+                    Show all
+                  </button>
                 </div>
               </div>
             )}
@@ -203,7 +251,7 @@ const AppHeader = () => {
                 onClick={() => {
                   setProfileOpen((prev) => !prev);
                 }}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 align-middle transition hover:bg-white dark:bg-slate-800 dark:hover:bg-slate-700 overflow-hidden shadow-sm"
+                className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 align-middle shadow-sm transition hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:bg-slate-800"
                 aria-label="Open profile settings"
               >
                 {user?.profile_picture ? (
@@ -213,7 +261,7 @@ const AppHeader = () => {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-[11px] font-black text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-slate-900 text-[11px] font-black text-white dark:bg-slate-800">
                     {initialsFromName(user?.user?.first_name ? `${user.user.first_name} ${user.user.last_name || ''}` : user?.user?.username || '')}
                   </span>
                 )}

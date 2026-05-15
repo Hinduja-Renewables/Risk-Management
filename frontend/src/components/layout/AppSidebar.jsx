@@ -8,7 +8,8 @@ import {
   Menu as MenuIcon,
   History,
   Settings,
-  FolderCog
+  FolderCog,
+  Archive
 } from "lucide-react";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
@@ -27,6 +28,7 @@ const iconMap = {
   "history": History,
   "settings": Settings,
   "folder-cog": FolderCog,
+  "archive": Archive,
 };
 
 const AppSidebar = () => {

@@ -11,6 +11,8 @@ import ProjectConfigurationPage from "../pages/ProjectConfigurationPage";
 import ProjectRiskSheet from "../pages/ProjectRiskSheet";
 import AdminSettingsPage from "../pages/AdminSettingsPage";
 import AuditLogsPage from "../pages/AuditLogsPage";
+import HistoricalRepositoryPage from "../pages/HistoricalRepositoryPage";
+import NotificationsPage from "../pages/NotificationsPage";
 
 const AppRouter = () => {
   const { isAuthenticated, canView } = useAuth();
@@ -30,6 +32,8 @@ const AppRouter = () => {
         <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
         <Route path={ROUTES.PROJECT_CONFIG} element={<ProjectConfigurationPage />} />
         <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
+        <Route path={ROUTES.HISTORICAL_REPOSITORY} element={<HistoricalRepositoryPage />} />
+        <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
         
         {/* Consolidated Admin Settings */}
         <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />

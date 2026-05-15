@@ -15,17 +15,67 @@ from .auth_utils import acquire_token_by_auth_code, get_auth_url
 from .models import (
     Department, Role, UserProfile, Project, 
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification
+    ProjectAttachment, InAppNotification, RiskChangeRequest
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
     ProjectSerializer, RiskCategorySerializer, SubRiskSerializer,
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
-    ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer
+    ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
+    RiskChangeRequestSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level
 from .email_utils import notify_risk_creation, notify_project_change, notify_admin_risk_update
+
+
+def notify_admins(title, message, project=None, link=None):
+    admins = User.objects.filter(Q(is_superuser=True) | Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])).distinct()
+    emails = []
+    for admin in admins:
+        InAppNotification.objects.create(
+            user=admin,
+            project=project,
+            title=title,
+            message=message,
+            link=link
+        )
+        if admin.email:
+            emails.append(admin.email)
+    if emails:
+        from .email_utils import send_auto_email
+        send_auto_email(title, message, list(set(emails)))
+
+
+def notify_overdue_assessments(user):
+    today = timezone.now().date()
+    projects = Project.objects.filter(assessment_date__lt=today)
+    if not user.is_superuser:
+        projects = projects.filter(assigned_users__user=user)
+
+    for project in projects.distinct():
+        exists = InAppNotification.objects.filter(
+            user=user,
+            project=project,
+            title='Assessment overdue',
+            created_at__date=today,
+        ).exists()
+        if exists:
+            continue
+        InAppNotification.objects.create(
+            user=user,
+            project=project,
+            title='Assessment overdue',
+            message=f"Assessment date crossed for {project.code}: {project.assessment_date}.",
+            link=f"/projects/{project.id}/risks",
+        )
+        if user.email:
+            from .email_utils import send_auto_email
+            send_auto_email(
+                f"Assessment overdue: {project.code}",
+                f"The assessment date for {project.name} ({project.code}) crossed on {project.assessment_date}.",
+                [user.email],
+            )
 
 
 def create_audit_log(user, action, module, details, request=None):
@@ -137,6 +187,28 @@ class ProjectViewSet(viewsets.ModelViewSet):
         create_audit_log(self.request.user, "SNAPSHOT", "Project", f"Captured monthly snapshot for {project.name}", self.request)
         return Response({'status': f'Captured {len(snapshots)} snapshots'})
 
+    @action(detail=False, methods=['get'])
+    def history(self, request):
+        month = request.query_params.get('month')
+        project_id = request.query_params.get('project')
+        snapshots = RiskSnapshot.objects.select_related('project', 'sub_risk__category').all()
+
+        if month:
+            try:
+                month_date = datetime.strptime(month, '%Y-%m').date()
+                snapshots = snapshots.filter(snapshot_date__year=month_date.year, snapshot_date__month=month_date.month)
+            except ValueError:
+                return Response({'month': 'Use YYYY-MM format.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if project_id:
+            snapshots = snapshots.filter(project_id=project_id)
+
+        if not request.user.is_superuser:
+            snapshots = snapshots.filter(project__assigned_users__user=request.user)
+
+        serializer = RiskSnapshotSerializer(snapshots.order_by('-snapshot_date'), many=True)
+        return Response(serializer.data)
+
 class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
     serializer_class = ProjectAttachmentSerializer
@@ -188,17 +260,15 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         return Response({'status': 'justification acknowledged'})
 
     def get_queryset(self):
-        user = self.request.user
-        qs = RiskEntry.objects.select_related('owner', 'sub_risk__category').all()
+        qs = RiskEntry.objects.select_related('owner', 'sub_risk__category').prefetch_related('cross_function_departments').all()
         # Base queryset filters by user's department access
-        qs = RiskEntry.objects.all()
         # Ensure 'department' access users only see entries owned by their department
         access_level = get_risk_access_level(self.request.user)
         if access_level == 'department':
             # department is the user profile department
             dept = self.request.user.profile.department
             if dept:
-                qs = qs.filter(owner=dept)
+                qs = qs.filter(Q(owner=dept) | Q(cross_function_departments=dept)).distinct()
             else:
                 return qs.none()
                 
@@ -229,12 +299,54 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def perform_create(self, serializer):
+        if get_risk_access_level(self.request.user) == 'department':
+            payload = dict(serializer.validated_data)
+            payload['project'] = payload['project'].id
+            payload['sub_risk'] = payload['sub_risk'].id
+            payload['owner'] = payload['owner'].id if payload.get('owner') else None
+            payload['cross_function_departments'] = [dept.id for dept in payload.pop('cross_function_departments', [])]
+            for key, value in list(payload.items()):
+                if hasattr(value, 'isoformat'):
+                    payload[key] = value.isoformat()
+                elif hasattr(value, '__float__') and value.__class__.__name__ == 'Decimal':
+                    payload[key] = str(value)
+            project = Project.objects.get(pk=payload['project'])
+            change = RiskChangeRequest.objects.create(
+                project=project,
+                request_type='CREATE',
+                payload=payload,
+                requested_by=self.request.user,
+            )
+            notify_admins(
+                "Department risk pending approval",
+                f"{self.request.user.username} requested a new risk in {project.code}.",
+                project=project,
+                link=f"/projects/{project.id}/risks",
+            )
+            return change
         risk = serializer.save(updated_by=self.request.user)
         create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request)
         notify_risk_creation(risk)
 
 
     def perform_update(self, serializer):
+        if get_risk_access_level(self.request.user) == 'department':
+            risk = self.get_object()
+            change = RiskChangeRequest.objects.create(
+                project=risk.project,
+                risk_entry=risk,
+                request_type='UPDATE',
+                payload=self.request.data,
+                requested_by=self.request.user,
+            )
+            create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+            notify_admins(
+                "Risk change pending approval",
+                f"{self.request.user.username} changed score/comment fields for {risk.sub_risk.name} in {risk.project.code}.",
+                project=risk.project,
+                link=f"/projects/{risk.project.id}/risks",
+            )
+            return change
         risk = serializer.save(updated_by=self.request.user)
         create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
         notify_risk_creation(risk) # Send notification on update as well
@@ -277,6 +389,7 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        notify_overdue_assessments(self.request.user)
         return InAppNotification.objects.filter(user=self.request.user)
 
     @action(detail=True, methods=['post'])
@@ -285,6 +398,80 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         notif.is_read = True
         notif.save()
         return Response({'status': 'read'})
+
+    @action(detail=False, methods=['post'])
+    def mark_group_read(self, request):
+        group_key = request.data.get('group_key')
+        if not group_key:
+            return Response({'group_key': 'This field is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        count = self.get_queryset().filter(group_key=group_key).update(is_read=True)
+        return Response({'status': 'read', 'count': count})
+
+class RiskChangeRequestViewSet(viewsets.ModelViewSet):
+    serializer_class = RiskChangeRequestSerializer
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'risks'
+
+    def get_queryset(self):
+        qs = RiskChangeRequest.objects.select_related('project', 'risk_entry', 'requested_by', 'reviewed_by').all()
+        project_id = self.request.query_params.get('project')
+        status_param = self.request.query_params.get('status')
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        if status_param:
+            qs = qs.filter(status=status_param.upper())
+        if not self.request.user.is_superuser:
+            qs = qs.filter(project__assigned_users__user=self.request.user)
+        return qs
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        change = self.get_object()
+        if change.status != 'PENDING':
+            return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        payload = dict(change.payload)
+        cross_departments = payload.pop('cross_function_departments', None)
+        if change.request_type == 'CREATE':
+            for fk_field in ('project', 'sub_risk', 'owner'):
+                if fk_field in payload:
+                    payload[f'{fk_field}_id'] = payload.pop(fk_field)
+            risk = RiskEntry.objects.create(updated_by=request.user, **payload)
+        else:
+            risk = change.risk_entry
+            for field, value in payload.items():
+                if field == 'cross_function_departments':
+                    continue
+                if field in ('project', 'sub_risk', 'owner'):
+                    setattr(risk, f'{field}_id', value or None)
+                    continue
+                setattr(risk, field, value)
+            risk.updated_by = request.user
+            risk.save()
+
+        if cross_departments is not None:
+            risk.cross_function_departments.set(cross_departments)
+
+        change.status = 'APPROVED'
+        change.reviewed_by = request.user
+        change.reviewed_at = timezone.now()
+        change.review_comment = request.data.get('review_comment', '')
+        change.save()
+        create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request)
+        return Response(self.get_serializer(change).data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        change = self.get_object()
+        if change.status != 'PENDING':
+            return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
+        change.status = 'REJECTED'
+        change.reviewed_by = request.user
+        change.reviewed_at = timezone.now()
+        change.review_comment = request.data.get('review_comment', '')
+        change.save()
+        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}", request)
+        return Response(self.get_serializer(change).data)
 
 class UserViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = User.objects.all()

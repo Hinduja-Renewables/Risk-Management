@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.utils import timezone
 
 class Department(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -108,6 +109,7 @@ class RiskEntry(models.Model):
     existing_control = models.TextField(blank=True)
     mitigation_action = models.TextField(blank=True)
     owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
+    cross_function_departments = models.ManyToManyField(Department, blank=True, related_name='cross_function_risks')
     owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')
     is_justification_acknowledged = models.BooleanField(default=True)
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
@@ -141,6 +143,34 @@ class RiskSnapshot(models.Model):
 
     def __str__(self):
         return f"{self.project.code} - {self.sub_risk.name} - {self.snapshot_date}"
+
+class RiskChangeRequest(models.Model):
+    REQUEST_TYPE_CHOICES = [
+        ('CREATE', 'Create risk'),
+        ('UPDATE', 'Update risk'),
+    ]
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='risk_change_requests')
+    risk_entry = models.ForeignKey(RiskEntry, on_delete=models.CASCADE, null=True, blank=True, related_name='change_requests')
+    request_type = models.CharField(max_length=20, choices=REQUEST_TYPE_CHOICES)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='risk_change_requests')
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_risk_change_requests')
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_comment = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.request_type} {self.project.code} - {self.status}"
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -209,11 +239,23 @@ class ProjectAttachment(models.Model):
 
 class InAppNotification(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='in_app_notifications')
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='in_app_notifications')
     title = models.CharField(max_length=255)
     message = models.TextField()
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     link = models.CharField(max_length=255, blank=True, null=True)
+    group_key = models.CharField(max_length=255, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.group_key:
+            if self.project_id:
+                self.group_key = f"project:{self.project_id}"
+            elif self.link:
+                self.group_key = f"link:{self.link}"
+            else:
+                self.group_key = f"notification:{timezone.now().date().isoformat()}"
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ['-created_at']

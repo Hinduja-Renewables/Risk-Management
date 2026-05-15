@@ -10,7 +10,7 @@ from .views import (
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
     AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
     ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView, DigiVerseCheckUserView,
-    InAppNotificationViewSet
+    InAppNotificationViewSet, RiskChangeRequestViewSet
 )
 
 
@@ -29,6 +29,7 @@ router.register(r'notification-triggers', NotificationTriggerViewSet)
 router.register(r'users', UserViewSet)
 router.register(r'project-attachments', ProjectAttachmentViewSet)
 router.register(r'in-app-notifications', InAppNotificationViewSet, basename='in_app_notification')
+router.register(r'risk-change-requests', RiskChangeRequestViewSet, basename='risk_change_request')
 
 urlpatterns = [
     path('', include(router.urls)),

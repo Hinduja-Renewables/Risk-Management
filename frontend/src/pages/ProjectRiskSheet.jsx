@@ -5,7 +5,7 @@ import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { Edit2, Trash2, X, ChevronRight, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink } from 'lucide-react';
+import { Edit2, Trash2, X, ChevronRight, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 
@@ -208,6 +208,7 @@ const ProjectRiskSheet = () => {
     const [risks, setRisks] = useState([]);
     const [categories, setCategories] = useState([]);
     const [departments, setDepartments] = useState([]);
+    const [pendingApprovals, setPendingApprovals] = useState([]);
     const [editingRisk, setEditingRisk] = useState(null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [riskFormData, setRiskFormData] = useState({});
@@ -221,6 +222,7 @@ const ProjectRiskSheet = () => {
         impact: '',
         weightage: '',
         owner: '',
+        department: '',
         trend: ''
     });
     const [editingCell, setEditingCell] = useState(null); // { riskId, field }
@@ -243,16 +245,20 @@ const ProjectRiskSheet = () => {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [projRes, riskRes, catRes, deptRes] = await Promise.all([
+            const [projRes, riskRes, catRes, deptRes, approvalsRes] = await Promise.all([
                 axios.get(`/api/projects/${id}/`),
                 axios.get(`/api/risks/?project=${id}`),
                 axios.get('/api/risk-categories/'),
-                axios.get('/api/departments/')
+                axios.get('/api/departments/'),
+                riskAccess === 'all'
+                    ? axios.get(`/api/risk-change-requests/?project=${id}&status=PENDING`)
+                    : Promise.resolve({ data: [] })
             ]);
             setProject(projRes.data);
             setRisks(riskRes.data);
             setCategories(catRes.data);
             setDepartments(deptRes.data);
+            setPendingApprovals(approvalsRes.data);
             setLoading(false);
         } catch (err) {
             console.error("Failed to fetch project data", err);
@@ -280,7 +286,11 @@ const ProjectRiskSheet = () => {
         setSaving(true);
         try {
             await axios.post('/api/risks/', { ...riskFormData, project: id });
-            pushToast({ type: 'success', title: 'Success', message: 'Risk entry added.' });
+            pushToast({
+                type: 'success',
+                title: isDeptLevel ? 'Submitted' : 'Success',
+                message: isDeptLevel ? 'Risk entry sent for admin approval.' : 'Risk entry added.'
+            });
             setIsAddModalOpen(false);
             fetchData();
         } catch (err) {
@@ -298,7 +308,11 @@ const ProjectRiskSheet = () => {
             if (!riskId) return;
             
             await axios.patch(`/api/risks/${riskId}/`, riskFormData);
-            pushToast({ type: 'success', title: 'Success', message: 'Risk updated successfully.' });
+            pushToast({
+                type: 'success',
+                title: isDeptLevel ? 'Submitted' : 'Success',
+                message: isDeptLevel ? 'Change sent for admin approval.' : 'Risk updated successfully.'
+            });
             setEditingRisk(null);
             setEditingCell(null);
             fetchData();
@@ -332,7 +346,11 @@ const ProjectRiskSheet = () => {
 
         try {
             await axios.patch(`/api/risks/${riskId}/`, { [field]: value });
-            pushToast({ type: 'success', title: 'Success', message: 'Updated' });
+            pushToast({
+                type: 'success',
+                title: isDeptLevel ? 'Submitted' : 'Success',
+                message: isDeptLevel ? 'Change sent for admin approval.' : 'Updated'
+            });
             setEditingCell(null);
             fetchData();
         } catch (err) {
@@ -381,7 +399,9 @@ const ProjectRiskSheet = () => {
             description: '',
             likelihood: 1,
             impact: 1,
-            weightage: '1.0'
+            weightage: '1.0',
+            owner: '',
+            cross_function_departments: []
         });
         setIsAddModalOpen(true);
     };
@@ -397,8 +417,24 @@ const ProjectRiskSheet = () => {
             justification: risk.justification,
             existing_control: risk.existing_control,
             mitigation_action: risk.mitigation_action,
-            owner: risk.owner
+            owner: risk.owner,
+            cross_function_departments: risk.cross_function_departments || []
         });
+    };
+
+    const handleApproval = async (approvalId, action) => {
+        try {
+            await axios.post(`/api/risk-change-requests/${approvalId}/${action}/`);
+            pushToast({ type: 'success', title: action === 'approve' ? 'Approved' : 'Rejected', message: 'Approval queue updated.' });
+            fetchData();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to update approval.' });
+        }
+    };
+
+    const renderDepartmentNames = (risk) => {
+        const names = [risk.owner_name, ...(risk.cross_function_department_names || [])].filter(Boolean);
+        return [...new Set(names)];
     };
 
     const getScoreBadge = (score) => {
@@ -431,10 +467,12 @@ const ProjectRiskSheet = () => {
             const matchesL = filters.likelihood === '' || r.likelihood.toString() === filters.likelihood;
             const matchesI = filters.impact === '' || r.impact.toString() === filters.impact;
             const matchesW = filters.weightage === '' || r.weightage.toString().includes(filters.weightage);
+            const departmentIds = [r.owner?.toString(), ...(r.cross_function_departments || []).map(String)].filter(Boolean);
             const matchesOwner = filters.owner === '' || r.owner?.toString() === filters.owner;
+            const matchesDepartment = filters.department === '' || departmentIds.includes(filters.department);
             const matchesTrend = filters.trend === '' || r.trend === filters.trend;
 
-            return matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesTrend;
+            return matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend;
         });
     };
 
@@ -445,25 +483,70 @@ const ProjectRiskSheet = () => {
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
                     rightNode={
-                        riskAccess === 'all' && (
+                        (riskAccess === 'all' || isDeptLevel) && (
                             <div className="flex items-center gap-3">
-                                <button 
-                                    onClick={handleCaptureSnapshot}
-                                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-all shadow-sm"
-                                >
-                                    <Download size={16} />
-                                    Capture Monthly Snapshot
-                                </button>
+                                {riskAccess === 'all' && (
+                                    <button 
+                                        onClick={handleCaptureSnapshot}
+                                        className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-all shadow-sm"
+                                    >
+                                        <Download size={16} />
+                                        Capture Monthly Snapshot
+                                    </button>
+                                )}
                                 <button 
                                     onClick={openAddModal}
                                     className="btn-primary flex items-center gap-2"
                                 >
-                                    <Plus size={18} /> Add Risk Entry
+                                    <Plus size={18} /> {isDeptLevel ? 'Request Risk' : 'Add Risk Entry'}
                                 </button>
                             </div>
                         )
                     }
                 />
+
+                {riskAccess === 'all' && pendingApprovals.length > 0 && (
+                    <SectionCard title="Pending Risk Approvals" className="border border-amber-200 bg-amber-50/40 shadow-sm rounded-md">
+                        <div className="grid grid-cols-1 gap-3">
+                            {pendingApprovals.map((approval) => (
+                                <div key={approval.id} className="rounded-md border border-amber-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-amber-500/20">
+                                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <ShieldCheck size={16} className="text-amber-600" />
+                                                <p className="text-[13px] font-black text-slate-900 dark:text-white">
+                                                    {approval.request_type === 'CREATE' ? 'New departmental risk' : 'Department risk change'}
+                                                </p>
+                                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-700">
+                                                    {approval.requested_by_name}
+                                                </span>
+                                            </div>
+                                            <p className="mt-1 text-[12px] text-slate-500">
+                                                {approval.risk_entry_details?.sub_risk_details?.name || approval.payload?.sub_risk_name || 'New risk'} • {new Date(approval.created_at).toLocaleString()}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleApproval(approval.id, 'approve')}
+                                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-emerald-700"
+                                            >
+                                                <Check size={14} /> Approve
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleApproval(approval.id, 'reject')}
+                                                className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-2 text-[12px] font-bold text-slate-600 border border-slate-200 hover:bg-slate-50"
+                                            >
+                                                <X size={14} /> Reject
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </SectionCard>
+                )}
 
                 {/* Project Stats Banner */}
                 {!isDeptLevel && (
@@ -576,6 +659,13 @@ const ProjectRiskSheet = () => {
                                                 <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
                                             </>
                                         )}
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
+                                            Department
+                                            <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.department} onChange={e => setFilters({...filters, department: e.target.value})}>
+                                                <option value="">All Departments</option>
+                                                {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
+                                            </select>
+                                        </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
                                             Justification
                                         </th>
@@ -618,7 +708,9 @@ const ProjectRiskSheet = () => {
                                                 {catRisks.map((risk, idx) => (
                                                     <tr key={risk.id} className={clsx(
                                                         "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
-                                                        idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
+                                                        risk.pending_change_count > 0
+                                                            ? 'bg-amber-50/70 dark:bg-amber-900/10'
+                                                            : idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                                     )}>
                                                         <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
                                                             {cat.name}
@@ -693,6 +785,22 @@ const ProjectRiskSheet = () => {
                                                                 </td>
                                                             </>
                                                         )}
+                                                        <td className="py-3 px-4 align-top">
+                                                            <div className="flex flex-wrap gap-1.5">
+                                                                {renderDepartmentNames(risk).length === 0 ? (
+                                                                    <span className="text-[11px] font-bold text-slate-400">-</span>
+                                                                ) : renderDepartmentNames(risk).map((name) => (
+                                                                    <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                                                        {name}
+                                                                    </span>
+                                                                ))}
+                                                                {risk.pending_change_count > 0 && (
+                                                                    <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
+                                                                        Pending
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </td>
                                                         <td className={clsx(
                                                             "py-3 px-4 text-[11px] leading-normal align-top italic cursor-pointer transition-colors relative group/just",
                                                             !risk.is_justification_acknowledged ? "bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-400 border-l-2 border-amber-500" : "text-slate-500 dark:text-slate-400 hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
@@ -935,7 +1043,7 @@ const ProjectRiskSheet = () => {
                             
                             <div className="space-y-4">
                                 {/* Fields hidden/disabled for department-level users */}
-                                {!isDeptLevel && (
+                                {(!isDeptLevel || !editingRisk) && (
                                     <>
                                         <div>
                                             <label className="field-label">Risk Description</label>
@@ -946,6 +1054,38 @@ const ProjectRiskSheet = () => {
                                                 onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
                                                 placeholder="Detailed description of the risk event..."
                                             />
+                                        </div>
+
+                                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                            <div>
+                                                <label className="field-label">Owner / Department</label>
+                                                <select 
+                                                    className="field-input"
+                                                    value={riskFormData.owner || ''}
+                                                    onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
+                                                >
+                                                    <option value="">-- Select Department --</option>
+                                                    {departments.map(d => (
+                                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Cross Function Dependency</label>
+                                                <select
+                                                    multiple
+                                                    className="field-input min-h-[92px]"
+                                                    value={(riskFormData.cross_function_departments || []).map(String)}
+                                                    onChange={e => setRiskFormData({
+                                                        ...riskFormData,
+                                                        cross_function_departments: Array.from(e.target.selectedOptions).map(option => option.value)
+                                                    })}
+                                                >
+                                                    {departments.map(d => (
+                                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
                                         </div>
 
                                         <div className="grid grid-cols-3 gap-6">
@@ -982,7 +1122,7 @@ const ProjectRiskSheet = () => {
                                         </div>
 
                                         {editingRisk && (
-                                            <div className="grid grid-cols-2 gap-6">
+                                            <div>
                                                 <div>
                                                     <label className="field-label">Trend</label>
                                                     <select 
@@ -994,19 +1134,6 @@ const ProjectRiskSheet = () => {
                                                         <option value="stable">Stable (→)</option>
                                                         <option value="down">Improving (↓)</option>
                                                         <option value="new">New Entry</option>
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label className="field-label">Owner / Department</label>
-                                                    <select 
-                                                        className="field-input"
-                                                        value={riskFormData.owner || ''}
-                                                        onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
-                                                    >
-                                                        <option value="">-- Select Department --</option>
-                                                        {departments.map(d => (
-                                                            <option key={d.id} value={d.id}>{d.name}</option>
-                                                        ))}
                                                     </select>
                                                 </div>
                                             </div>

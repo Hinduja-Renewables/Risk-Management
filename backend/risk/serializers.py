@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project, 
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification
+    ProjectAttachment, InAppNotification, RiskChangeRequest
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -172,8 +172,10 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
     owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    cross_function_department_names = serializers.SerializerMethodField()
     previous_justification = serializers.SerializerMethodField()
     previous_mitigation = serializers.SerializerMethodField()
+    pending_change_count = serializers.SerializerMethodField()
     
     def get_previous_justification(self, obj):
         last_snapshot = RiskSnapshot.objects.filter(
@@ -188,6 +190,12 @@ class RiskEntrySerializer(serializers.ModelSerializer):
             sub_risk=obj.sub_risk
         ).order_by('-snapshot_date').first()
         return last_snapshot.mitigation_action if last_snapshot else ""
+
+    def get_cross_function_department_names(self, obj):
+        return [dept.name for dept in obj.cross_function_departments.all()]
+
+    def get_pending_change_count(self, obj):
+        return obj.change_requests.filter(status='PENDING').count()
 
     class Meta:
         model = RiskEntry
@@ -201,8 +209,10 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
     owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    cross_function_department_names = serializers.SerializerMethodField()
     previous_justification = serializers.SerializerMethodField()
     previous_mitigation = serializers.SerializerMethodField()
+    pending_change_count = serializers.SerializerMethodField()
 
     def get_previous_justification(self, obj):
         last_snapshot = RiskSnapshot.objects.filter(
@@ -217,6 +227,12 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
             sub_risk=obj.sub_risk
         ).order_by('-snapshot_date').first()
         return last_snapshot.mitigation_action if last_snapshot else ""
+
+    def get_cross_function_department_names(self, obj):
+        return [dept.name for dept in obj.cross_function_departments.all()]
+
+    def get_pending_change_count(self, obj):
+        return obj.change_requests.filter(status='PENDING').count()
     
     class Meta:
         model = RiskEntry
@@ -228,6 +244,10 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
         ]
 
 class RiskSnapshotSerializer(serializers.ModelSerializer):
+    project_details = ProjectSerializer(source='project', read_only=True)
+    sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
+    category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
+
     class Meta:
         model = RiskSnapshot
         fields = '__all__'
@@ -247,6 +267,20 @@ class NotificationSettingSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class InAppNotificationSerializer(serializers.ModelSerializer):
+    project_code = serializers.ReadOnlyField(source='project.code')
+    project_name = serializers.ReadOnlyField(source='project.name')
+
     class Meta:
         model = InAppNotification
         fields = '__all__'
+
+class RiskChangeRequestSerializer(serializers.ModelSerializer):
+    project_details = ProjectSerializer(source='project', read_only=True)
+    risk_entry_details = RiskEntrySerializer(source='risk_entry', read_only=True)
+    requested_by_name = serializers.ReadOnlyField(source='requested_by.username')
+    reviewed_by_name = serializers.ReadOnlyField(source='reviewed_by.username')
+
+    class Meta:
+        model = RiskChangeRequest
+        fields = '__all__'
+        read_only_fields = ['status', 'requested_by', 'reviewed_by', 'reviewed_at']

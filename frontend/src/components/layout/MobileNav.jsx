@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { BarChart3, ClipboardPenLine, FolderKanban, LayoutDashboard, Settings } from 'lucide-react';
+import { Archive, BarChart3, ClipboardPenLine, FolderKanban, LayoutDashboard, Settings, Zap, History } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { APP_MENU } from '../../constants/routes';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,6 +9,9 @@ const iconMap = {
   'clipboard-pen-line': ClipboardPenLine,
   'folder-kanban': FolderKanban,
   'bar-chart-3': BarChart3,
+  archive: Archive,
+  zap: Zap,
+  history: History,
   settings: Settings,
 };
 
