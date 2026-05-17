@@ -635,32 +635,30 @@ const ProjectRiskSheet = () => {
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Risk description
                                         </th>
-                                        {!isDeptLevel && (
-                                            <>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                    L
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.likelihood} onChange={e => setFilters({...filters, likelihood: e.target.value})}>
-                                                        <option value="">All</option>
-                                                        {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
-                                                    </select>
-                                                </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                    I
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.impact} onChange={e => setFilters({...filters, impact: e.target.value})}>
-                                                        <option value="">All</option>
-                                                        {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
-                                                    </select>
-                                                </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                    W
-                                                    <input type="text" className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1.5 py-0.5 text-[9px] font-normal" placeholder="1.0" value={filters.weightage} onChange={e => setFilters({...filters, weightage: e.target.value})} />
-                                                </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20">Score</th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
-                                            </>
-                                        )}
+                                        <>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
+                                                L
+                                                <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.likelihood} onChange={e => setFilters({...filters, likelihood: e.target.value})}>
+                                                    <option value="">All</option>
+                                                    {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
+                                                </select>
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
+                                                I
+                                                <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.impact} onChange={e => setFilters({...filters, impact: e.target.value})}>
+                                                    <option value="">All</option>
+                                                    {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
+                                                </select>
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
+                                                W
+                                                <input type="text" className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1.5 py-0.5 text-[9px] font-normal" placeholder="1.0" value={filters.weightage} onChange={e => setFilters({...filters, weightage: e.target.value})} />
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20">Score</th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
+                                        </>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
-                                            Department
+                                            Cross-Department
                                             <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.department} onChange={e => setFilters({...filters, department: e.target.value})}>
                                                 <option value="">All Departments</option>
                                                 {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
@@ -675,26 +673,24 @@ const ProjectRiskSheet = () => {
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Mitigation action
                                         </th>
-                                        {!isDeptLevel && (
-                                            <>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32">
-                                                    Owner
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.owner} onChange={e => setFilters({...filters, owner: e.target.value})}>
-                                                        <option value="">All Owners</option>
-                                                        {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
-                                                    </select>
-                                                </th>
-                                                <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                    Trend
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.trend} onChange={e => setFilters({...filters, trend: e.target.value})}>
-                                                        <option value="">All</option>
-                                                        <option value="up">Up</option>
-                                                        <option value="stable">Stable</option>
-                                                        <option value="down">Down</option>
-                                                    </select>
-                                                </th>
-                                            </>
-                                        )}
+                                        <>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32">
+                                                Owner
+                                                <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.owner} onChange={e => setFilters({...filters, owner: e.target.value})}>
+                                                    <option value="">All Owners</option>
+                                                    {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
+                                                </select>
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
+                                                Trend
+                                                <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.trend} onChange={e => setFilters({...filters, trend: e.target.value})}>
+                                                    <option value="">All</option>
+                                                    <option value="up">Up</option>
+                                                    <option value="stable">Stable</option>
+                                                    <option value="down">Down</option>
+                                                </select>
+                                            </th>
+                                        </>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
                                     </tr>
                                 </thead>
@@ -728,9 +724,8 @@ const ProjectRiskSheet = () => {
                                                                 />
                                                             ) : risk.description}
                                                         </td>
-                                                        {!isDeptLevel && (
-                                                            <>
-                                                                <td className="py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'likelihood' })}>
+                                                        <>
+                                                                <td className={clsx("py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'likelihood' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
                                                                         <input 
                                                                             type="number" min="1" max="5" autoFocus 
@@ -741,7 +736,7 @@ const ProjectRiskSheet = () => {
                                                                         />
                                                                     ) : risk.likelihood}
                                                                 </td>
-                                                                <td className="py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'impact' })}>
+                                                                <td className={clsx("py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'impact' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
                                                                         <input 
                                                                             type="number" min="1" max="5" autoFocus 
@@ -752,7 +747,7 @@ const ProjectRiskSheet = () => {
                                                                         />
                                                                     ) : risk.impact}
                                                                 </td>
-                                                                <td className="py-3 px-4 text-center align-top font-medium text-slate-500 cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'weightage' })}>
+                                                                <td className={clsx("py-3 px-4 text-center align-top font-medium text-slate-500 transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'weightage' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'weightage' ? (
                                                                         <select 
                                                                             autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm"
@@ -783,8 +778,7 @@ const ProjectRiskSheet = () => {
                                                                         {Number(risk.risk_score) >= 20 ? 'Critical' : Number(risk.risk_score) >= 13 ? 'High' : Number(risk.risk_score) >= 7 ? 'Medium' : 'Low'}
                                                                     </span>
                                                                 </td>
-                                                            </>
-                                                        )}
+                                                        </>
                                                         <td className="py-3 px-4 align-top">
                                                             <div className="flex flex-wrap gap-1.5">
                                                                 {renderDepartmentNames(risk).length === 0 ? (
@@ -862,9 +856,8 @@ const ProjectRiskSheet = () => {
                                                                 </div>
                                                             )}
                                                         </td>
-                                                        {!isDeptLevel && (
-                                                            <>
-                                                                <td className="py-3 px-4 align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'owner' })}>
+                                                        <>
+                                                                <td className={clsx("py-3 px-4 align-top transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'owner' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'owner' ? (
                                                                         <select 
                                                                             autoFocus className="w-full bg-white dark:bg-slate-800 border border-blue-500 rounded-sm text-[11px]"
@@ -884,7 +877,7 @@ const ProjectRiskSheet = () => {
                                                                         </div>
                                                                     )}
                                                                 </td>
-                                                                <td className="py-3 px-4 text-center align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'trend' })}>
+                                                                <td className={clsx("py-3 px-4 text-center align-top transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'trend' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'trend' ? (
                                                                         <select 
                                                                             autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm text-[11px]"
@@ -899,8 +892,7 @@ const ProjectRiskSheet = () => {
                                                                         </select>
                                                                     ) : getTrendIcon(risk.trend)}
                                                                 </td>
-                                                            </>
-                                                        )}
+                                                        </>
                                                         <td className="py-3 px-4 text-center align-top pr-5">
                                                             <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                                 <button 

@@ -3,10 +3,43 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, AreaChart, Area, LineChart, Line, Legend, PieChart, Pie } from 'recharts';
+
+const ViewToggle = ({ view, onChange }) => {
+    return (
+        <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200/50 dark:border-slate-700/50 shrink-0">
+            <button
+                type="button"
+                onClick={() => onChange('graph')}
+                className={clsx(
+                    "p-1.5 rounded-md transition-all duration-200",
+                    view === 'graph'
+                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
+                        : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                )}
+                title="Graph View"
+            >
+                <PieChartIcon size={14} strokeWidth={2.5} />
+            </button>
+            <button
+                type="button"
+                onClick={() => onChange('table')}
+                className={clsx(
+                    "p-1.5 rounded-md transition-all duration-200",
+                    view === 'table'
+                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
+                        : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                )}
+                title="Table View"
+            >
+                <LayoutGrid size={14} strokeWidth={2.5} />
+            </button>
+        </div>
+    );
+};
 
 const PortfolioStackedBar = ({ data }) => {
     if (!data || data.length === 0) return null;
@@ -62,6 +95,55 @@ const PortfolioStackedBar = ({ data }) => {
     );
 };
 
+const PortfolioTable = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    // Sort by avg_score desc
+    const sortedData = [...data].sort((a, b) => b.avg_score - a.avg_score);
+
+    return (
+        <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-900 z-10">
+                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Project Name</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Code</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Stage</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">High</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Medium</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Low</th>
+                        <th className="py-3 px-4 text-right bg-white dark:bg-slate-900">Avg Score</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
+                    {sortedData.map((proj) => (
+                        <tr key={proj.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                            <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate" title={proj.name}>
+                                {proj.name}
+                            </td>
+                            <td className="py-3 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{proj.code}</td>
+                            <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{proj.stage}</td>
+                            <td className="py-3 px-4 text-center font-bold text-red-500">{proj.high_count}</td>
+                            <td className="py-3 px-4 text-center font-bold text-amber-500">{proj.med_count}</td>
+                            <td className="py-3 px-4 text-center font-bold text-emerald-500">{proj.low_count}</td>
+                            <td className="py-3 px-4 text-right">
+                                <span className={clsx(
+                                    "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[38px]",
+                                    proj.avg_score >= 15 ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+                                    proj.avg_score >= 10 ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
+                                    "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
+                                )}>
+                                    {proj.avg_score.toFixed(1)}
+                                </span>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
 const RiskDonutChart = ({ data }) => {
     if (!data || data.length === 0) return null;
 
@@ -99,7 +181,7 @@ const RiskDonutChart = ({ data }) => {
                 {data.map((entry, index) => (
                     <div key={index} className="flex items-center gap-3">
                         <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
-                        <span className="text-[12px] font-bold text-slate-700">{entry.name}: {entry.value}</span>
+                        <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">{entry.name}: {entry.value}</span>
                     </div>
                 ))}
             </div>
@@ -148,18 +230,61 @@ const CategoryIntensityChart = ({ data }) => {
     );
 };
 
+const CategoryIntensityTable = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    return (
+        <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-900 z-10">
+                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Intensity Level</th>
+                        <th className="py-3 px-4 text-right bg-white dark:bg-slate-900">Avg Score</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
+                    {data.map((cat, index) => (
+                        <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                            <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat.name}</td>
+                            <td className="py-4 px-4 text-center text-slate-600 dark:text-slate-400 font-bold">{cat.exposed_projects}</td>
+                            <td className="py-4 px-4 text-center font-bold">
+                                <span className={clsx(
+                                    "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[70px]",
+                                    cat.intensity === 'High' ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+                                    cat.intensity === 'Medium' ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
+                                    "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
+                                )}>
+                                    {cat.intensity}
+                                </span>
+                            </td>
+                            <td className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
+                                {cat.avg_score.toFixed(1)}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
 const DeptHistoricalChart = ({ data }) => {
     if (!data || data.length === 0) return null;
 
-    // Filter to top 7 departments with highest average risk to avoid spaghetti chart
     const allDepts = Object.keys(data[0]).filter(k => k !== 'month');
     const deptAverages = allDepts.map(name => {
         const scores = data.map(point => point[name]).filter(s => s !== undefined);
         return { name, avg: scores.reduce((a, b) => a + b, 0) / scores.length };
     }).sort((a, b) => b.avg - a.avg);
 
-    const topDepts = deptAverages.slice(0, 7).map(d => d.name);
-    const colors = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#6366f1', '#ec4899', '#8b5cf6'];
+    // Show all departments instead of top 7
+    const topDepts = deptAverages.map(d => d.name);
+    const colors = [
+        '#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#6366f1', '#ec4899', '#8b5cf6',
+        '#14b8a6', '#f43f5e', '#a855f7', '#06b6d4', '#eab308', '#0d9488', '#ea580c'
+    ];
 
     return (
         <div className="flex-1 min-h-[450px] w-full px-4 py-6">
@@ -211,6 +336,48 @@ const DeptHistoricalChart = ({ data }) => {
     );
 };
 
+const DeptHistoricalTable = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    // Extract all months
+    const months = data.map(point => point.month);
+    
+    // Extract all departments (all keys except 'month')
+    const allDepts = Array.from(new Set(
+        data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
+    )).sort();
+
+    return (
+        <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-900 z-10">
+                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
+                        {months.map(m => (
+                            <th key={m} className="py-3 px-4 text-right bg-white dark:bg-slate-900">{m}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
+                    {allDepts.map((dept, index) => (
+                        <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                            <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
+                            {months.map(m => {
+                                const score = data.find(p => p.month === m)?.[dept];
+                                return (
+                                    <td key={m} className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
+                                        {score !== undefined ? score.toFixed(2) : '-'}
+                                    </td>
+                                );
+                            })}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
     const themes = {
       rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400' },
@@ -252,6 +419,10 @@ const RiskDashboard = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [data, setData] = useState(null);
+
+    const [portfolioView, setPortfolioView] = useState('table');
+    const [categoryView, setCategoryView] = useState('table');
+    const [deptView, setDeptView] = useState('table');
 
     useEffect(() => {
         axios.get('/api/dashboard/')
@@ -354,12 +525,19 @@ const RiskDashboard = () => {
                         </div>
                     }
                     rightNode={
-                        <Link to="/projects" className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:gap-2 transition-all mr-4 bg-white px-3 py-1.5 rounded-full shadow-sm">
-                            View all <ArrowRight size={14} />
-                        </Link>
+                        <div className="flex items-center gap-3">
+                            <Link to="/projects" className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:gap-2 transition-all mr-1 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-full shadow-sm border border-slate-200/40 dark:border-slate-700/50">
+                                View all <ArrowRight size={14} />
+                            </Link>
+                            <ViewToggle view={portfolioView} onChange={setPortfolioView} />
+                        </div>
                     }
                 >
-                    <PortfolioStackedBar data={data.portfolio_summary} />
+                    {portfolioView === 'graph' ? (
+                        <PortfolioStackedBar data={data.portfolio_summary} />
+                    ) : (
+                        <PortfolioTable data={data.portfolio_summary} />
+                    )}
                 </SectionCard>
 
                 <SectionCard 
@@ -385,8 +563,13 @@ const RiskDashboard = () => {
                             <p className="text-xs font-bold text-slate-400 mt-1">Average risk score by taxonomy category</p>
                         </div>
                     }
+                    rightNode={<ViewToggle view={categoryView} onChange={setCategoryView} />}
                 >
-                    <CategoryIntensityChart data={data.category_intensity} />
+                    {categoryView === 'graph' ? (
+                        <CategoryIntensityChart data={data.category_intensity} />
+                    ) : (
+                        <CategoryIntensityTable data={data.category_intensity} />
+                    )}
                 </SectionCard>
 
                 <SectionCard 
@@ -394,11 +577,16 @@ const RiskDashboard = () => {
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">Top 7 most risky departments over last 6 months</p>
+                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
                         </div>
                     }
+                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
                 >
-                    <DeptHistoricalChart data={data.department_historical} />
+                    {deptView === 'graph' ? (
+                        <DeptHistoricalChart data={data.department_historical} />
+                    ) : (
+                        <DeptHistoricalTable data={data.department_historical} />
+                    )}
                 </SectionCard>
             </div>
         </div>

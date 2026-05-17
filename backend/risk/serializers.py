@@ -178,24 +178,39 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     pending_change_count = serializers.SerializerMethodField()
     
     def get_previous_justification(self, obj):
+        project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
+        sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
+        if not project or not sub_risk:
+            return ""
         last_snapshot = RiskSnapshot.objects.filter(
-            project=obj.project, 
-            sub_risk=obj.sub_risk
+            project=project, 
+            sub_risk=sub_risk
         ).order_by('-snapshot_date').first()
         return last_snapshot.justification if last_snapshot else ""
 
     def get_previous_mitigation(self, obj):
+        project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
+        sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
+        if not project or not sub_risk:
+            return ""
         last_snapshot = RiskSnapshot.objects.filter(
-            project=obj.project, 
-            sub_risk=obj.sub_risk
+            project=project, 
+            sub_risk=sub_risk
         ).order_by('-snapshot_date').first()
         return last_snapshot.mitigation_action if last_snapshot else ""
 
     def get_cross_function_department_names(self, obj):
-        return [dept.name for dept in obj.cross_function_departments.all()]
+        if hasattr(obj, 'cross_function_departments'):
+            return [dept.name for dept in obj.cross_function_departments.all()]
+        if isinstance(obj, dict):
+            depts = obj.get('cross_function_departments', [])
+            return [dept.name if hasattr(dept, 'name') else str(dept) for dept in depts]
+        return []
 
     def get_pending_change_count(self, obj):
-        return obj.change_requests.filter(status='PENDING').count()
+        if hasattr(obj, 'change_requests'):
+            return obj.change_requests.filter(status='PENDING').count()
+        return 0
 
     class Meta:
         model = RiskEntry
@@ -215,24 +230,39 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
     pending_change_count = serializers.SerializerMethodField()
 
     def get_previous_justification(self, obj):
+        project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
+        sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
+        if not project or not sub_risk:
+            return ""
         last_snapshot = RiskSnapshot.objects.filter(
-            project=obj.project, 
-            sub_risk=obj.sub_risk
+            project=project, 
+            sub_risk=sub_risk
         ).order_by('-snapshot_date').first()
         return last_snapshot.justification if last_snapshot else ""
 
     def get_previous_mitigation(self, obj):
+        project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
+        sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
+        if not project or not sub_risk:
+            return ""
         last_snapshot = RiskSnapshot.objects.filter(
-            project=obj.project, 
-            sub_risk=obj.sub_risk
+            project=project, 
+            sub_risk=sub_risk
         ).order_by('-snapshot_date').first()
         return last_snapshot.mitigation_action if last_snapshot else ""
 
     def get_cross_function_department_names(self, obj):
-        return [dept.name for dept in obj.cross_function_departments.all()]
+        if hasattr(obj, 'cross_function_departments'):
+            return [dept.name for dept in obj.cross_function_departments.all()]
+        if isinstance(obj, dict):
+            depts = obj.get('cross_function_departments', [])
+            return [dept.name if hasattr(dept, 'name') else str(dept) for dept in depts]
+        return []
 
     def get_pending_change_count(self, obj):
-        return obj.change_requests.filter(status='PENDING').count()
+        if hasattr(obj, 'change_requests'):
+            return obj.change_requests.filter(status='PENDING').count()
+        return 0
     
     class Meta:
         model = RiskEntry
