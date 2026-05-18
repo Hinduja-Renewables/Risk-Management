@@ -131,7 +131,7 @@ const LoginPage = () => {
             <span className="text-[#15bba1]">nature.</span>
           </h1>
           <p className="text-xl text-blue-100/70 leading-relaxed max-w-lg font-light">
-            Risk Register is the unified enterprise platform to record, assess, and tracks organizational risks and mitigation actions across Hinduja Renewables.
+            Portfolio Risk Register is the unified enterprise platform to record, assess, and tracks organizational risks and mitigation actions across Hinduja Renewables.
           </p>
         </div>
 

@@ -86,9 +86,9 @@ const PortfolioStackedBar = ({ data }) => {
                         }}
                     />
                     <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                    <Bar dataKey="High" stackId="a" fill="#ef4444" radius={[0, 0, 0, 0]} barSize={35} />
+                    <Bar dataKey="Low" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} barSize={35} />
                     <Bar dataKey="Medium" stackId="a" fill="#f59e0b" radius={[0, 0, 0, 0]} barSize={35} />
-                    <Bar dataKey="Low" stackId="a" fill="#10b981" radius={[6, 6, 0, 0]} barSize={35} />
+                    <Bar dataKey="High" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={35} />
                 </BarChart>
             </ResponsiveContainer>
         </div>
