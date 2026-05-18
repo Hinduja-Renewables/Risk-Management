@@ -514,6 +514,26 @@ const RiskDashboard = () => {
                 />
             </div>
 
+            {/* Department Level Risks Curve */}
+            <div className="grid grid-cols-1 gap-8">
+                <SectionCard 
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[600px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
+                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
+                        </div>
+                    }
+                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
+                >
+                    {deptView === 'graph' ? (
+                        <DeptHistoricalChart data={data.department_historical} />
+                    ) : (
+                        <DeptHistoricalTable data={data.department_historical} />
+                    )}
+                </SectionCard>
+            </div>
+
             {/* Portfolio Health & Distribution */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
                 <SectionCard 
@@ -569,23 +589,6 @@ const RiskDashboard = () => {
                         <CategoryIntensityChart data={data.category_intensity} />
                     ) : (
                         <CategoryIntensityTable data={data.category_intensity} />
-                    )}
-                </SectionCard>
-
-                <SectionCard 
-                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[600px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
-                        </div>
-                    }
-                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
-                >
-                    {deptView === 'graph' ? (
-                        <DeptHistoricalChart data={data.department_historical} />
-                    ) : (
-                        <DeptHistoricalTable data={data.department_historical} />
                     )}
                 </SectionCard>
             </div>

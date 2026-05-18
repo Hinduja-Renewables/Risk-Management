@@ -29,11 +29,11 @@ describe('RiskDashboard Component', () => {
     // expect(screen.getByText(/Loading/i)).toBeDefined();
 
     await waitFor(() => {
-      expect(screen.getByText('HINDUJA RENEWABLES - RISK MANAGEMENT DASHBOARD')).toBeDefined();
+      expect(screen.getByText('Enterprise Risk Insights')).toBeDefined();
     });
 
     expect(screen.getByText('Project Alpha')).toBeDefined();
-    expect(screen.getByText('12.5')).toBeDefined();
+    expect(screen.getAllByText('12.5')[0]).toBeDefined();
     expect(screen.getByText('Strategic Risk')).toBeDefined();
   });
 
@@ -47,7 +47,7 @@ describe('RiskDashboard Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Error loading data/i)).toBeDefined();
+      expect(screen.getByText(/Analytics Unavailable/i)).toBeDefined();
     });
   });
 });

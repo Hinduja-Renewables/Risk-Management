@@ -73,10 +73,11 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="project-select" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Project *
             </label>
             <select
+              id="project-select"
               {...register('project', { required: "Project is required" })}
               className={`w-full rounded-lg border bg-slate-50 dark:bg-slate-800 px-3 py-2 text-base outline-none transition-all focus:ring-2 ${errors.project ? 'border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-700 focus:ring-blue-500/20'}`}
             >
@@ -89,10 +90,11 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="risk-title-input" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Risk Title *
             </label>
             <input
+              id="risk-title-input"
               {...register('risk_title', { required: "Title is required" })}
               placeholder="e.g. Budget Overrun"
               className={`w-full rounded-lg border bg-slate-50 dark:bg-slate-800 px-3 py-2 text-base outline-none transition-all focus:ring-2 ${errors.risk_title ? 'border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 dark:border-slate-700 focus:ring-blue-500/20'}`}
@@ -102,10 +104,11 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <label htmlFor="risk-description-textarea" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Description *
           </label>
           <textarea
+            id="risk-description-textarea"
             {...register('description', { required: "Description is required" })}
             rows={3}
             placeholder="Detailed description of the risk..."
@@ -116,10 +119,11 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
 
         <div className="grid gap-5 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <label className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="impact-score-input" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Impact (1-5) *
             </label>
             <input
+              id="impact-score-input"
               type="number"
               {...register('impact_score', { 
                 required: "Required",
@@ -131,10 +135,11 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="probability-score-input" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Probability (1-5) *
             </label>
             <input
+              id="probability-score-input"
               type="number"
               {...register('probability_score', { 
                 required: "Required",

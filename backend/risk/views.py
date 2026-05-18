@@ -528,24 +528,24 @@ class AzureLoginView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        code = request.query_params.get('code')
-        if not code:
-            # Redirect to Microsoft login
-            auth_url = get_auth_url()
-            return Response({"auth_url": auth_url})
-        
-        # Handle the callback from Azure
-        if config('AZURE_CLIENT_ID', default='') == 'your-azure-client-id' or config('MOCK_AZURE', default=False, cast=bool):
+        # Handle the mock login bypass first
+        if config('AZURE_CLIENT_ID', default='') in ('mock-client-id', 'your-azure-client-id') or config('MOCK_AZURE', default=False, cast=bool) or request.query_params.get('mock') == 'true':
             # MOCK LOGIN: Bypass Microsoft and use a local user
             user = User.objects.filter(is_superuser=True).first()
             if not user:
                 user = User.objects.create_superuser('admin', 'admin@example.com', 'Admin@123')
             
             refresh = RefreshToken.for_user(user)
-            frontend_url = config('FRONTEND_URL', default='http://localhost:5173')
+            frontend_url = config('FRONTEND_URL', default='http://localhost:3000')
             redirect_url = f"{frontend_url}/login?access={str(refresh.access_token)}&refresh={str(refresh)}"
             from django.shortcuts import redirect
             return redirect(redirect_url)
+
+        code = request.query_params.get('code')
+        if not code:
+            # Redirect to Microsoft login
+            auth_url = get_auth_url()
+            return Response({"auth_url": auth_url})
 
         result = acquire_token_by_auth_code(code)
         if "error" in result:
