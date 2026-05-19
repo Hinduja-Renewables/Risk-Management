@@ -50,32 +50,47 @@ def notify_admins(title, message, project=None, link=None):
 def notify_overdue_assessments(user):
     today = timezone.now().date()
     projects = Project.objects.filter(assessment_date__lt=today)
-    if not user.is_superuser:
-        projects = projects.filter(assigned_users__user=user)
 
     for project in projects.distinct():
-        exists = InAppNotification.objects.filter(
-            user=user,
-            project=project,
-            title='Assessment overdue',
-            created_at__date=today,
-        ).exists()
-        if exists:
-            continue
-        InAppNotification.objects.create(
-            user=user,
-            project=project,
-            title='Assessment overdue',
-            message=f"Assessment date crossed for {project.code}: {project.assessment_date}.",
-            link=f"/projects/{project.id}/risks",
-        )
-        if user.email:
-            from .email_utils import send_auto_email
-            send_auto_email(
-                f"Assessment overdue: {project.code}",
-                f"The assessment date for {project.name} ({project.code}) crossed on {project.assessment_date}.",
-                [user.email],
+        # Get all departments owning risks in this project
+        risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
+        
+        # Get all departments of users assigned to this project
+        assigned_user_depts = list(project.assigned_users.values_list('department_id', flat=True))
+        
+        # Combine departments (ignore None)
+        dept_ids = set([d for d in (risk_owner_depts + assigned_user_depts) if d is not None])
+        
+        # Find all users in these departments, plus superusers/admins
+        users_to_notify = User.objects.filter(
+            Q(profile__department_id__in=dept_ids) | 
+            Q(is_superuser=True) | 
+            Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])
+        ).distinct()
+
+        for u in users_to_notify:
+            exists = InAppNotification.objects.filter(
+                user=u,
+                project=project,
+                title='Assessment overdue',
+                created_at__date=today,
+            ).exists()
+            if exists:
+                continue
+            InAppNotification.objects.create(
+                user=u,
+                project=project,
+                title='Assessment overdue',
+                message=f"Assessment date crossed for {project.code}: {project.assessment_date}.",
+                link=f"/projects/{project.id}/risks",
             )
+            if u.email:
+                from .email_utils import send_auto_email
+                send_auto_email(
+                    f"Assessment overdue: {project.code}",
+                    f"The assessment date for {project.name} ({project.code}) crossed on {project.assessment_date}.",
+                    [u.email],
+                )
 
 
 def create_audit_log(user, action, module, details, request=None):
@@ -319,7 +334,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             )
             notify_admins(
                 "Department risk pending approval",
-                f"{self.request.user.username} requested a new risk in {project.code}.",
+                f"Department user {self.request.user.username} requested a new risk in project '{project.code}'. There is a pending creation request that requires approval.",
                 project=project,
                 link=f"/projects/{project.id}/risks",
             )
@@ -342,7 +357,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             notify_admins(
                 "Risk change pending approval",
-                f"{self.request.user.username} changed score/comment fields for {risk.sub_risk.name} in {risk.project.code}.",
+                f"Department user {self.request.user.username} updated the score or comment fields for '{risk.sub_risk.name}' in project '{risk.project.code}'. There is a pending change request that requires approval.",
                 project=risk.project,
                 link=f"/projects/{risk.project.id}/risks",
             )

@@ -51,6 +51,23 @@ const AppHeader = () => {
     try {
       const res = await axios.get('/api/in-app-notifications/');
       setNotifications(res.data);
+      const unreadOverdue = res.data.filter(n => !n.is_read && n.title === 'Assessment overdue');
+      if (unreadOverdue.length > 0) {
+        const seenOverdueIds = JSON.parse(sessionStorage.getItem('seen_overdue_ids') || '[]');
+        const newOverdue = unreadOverdue.filter(n => !seenOverdueIds.includes(n.id));
+        if (newOverdue.length > 0) {
+          newOverdue.forEach(n => {
+            pushToast({
+              type: 'error',
+              title: 'Assessment Overdue Alert',
+              message: n.message,
+              duration: 8000
+            });
+            seenOverdueIds.push(n.id);
+          });
+          sessionStorage.setItem('seen_overdue_ids', JSON.stringify(seenOverdueIds));
+        }
+      }
     } catch (err) {
       console.error("Failed to fetch notifications");
     }

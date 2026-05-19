@@ -846,18 +846,25 @@ const ProjectRiskSheet = () => {
                                             <React.Fragment key={cat.id}>
                                                 {catRisks.map((risk, idx) => (
                                                     <tr key={risk.id} className={clsx(
-                                                        "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
+                                                        "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-all group border-b border-slate-50 dark:border-slate-800",
                                                         risk.pending_change_count > 0
-                                                            ? 'bg-amber-50/70 dark:bg-amber-900/10'
+                                                            ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)] transition-all'
                                                             : idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                                     )}>
                                                         <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
                                                             {cat.name}
                                                         </td>
                                                         <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
-                                                            {risk.sub_risk_details.name}
+                                                            <div className="flex flex-col gap-1.5">
+                                                                <span>{risk.sub_risk_details.name}</span>
+                                                                {risk.pending_change_count > 0 && (
+                                                                    <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20 animate-pulse">
+                                                                        <AlertCircle size={10} className="shrink-0" /> Pending Approval
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </td>
-                                                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'description' })}>
+                                                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'description' })}>
                                                             {editingCell?.riskId === risk.id && editingCell?.field === 'description' ? (
                                                                 <textarea 
                                                                     autoFocus 
@@ -868,7 +875,7 @@ const ProjectRiskSheet = () => {
                                                             ) : risk.description}
                                                         </td>
                                                         <>
-                                                                <td className={clsx("py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'likelihood' })}>
+                                                                <td className="py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'likelihood' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
                                                                         <input 
                                                                             type="number" min="1" max="5" autoFocus 
@@ -879,7 +886,7 @@ const ProjectRiskSheet = () => {
                                                                         />
                                                                     ) : risk.likelihood}
                                                                 </td>
-                                                                <td className={clsx("py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'impact' })}>
+                                                                <td className="py-3 px-4 text-center align-top font-bold text-slate-900 dark:text-slate-100 transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'impact' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
                                                                         <input 
                                                                             type="number" min="1" max="5" autoFocus 
@@ -890,7 +897,7 @@ const ProjectRiskSheet = () => {
                                                                         />
                                                                     ) : risk.impact}
                                                                 </td>
-                                                                <td className={clsx("py-3 px-4 text-center align-top font-medium text-slate-500 transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'weightage' })}>
+                                                                <td className="py-3 px-4 text-center align-top font-medium text-slate-500 transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'weightage' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'weightage' ? (
                                                                         <select 
                                                                             autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm"
@@ -923,7 +930,7 @@ const ProjectRiskSheet = () => {
                                                                 </td>
                                                         </>
                                                         {/* Swapped: Owner is now here */}
-                                                        <td className={clsx("py-3 px-4 align-top transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'owner' })}>
+                                                        <td className="py-3 px-4 align-top transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'owner' })}>
                                                             {editingCell?.riskId === risk.id && editingCell?.field === 'owner' ? (
                                                                 <select 
                                                                     autoFocus className="w-full bg-white dark:bg-slate-800 border border-blue-500 rounded-sm text-[11px]"
@@ -946,7 +953,7 @@ const ProjectRiskSheet = () => {
                                                         <td className={clsx(
                                                             "py-3 px-4 text-[11px] leading-normal align-top italic cursor-pointer transition-colors relative group/just",
                                                             !risk.is_justification_acknowledged ? "bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-400 border-l-2 border-amber-500" : "text-slate-500 dark:text-slate-400 hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                        )} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'justification' })}>
+                                                        )} onClick={() => setEditingCell({ riskId: risk.id, field: 'justification' })}>
                                                             {editingCell?.riskId === risk.id && editingCell?.field === 'justification' ? (
                                                                 <textarea 
                                                                     autoFocus 
@@ -974,7 +981,7 @@ const ProjectRiskSheet = () => {
                                                                 </div>
                                                             )}
                                                         </td>
-                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'existing_control' })}>
+                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'existing_control' })}>
                                                             {editingCell?.riskId === risk.id && editingCell?.field === 'existing_control' ? (
                                                                 <textarea 
                                                                     autoFocus 
@@ -984,7 +991,7 @@ const ProjectRiskSheet = () => {
                                                                 />
                                                             ) : risk.existing_control || '-'}
                                                         </td>
-                                                        <td className="py-3 px-4 align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'mitigation_action' })}>
+                                                        <td className="py-3 px-4 align-top cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20 transition-colors" onClick={() => setEditingCell({ riskId: risk.id, field: 'mitigation_action' })}>
                                                             {editingCell?.riskId === risk.id && editingCell?.field === 'mitigation_action' ? (
                                                                 <textarea 
                                                                     autoFocus 
@@ -1021,7 +1028,7 @@ const ProjectRiskSheet = () => {
                                                                 )}
                                                             </div>
                                                         </td>
-                                                        <td className={clsx("py-3 px-4 text-center align-top transition-colors", !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20")} onClick={() => !isDeptLevel && setEditingCell({ riskId: risk.id, field: 'trend' })}>
+                                                        <td className="py-3 px-4 text-center align-top transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'trend' })}>
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'trend' ? (
                                                                         <select 
                                                                             autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm text-[11px]"
@@ -1140,7 +1147,7 @@ const ProjectRiskSheet = () => {
                             {isDeptLevel && editingRisk && (
                                 <div className="flex items-center gap-3 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg">
                                     <AlertCircle size={16} className="text-amber-600 shrink-0" />
-                                    <p className="text-[12px] font-bold text-amber-700 dark:text-amber-400">Department-level access — only Justification, Existing Controls, and Mitigation Action can be edited.</p>
+                                    <p className="text-[12px] font-bold text-amber-700 dark:text-amber-400">Department-level access — modifications to score or comment fields will be sent as a change request for admin approval.</p>
                                 </div>
                             )}
 
@@ -1178,7 +1185,7 @@ const ProjectRiskSheet = () => {
                             
                             <div className="space-y-4">
                                 {/* Fields hidden/disabled for department-level users */}
-                                {(!isDeptLevel || !editingRisk) && (
+                                {true && (
                                     <>
                                         <div>
                                             <label className="field-label">Risk Description</label>
@@ -1279,9 +1286,7 @@ const ProjectRiskSheet = () => {
                                 {/* Editable fields for ALL users (including department-level) ONLY when editing */}
                                 {editingRisk && (
                                     <div className="space-y-4">
-                                        {isDeptLevel && editingRisk && (
-                                            <div className="text-[11px] font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">Editable fields</div>
-                                        )}
+
                                     <div>
                                         <label className="field-label">Justification / Current Assessment</label>
                                         <textarea 

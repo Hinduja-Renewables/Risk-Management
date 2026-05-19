@@ -1,11 +1,123 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Archive, Filter } from 'lucide-react';
+import { useEffect, useMemo, useState, useRef } from 'react';
+import { Archive, Filter, Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import { useToast } from '../contexts/ToastContext';
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
+
+const MonthPicker = ({ value, onChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  const date = value ? new Date(value + '-01') : new Date();
+  const [currentYear, setCurrentYear] = useState(date.getFullYear());
+
+  useEffect(() => {
+    if (value) {
+      const parsedYear = new Date(value + '-01').getFullYear();
+      setCurrentYear(parsedYear);
+    }
+  }, [value]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const months = [
+    { label: 'Jan', value: '01' },
+    { label: 'Feb', value: '02' },
+    { label: 'Mar', value: '03' },
+    { label: 'Apr', value: '04' },
+    { label: 'May', value: '05' },
+    { label: 'Jun', value: '06' },
+    { label: 'Jul', value: '07' },
+    { label: 'Aug', value: '08' },
+    { label: 'Sep', value: '09' },
+    { label: 'Oct', value: '10' },
+    { label: 'Nov', value: '11' },
+    { label: 'Dec', value: '12' },
+  ];
+
+  const handleMonthSelect = (monthVal) => {
+    const formatted = `${currentYear}-${monthVal}`;
+    onChange(formatted);
+    setIsOpen(false);
+  };
+
+  const getDisplayLabel = () => {
+    if (!value) return 'Select Month';
+    const [year, mIndex] = value.split('-');
+    const mName = months[parseInt(mIndex) - 1]?.label || '';
+    return `${mName} ${year}`;
+  };
+
+  const [selectedY, selectedM] = value ? value.split('-') : ['', ''];
+
+  return (
+    <div className="relative inline-block w-full" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-sm font-normal text-slate-700 dark:text-slate-200 min-w-[180px]"
+      >
+        <span className="flex items-center gap-2">
+          <Calendar size={15} className="text-slate-400 dark:text-slate-500" />
+          <span className="font-semibold">{getDisplayLabel()}</span>
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute left-0 mt-2 z-50 w-64 p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl animate-slide-in">
+          <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setCurrentYear(prev => prev - 1)}
+              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
+            >
+              <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
+            </button>
+            <span className="text-sm font-black text-slate-800 dark:text-white">{currentYear}</span>
+            <button
+              type="button"
+              onClick={() => setCurrentYear(prev => prev + 1)}
+              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
+            >
+              <ChevronRight size={16} className="text-slate-600 dark:text-slate-400" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {months.map((m) => {
+              const isSelected = selectedY === currentYear.toString() && selectedM === m.value;
+              return (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => handleMonthSelect(m.value)}
+                  className={`py-2 text-[12px] font-bold rounded-lg transition-all duration-150 ${
+                    isSelected
+                      ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/10'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const HistoricalRepositoryPage = () => {
   const [snapshots, setSnapshots] = useState([]);
@@ -18,17 +130,31 @@ const HistoricalRepositoryPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (month) params.set('month', month);
-      if (project) params.set('project', project);
-      const [historyRes, projectsRes] = await Promise.all([
-        axios.get(`/api/projects/history/?${params.toString()}`),
-        axios.get('/api/projects/'),
-      ]);
-      setSnapshots(historyRes.data);
-      setProjects(projectsRes.data);
+      if (projects.length === 0) {
+        const projRes = await axios.get('/api/projects/');
+        setProjects(projRes.data);
+      }
     } catch (err) {
-      pushToast({ type: 'error', title: 'Error', message: 'Failed to load repository history.' });
+      console.error("Failed to load projects list", err);
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (month && /^\d{4}-\d{2}$/.test(month)) {
+        params.set('month', month);
+      } else if (month) {
+        // If date format is incomplete or invalid, skip API call and clear snapshots
+        setSnapshots([]);
+        setLoading(false);
+        return;
+      }
+      if (project) params.set('project', project);
+
+      const historyRes = await axios.get(`/api/projects/history/?${params.toString()}`);
+      setSnapshots(historyRes.data);
+    } catch (err) {
+      // Gracefully clear snapshots if error (such as a 400 Bad Request) occurs, showing "no data" elegantly
+      setSnapshots([]);
     } finally {
       setLoading(false);
     }
@@ -67,12 +193,12 @@ const HistoricalRepositoryPage = () => {
       <SectionCard
         title="Monthly Data"
         rightNode={<Archive size={16} className="text-slate-400" />}
-        className="border border-slate-200 shadow-sm rounded-md"
+        className="border border-slate-200 shadow-sm rounded-md !overflow-visible min-h-[350px]"
       >
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div>
             <label className="field-label">Month</label>
-            <input type="month" className="field-input min-w-[180px]" value={month} onChange={(e) => setMonth(e.target.value)} />
+            <MonthPicker value={month} onChange={setMonth} />
           </div>
           <div>
             <label className="field-label">Project</label>
