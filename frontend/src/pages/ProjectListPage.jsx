@@ -5,7 +5,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity } from 'lucide-react';
+import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity, Search } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
@@ -14,6 +14,7 @@ const ProjectListPage = () => {
     const [loading, setLoading] = useState(true);
     const [projects, setProjects] = useState([]);
     const [viewMode, setViewMode] = useState('grid');
+    const [searchQuery, setSearchQuery] = useState('');
     const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
@@ -28,6 +29,18 @@ const ProjectListPage = () => {
     });
     const { pushToast } = useToast();
     const { canEdit, getRiskAccess } = useAuth();
+
+    const filteredProjects = projects.filter(project => {
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return true;
+        return (
+            (project.name && project.name.toLowerCase().includes(query)) ||
+            (project.code && project.code.toLowerCase().includes(query)) ||
+            (project.stage && project.stage.toLowerCase().includes(query)) ||
+            (project.location && project.location.toLowerCase().includes(query)) ||
+            (project.technology && project.technology.toLowerCase().includes(query))
+        );
+    });
 
     useEffect(() => {
         fetchProjects();
@@ -235,6 +248,24 @@ const ProjectListPage = () => {
                     subtitle="Manage and monitor risk profiles across the entire asset portfolio"
                     rightNode={
                         <div className="flex items-center gap-4">
+                            <div className="relative w-64">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={16} />
+                                <input
+                                    type="text"
+                                    placeholder="Search projects..."
+                                    className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 pl-9 pr-8 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:focus:border-blue-400 dark:focus:ring-blue-400 transition"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                />
+                                {searchQuery && (
+                                    <button 
+                                        onClick={() => setSearchQuery('')}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                )}
+                            </div>
                             <div className="flex bg-slate-100 p-1 rounded-md shadow-inner">
                                 <button 
                                     onClick={() => setViewMode('grid')}
@@ -258,9 +289,25 @@ const ProjectListPage = () => {
                     }
                 />
 
-                {viewMode === 'grid' ? (
+                {filteredProjects.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center p-16 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 shadow-sm text-center">
+                        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-full text-slate-400 dark:text-slate-500 mb-4">
+                            <Search size={32} />
+                        </div>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">No projects found</h3>
+                        <p className="text-sm text-slate-500 mt-1 max-w-sm">
+                            We couldn't find any projects matching <span className="font-semibold text-slate-700 dark:text-slate-350">"{searchQuery}"</span>. Try adjusting your search query.
+                        </p>
+                        <button 
+                            onClick={() => setSearchQuery('')}
+                            className="mt-5 px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 rounded-md font-bold text-sm transition"
+                        >
+                            Reset Search
+                        </button>
+                    </div>
+                ) : viewMode === 'grid' ? (
                     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {projects.map(project => (
+                        {filteredProjects.map(project => (
                             <div 
                                 key={project.id} 
                                 onClick={(e) => {
@@ -358,7 +405,7 @@ const ProjectListPage = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                    {projects.map(project => (
+                                    {filteredProjects.map(project => (
                                         <tr 
                                             key={project.id} 
                                             onClick={(e) => {
