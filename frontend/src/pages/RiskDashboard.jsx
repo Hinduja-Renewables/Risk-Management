@@ -50,6 +50,7 @@ const PortfolioStackedBar = ({ data }) => {
         .slice(0, 12)
         .map(p => ({
             name: p.name.length > 15 ? p.name.substring(0, 12) + '...' : p.name,
+            'Critical': p.critical_count,
             'High': p.high_count,
             'Medium': p.med_count,
             'Low': p.low_count
@@ -87,8 +88,9 @@ const PortfolioStackedBar = ({ data }) => {
                     />
                     <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
                     <Bar dataKey="Low" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} barSize={35} />
-                    <Bar dataKey="Medium" stackId="a" fill="#f59e0b" radius={[0, 0, 0, 0]} barSize={35} />
-                    <Bar dataKey="High" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={35} />
+                    <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={35} />
+                    <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={35} />
+                    <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={35} />
                 </BarChart>
             </ResponsiveContainer>
         </div>
@@ -109,9 +111,10 @@ const PortfolioTable = ({ data }) => {
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Project Name</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Code</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Stage</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">High</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Medium</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Low</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-amber-500">Medium</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-emerald-500">Low</th>
                         <th className="py-3 px-4 text-right bg-white dark:bg-slate-900">Avg Score</th>
                     </tr>
                 </thead>
@@ -123,14 +126,16 @@ const PortfolioTable = ({ data }) => {
                             </td>
                             <td className="py-3 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{proj.code}</td>
                             <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{proj.stage}</td>
-                            <td className="py-3 px-4 text-center font-bold text-red-500">{proj.high_count}</td>
+                            <td className="py-3 px-4 text-center font-bold text-rose-600">{proj.critical_count}</td>
+                            <td className="py-3 px-4 text-center font-bold text-orange-500">{proj.high_count}</td>
                             <td className="py-3 px-4 text-center font-bold text-amber-500">{proj.med_count}</td>
                             <td className="py-3 px-4 text-center font-bold text-emerald-500">{proj.low_count}</td>
                             <td className="py-3 px-4 text-right">
                                 <span className={clsx(
                                     "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[38px]",
-                                    proj.avg_score >= 15 ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
-                                    proj.avg_score >= 10 ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
+                                    proj.avg_score >= 3.5 ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+                                    proj.avg_score >= 2.8 ? "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400" :
+                                    proj.avg_score >= 2.0 ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
                                     "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
                                 )}>
                                     {proj.avg_score.toFixed(1)}
@@ -220,9 +225,14 @@ const CategoryIntensityChart = ({ data }) => {
                         }}
                     />
                     <Bar dataKey="Score" radius={[0, 6, 6, 0]} maxBarSize={28}>
-                        {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.Score > 3 ? '#ef4444' : entry.Score > 1.5 ? '#f59e0b' : '#10b981'} />
-                        ))}
+                        {chartData.map((entry, index) => {
+                            const val = entry.Score;
+                            let color = '#10b981'; // Green (< 2.0)
+                            if (val >= 3.5) color = '#ef4444'; // Red (>= 3.5)
+                            else if (val >= 2.8) color = '#f97316'; // Orange (>= 2.8)
+                            else if (val >= 2.0) color = '#eab308'; // Yellow (>= 2.0)
+                            return <Cell key={`cell-${index}`} fill={color} />;
+                        })}
                     </Bar>
                 </BarChart>
             </ResponsiveContainer>
@@ -252,7 +262,8 @@ const CategoryIntensityTable = ({ data }) => {
                             <td className="py-4 px-4 text-center font-bold">
                                 <span className={clsx(
                                     "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[70px]",
-                                    cat.intensity === 'High' ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+                                    cat.intensity === 'Critical' ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+                                    cat.intensity === 'High' ? "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400" :
                                     cat.intensity === 'Medium' ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
                                     "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
                                 )}>
@@ -484,14 +495,14 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard 
                     label="Critical Assets" 
-                    value={data.portfolio_summary.filter(p => p.avg_score >= 15).length}
+                    value={data.portfolio_summary.filter(p => p.avg_score >= 3.5).length}
                     sub="Requires Mitigation"
                     icon={ShieldAlert}
                     theme="rose"
                 />
                 <KpiCard 
                     label="Operational Risks" 
-                    value={data.portfolio_summary.reduce((acc, p) => acc + p.high_count, 0)}
+                    value={data.portfolio_summary.reduce((acc, p) => acc + p.critical_count + p.high_count, 0)}
                     sub="Total High Impact"
                     icon={Zap}
                     theme="amber"

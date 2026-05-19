@@ -8,7 +8,7 @@ vi.mock('axios');
 
 const mockDashboardData = {
   portfolio_summary: [
-    { id: 1, name: 'Project Alpha', stage: 'Pipeline', avg_score: 12.5, rating: 'High', high_count: 2, med_count: 5 }
+    { id: 1, name: 'Project Alpha', stage: 'Pipeline', avg_score: 3.6, rating: 'Critical', critical_count: 1, high_count: 2, med_count: 5, low_count: 3 }
   ],
   category_intensity: [
     { name: 'Strategic Risk', avg_score: 2.5, intensity: 'Medium', exposed_projects: 3 }
@@ -33,7 +33,7 @@ describe('RiskDashboard Component', () => {
     });
 
     expect(screen.getByText('Project Alpha')).toBeDefined();
-    expect(screen.getAllByText('12.5')[0]).toBeDefined();
+    expect(screen.getAllByText('3.6')[0]).toBeDefined();
     expect(screen.getByText('Strategic Risk')).toBeDefined();
   });
 

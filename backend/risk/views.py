@@ -811,14 +811,15 @@ class DashboardViewSet(viewsets.ViewSet):
         for p in projects:
             risks = p.risk_entries.all()
             avg_score = risks.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
-            high_count = risks.filter(risk_score__gte=15).count()
-            med_count = risks.filter(risk_score__gte=7, risk_score__lt=15).count()
-            low_count = risks.filter(risk_score__lt=7).count()
+            critical_count = risks.filter(risk_score__gte=3.5).count()
+            high_count = risks.filter(risk_score__gte=2.8, risk_score__lt=3.5).count()
+            med_count = risks.filter(risk_score__gte=2.0, risk_score__lt=2.8).count()
+            low_count = risks.filter(risk_score__lt=2.0).count()
             
             rating = 'Low'
-            if avg_score >= 15: rating = 'Critical'
-            elif avg_score >= 10: rating = 'High'
-            elif avg_score >= 5: rating = 'Medium'
+            if avg_score >= 3.5: rating = 'Critical'
+            elif avg_score >= 2.8: rating = 'High'
+            elif avg_score >= 2.0: rating = 'Medium'
 
             portfolio_summary.append({
                 'id': p.id,
@@ -827,6 +828,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 'stage': p.stage,
                 'avg_score': round(float(avg_score), 1),
                 'rating': rating,
+                'critical_count': critical_count,
                 'high_count': high_count,
                 'med_count': med_count,
                 'low_count': low_count
@@ -843,11 +845,16 @@ class DashboardViewSet(viewsets.ViewSet):
             avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
             exposed_projects = entries.values('project').distinct().count()
             
+            intensity = 'Low'
+            if avg_score >= 3.5: intensity = 'Critical'
+            elif avg_score >= 2.8: intensity = 'High'
+            elif avg_score >= 2.0: intensity = 'Medium'
+
             category_intensity.append({
                 'name': cat.name,
                 'avg_score': round(float(avg_score), 1),
                 'exposed_projects': exposed_projects,
-                'intensity': 'High' if avg_score > 3 else 'Medium' if avg_score > 1.5 else 'Low'
+                'intensity': intensity
             })
 
         # Department Stats
@@ -914,16 +921,15 @@ class DashboardViewSet(viewsets.ViewSet):
                 department_historical.append(point)
 
         # Risk Distribution
+        critical_total = sum(p['critical_count'] for p in portfolio_summary)
         high_total = sum(p['high_count'] for p in portfolio_summary)
         med_total = sum(p['med_count'] for p in portfolio_summary)
-        total_entries = RiskEntry.objects.all()
-        if not user.is_superuser:
-            total_entries = total_entries.filter(project__assigned_users__user=user)
-        low_total = max(0, total_entries.count() - high_total - med_total)
+        low_total = sum(p['low_count'] for p in portfolio_summary)
 
         risk_distribution = [
-            {'name': 'High', 'value': high_total, 'color': '#ef4444'},
-            {'name': 'Medium', 'value': med_total, 'color': '#f59e0b'},
+            {'name': 'Critical', 'value': critical_total, 'color': '#ef4444'},
+            {'name': 'High', 'value': high_total, 'color': '#f97316'},
+            {'name': 'Medium', 'value': med_total, 'color': '#eab308'},
             {'name': 'Low', 'value': low_total, 'color': '#10b981'},
         ]
 
