@@ -116,8 +116,13 @@ class RiskEntry(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
+        # Coerce to correct types to handle any string inputs from JSON payloads or other overrides
+        self.likelihood = int(self.likelihood) if self.likelihood is not None else 1
+        self.impact = int(self.impact) if self.impact is not None else 1
+        self.weightage = float(self.weightage) if self.weightage is not None else 1.0
+
         # Calculation: (L * I * W) / 5
-        self.risk_score = (self.likelihood * self.impact * float(self.weightage)) / 5.0
+        self.risk_score = (self.likelihood * self.impact * self.weightage) / 5.0
         
         # Track justification changes
         if self.pk:

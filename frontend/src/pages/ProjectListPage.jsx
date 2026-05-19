@@ -267,7 +267,14 @@ const ProjectListPage = () => {
                                     if (e.target.closest('button') || e.target.closest('a')) return;
                                     navigate(`/projects/${project.id}/risks`);
                                 }}
-                                className="group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md cursor-pointer"
+                                className={clsx(
+                                    "group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md cursor-pointer border-2",
+                                    project.is_overdue 
+                                        ? "border-red-500 dark:border-red-500/80" 
+                                        : project.has_pending_approvals 
+                                        ? "border-amber-400 dark:border-amber-400/80" 
+                                        : "border-emerald-500 dark:border-emerald-500/80"
+                                )}
                             >
                                 <div className="flex justify-between items-start mb-4">
                                     <div className="flex flex-col overflow-hidden">
@@ -358,7 +365,14 @@ const ProjectListPage = () => {
                                                 if (e.target.closest('button') || e.target.closest('a')) return;
                                                 navigate(`/projects/${project.id}/risks`);
                                             }}
-                                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group cursor-pointer"
+                                            className={clsx(
+                                                "hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group cursor-pointer border-l-4",
+                                                project.is_overdue 
+                                                    ? "border-l-red-500" 
+                                                    : project.has_pending_approvals 
+                                                    ? "border-l-amber-400" 
+                                                    : "border-l-emerald-500"
+                                            )}
                                         >
                                             <td className="py-1.5 px-3 pl-5 font-mono font-bold text-blue-600 dark:text-blue-400">{project.code}</td>
                                             <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-base">{project.name}</td>

@@ -446,6 +446,12 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
 
         payload = dict(change.payload)
+        # Allow overriding/editing payload fields (like likelihood, impact, weightage) in approval request
+        if 'payload' in request.data:
+            payload.update(request.data.get('payload'))
+            change.payload = payload
+            change.save()
+
         cross_departments = payload.pop('cross_function_departments', None)
         if change.request_type == 'CREATE':
             for fk_field in ('project', 'sub_risk', 'owner'):

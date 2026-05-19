@@ -56,6 +56,17 @@ class ProjectAttachmentSerializer(serializers.ModelSerializer):
 
 class ProjectSerializer(serializers.ModelSerializer):
     attachments = ProjectAttachmentSerializer(many=True, read_only=True)
+    is_overdue = serializers.SerializerMethodField()
+    has_pending_approvals = serializers.SerializerMethodField()
+
+    def get_is_overdue(self, obj):
+        from django.utils import timezone
+        if obj.assessment_date:
+            return obj.assessment_date < timezone.now().date()
+        return False
+
+    def get_has_pending_approvals(self, obj):
+        return obj.risk_change_requests.filter(status='PENDING').exists()
     
     class Meta:
         model = Project
@@ -176,6 +187,7 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     previous_justification = serializers.SerializerMethodField()
     previous_mitigation = serializers.SerializerMethodField()
     pending_change_count = serializers.SerializerMethodField()
+    proposed_metrics = serializers.SerializerMethodField()
     
     def get_previous_justification(self, obj):
         project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
@@ -212,6 +224,27 @@ class RiskEntrySerializer(serializers.ModelSerializer):
             return obj.change_requests.filter(status='PENDING').count()
         return 0
 
+    def get_proposed_metrics(self, obj):
+        if hasattr(obj, 'change_requests'):
+            pending_cr = obj.change_requests.filter(status='PENDING', request_type='UPDATE').first()
+            if pending_cr:
+                payload = pending_cr.payload
+                l = payload.get('likelihood')
+                i = payload.get('impact')
+                w = payload.get('weightage')
+                if l is not None or i is not None or w is not None:
+                    final_l = int(l) if l is not None else int(obj.likelihood)
+                    final_i = int(i) if i is not None else int(obj.impact)
+                    final_w = float(w) if w is not None else float(obj.weightage)
+                    final_score = (final_l * final_i * final_w) / 5.0
+                    return {
+                        'likelihood': final_l if l is not None else None,
+                        'impact': final_i if i is not None else None,
+                        'weightage': final_w if w is not None else None,
+                        'risk_score': final_score
+                    }
+        return None
+
     class Meta:
         model = RiskEntry
         fields = '__all__'
@@ -228,6 +261,7 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
     previous_justification = serializers.SerializerMethodField()
     previous_mitigation = serializers.SerializerMethodField()
     pending_change_count = serializers.SerializerMethodField()
+    proposed_metrics = serializers.SerializerMethodField()
 
     def get_previous_justification(self, obj):
         project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
@@ -263,6 +297,27 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
         if hasattr(obj, 'change_requests'):
             return obj.change_requests.filter(status='PENDING').count()
         return 0
+
+    def get_proposed_metrics(self, obj):
+        if hasattr(obj, 'change_requests'):
+            pending_cr = obj.change_requests.filter(status='PENDING', request_type='UPDATE').first()
+            if pending_cr:
+                payload = pending_cr.payload
+                l = payload.get('likelihood')
+                i = payload.get('impact')
+                w = payload.get('weightage')
+                if l is not None or i is not None or w is not None:
+                    final_l = int(l) if l is not None else int(obj.likelihood)
+                    final_i = int(i) if i is not None else int(obj.impact)
+                    final_w = float(w) if w is not None else float(obj.weightage)
+                    final_score = (final_l * final_i * final_w) / 5.0
+                    return {
+                        'likelihood': final_l if l is not None else None,
+                        'impact': final_i if i is not None else None,
+                        'weightage': final_w if w is not None else None,
+                        'risk_score': final_score
+                    }
+        return None
     
     class Meta:
         model = RiskEntry
