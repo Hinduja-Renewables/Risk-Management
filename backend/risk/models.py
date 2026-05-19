@@ -108,6 +108,8 @@ class RiskEntry(models.Model):
     justification = models.TextField(blank=True)
     existing_control = models.TextField(blank=True)
     mitigation_action = models.TextField(blank=True)
+    financial_impact = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    other_impact = models.TextField(blank=True)
     owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
     cross_function_departments = models.ManyToManyField(Department, blank=True, related_name='cross_function_risks')
     owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')
@@ -166,6 +168,8 @@ class RiskSnapshot(models.Model):
     risk_score = models.DecimalField(max_digits=10, decimal_places=2)
     justification = models.TextField(blank=True)
     mitigation_action = models.TextField(blank=True)
+    financial_impact = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    other_impact = models.TextField(blank=True)
     snapshot_date = models.DateField(auto_now_add=True)
 
     def __str__(self):

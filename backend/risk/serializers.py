@@ -232,17 +232,29 @@ class RiskEntrySerializer(serializers.ModelSerializer):
                 l = payload.get('likelihood')
                 i = payload.get('impact')
                 w = payload.get('weightage')
+                fin = payload.get('financial_impact')
+                oth = payload.get('other_impact')
+                
+                res = {}
+                if l is not None:
+                    res['likelihood'] = int(l)
+                if i is not None:
+                    res['impact'] = int(i)
+                if w is not None:
+                    res['weightage'] = float(w)
+                if fin is not None:
+                    res['financial_impact'] = float(fin) if fin != '' else None
+                if oth is not None:
+                    res['other_impact'] = oth
+                
                 if l is not None or i is not None or w is not None:
                     final_l = int(l) if l is not None else int(obj.likelihood)
                     final_i = int(i) if i is not None else int(obj.impact)
                     final_w = float(w) if w is not None else float(obj.weightage)
-                    final_score = (final_l * final_i * final_w) / 5.0
-                    return {
-                        'likelihood': final_l if l is not None else None,
-                        'impact': final_i if i is not None else None,
-                        'weightage': final_w if w is not None else None,
-                        'risk_score': final_score
-                    }
+                    res['risk_score'] = (final_l * final_i * final_w) / 5.0
+                
+                if res:
+                    return res
         return None
 
     class Meta:
@@ -306,17 +318,29 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
                 l = payload.get('likelihood')
                 i = payload.get('impact')
                 w = payload.get('weightage')
+                fin = payload.get('financial_impact')
+                oth = payload.get('other_impact')
+                
+                res = {}
+                if l is not None:
+                    res['likelihood'] = int(l)
+                if i is not None:
+                    res['impact'] = int(i)
+                if w is not None:
+                    res['weightage'] = float(w)
+                if fin is not None:
+                    res['financial_impact'] = float(fin) if fin != '' else None
+                if oth is not None:
+                    res['other_impact'] = oth
+                
                 if l is not None or i is not None or w is not None:
                     final_l = int(l) if l is not None else int(obj.likelihood)
                     final_i = int(i) if i is not None else int(obj.impact)
                     final_w = float(w) if w is not None else float(obj.weightage)
-                    final_score = (final_l * final_i * final_w) / 5.0
-                    return {
-                        'likelihood': final_l if l is not None else None,
-                        'impact': final_i if i is not None else None,
-                        'weightage': final_w if w is not None else None,
-                        'risk_score': final_score
-                    }
+                    res['risk_score'] = (final_l * final_i * final_w) / 5.0
+                
+                if res:
+                    return res
         return None
     
     class Meta:

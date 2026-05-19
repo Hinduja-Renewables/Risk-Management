@@ -189,10 +189,10 @@ const RiskHeatmap = ({ risks }) => {
                 ))}
             </div>
             <div className="flex gap-4 mt-6 text-[10px] font-bold">
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (1-6)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-500 rounded-sm"></div> Medium (7-12)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-red-500 rounded-sm"></div> High (13-19)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-rose-600 rounded-sm"></div> Critical (20-25)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (&lt; 2.0)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-400 rounded-sm"></div> Medium (2.0 - 2.7)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-orange-500 rounded-sm"></div> High (2.8 - 3.4)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-rose-600 rounded-sm"></div> Critical (&gt;= 3.5)</div>
             </div>
 
         </div>
@@ -443,7 +443,9 @@ const ProjectRiskSheet = () => {
             impact: 1,
             weightage: '1.0',
             owner: '',
-            cross_function_departments: []
+            cross_function_departments: [],
+            financial_impact: '',
+            other_impact: ''
         });
         setIsAddModalOpen(true);
     };
@@ -460,7 +462,9 @@ const ProjectRiskSheet = () => {
             existing_control: risk.existing_control,
             mitigation_action: risk.mitigation_action,
             owner: risk.owner,
-            cross_function_departments: risk.cross_function_departments || []
+            cross_function_departments: risk.cross_function_departments || [],
+            financial_impact: risk.financial_impact !== null && risk.financial_impact !== undefined ? risk.financial_impact : '',
+            other_impact: risk.other_impact || ''
         });
     };
 
@@ -510,18 +514,24 @@ const ProjectRiskSheet = () => {
 
     const getScoreBadge = (score) => {
         const s = Number(score);
-        if (s >= 20) return "bg-rose-600 text-white border-rose-700 shadow-sm shadow-rose-200";
-        if (s >= 13) return "bg-red-500 text-white border-red-600 shadow-sm shadow-red-200";
-        if (s >= 7) return "bg-amber-500 text-white border-amber-600 shadow-sm shadow-amber-200";
-        return "bg-emerald-500 text-white border-emerald-600 shadow-sm shadow-emerald-200";
+        if (s >= 3.5) return "bg-rose-600 text-white border-rose-700 shadow-sm shadow-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800";
+        if (s >= 2.8) return "bg-orange-500 text-white border-orange-600 shadow-sm shadow-orange-200 dark:bg-orange-950/40 dark:text-orange-400 dark:border-orange-800";
+        if (s >= 2.0) return "bg-amber-400 text-slate-900 border-amber-500 shadow-sm shadow-amber-100 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800";
+        return "bg-emerald-500 text-white border-emerald-600 shadow-sm shadow-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800";
     };
 
 
     const getTrendIcon = (trend) => {
         switch (trend) {
-            case 'up': return <TrendingUp size={14} className="text-red-500" />;
-            case 'down': return <TrendingDown size={14} className="text-emerald-500" />;
-            default: return <Minus size={14} className="text-slate-400" />;
+            case 'up':
+                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-red-600 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded border border-red-200 dark:border-red-800"><TrendingUp size={11} /> Up</span>;
+            case 'down':
+                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800"><TrendingDown size={11} /> Down</span>;
+            case 'new':
+                return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/20 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">New</span>;
+            case 'stable':
+            default:
+                return <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-50 dark:bg-slate-900/40 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800"><Minus size={11} /> No Progress</span>;
         }
     };
 
@@ -820,6 +830,9 @@ const ProjectRiskSheet = () => {
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Mitigation action
+                                         </th>
+                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-56">
+                                             Quantification of Impact
                                         </th>
                                         <>
                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
@@ -996,7 +1009,7 @@ const ProjectRiskSheet = () => {
                                                                     )}>
                                                                         {risk.proposed_metrics?.risk_score !== undefined && risk.proposed_metrics?.risk_score !== null
                                                                             ? 'Proposed'
-                                                                            : Number(risk.risk_score) >= 20 ? 'Critical' : Number(risk.risk_score) >= 13 ? 'High' : Number(risk.risk_score) >= 7 ? 'Medium' : 'Low'}
+                                                                            : Number(risk.risk_score) >= 3.5 ? 'Critical' : Number(risk.risk_score) >= 2.8 ? 'High' : Number(risk.risk_score) >= 2.0 ? 'Medium' : 'Low'}
                                                                     </span>
                                                                 </td>
                                                         </>
@@ -1045,6 +1058,45 @@ const ProjectRiskSheet = () => {
                                                                 )}
                                                             </div>
                                                         </td>
+                                                         <td className="py-3 px-4 align-top text-[11px] leading-normal">
+                                                             <div className="flex flex-col gap-1">
+                                                                 {/* Financial Impact */}
+                                                                 {risk.proposed_metrics?.financial_impact !== undefined ? (
+                                                                     <div className="flex flex-col">
+                                                                         {risk.proposed_metrics.financial_impact !== null && (
+                                                                             <span className="font-extrabold text-amber-600 dark:text-amber-400">Proposed: INR {risk.proposed_metrics.financial_impact} Cr</span>
+                                                                         )}
+                                                                         {risk.financial_impact !== null && risk.financial_impact !== undefined && (
+                                                                             <span className="text-[10px] text-slate-400 line-through">Current: INR {risk.financial_impact} Cr</span>
+                                                                         )}
+                                                                     </div>
+                                                                 ) : (
+                                                                     risk.financial_impact !== null && risk.financial_impact !== undefined ? (
+                                                                         <span className="font-extrabold text-slate-700 dark:text-slate-300">INR {risk.financial_impact} Cr</span>
+                                                                     ) : null
+                                                                 )}
+
+                                                                 {/* Other Impact */}
+                                                                 {risk.proposed_metrics?.other_impact !== undefined ? (
+                                                                     <div className="flex flex-col">
+                                                                         <p className="font-bold text-amber-600 dark:text-amber-400 italic">Proposed: {risk.proposed_metrics.other_impact || 'Empty'}</p>
+                                                                         {risk.other_impact && (
+                                                                             <p className="text-[10px] text-slate-400 line-through italic">Current: {risk.other_impact}</p>
+                                                                         )}
+                                                                     </div>
+                                                                 ) : (
+                                                                     risk.other_impact ? (
+                                                                         <p className="text-slate-500 dark:text-slate-400 italic font-medium">{risk.other_impact}</p>
+                                                                     ) : null
+                                                                 )}
+
+                                                                 {!risk.financial_impact && !risk.other_impact && 
+                                                                  risk.proposed_metrics?.financial_impact === undefined && 
+                                                                  risk.proposed_metrics?.other_impact === undefined && (
+                                                                     <span className="text-slate-400">-</span>
+                                                                 )}
+                                                             </div>
+                                                         </td>
                                                         {/* Swapped: Cross-Department is now here */}
                                                         <td className="py-3 px-4 align-top">
                                                             <div className="flex flex-wrap gap-1.5">
@@ -1310,10 +1362,37 @@ const ProjectRiskSheet = () => {
                                         )}
                                     </>
                                 )}
+                            </div>
 
-                                {/* Editable fields for ALL users (including department-level) ONLY when editing */}
-                                {editingRisk && (
-                                    <div className="space-y-4">
+                            <div>
+                                <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
+                                        <div>
+                                            <label className="field-label">Financial Impact (INR Crs)</label>
+                                            <input 
+                                                type="number" step="0.01" min="0"
+                                                className="field-input font-bold" 
+                                                value={riskFormData.financial_impact}
+                                                onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
+                                                placeholder="e.g. 5.50"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="field-label">Other Subjective Impact</label>
+                                            <input 
+                                                type="text"
+                                                className="field-input" 
+                                                value={riskFormData.other_impact}
+                                                onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
+                                                placeholder="e.g. Reputation impact"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                            {/* Editable fields for ALL users (including department-level) ONLY when editing */}
+                            {editingRisk && (
+                                <div className="space-y-6">
 
                                     <div>
                                         <label className="field-label">Justification / Current Assessment</label>
@@ -1347,7 +1426,6 @@ const ProjectRiskSheet = () => {
                                     </div>
                                 </div>
                                 )}
-                            </div>
 
                             <div className="flex gap-4 pt-4">
                                 <button type="button" onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="btn-secondary flex-1 py-3">Cancel</button>

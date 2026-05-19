@@ -196,7 +196,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 sub_risk=r.sub_risk,
                 risk_score=r.risk_score,
                 justification=r.justification,
-                mitigation_action=r.mitigation_action
+                mitigation_action=r.mitigation_action,
+                financial_impact=r.financial_impact,
+                other_impact=r.other_impact
             ))
         RiskSnapshot.objects.bulk_create(snapshots)
         create_audit_log(self.request.user, "SNAPSHOT", "Project", f"Captured monthly snapshot for {project.name}", self.request)
@@ -347,20 +349,39 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if get_risk_access_level(self.request.user) == 'department':
             risk = self.get_object()
-            change = RiskChangeRequest.objects.create(
-                project=risk.project,
+            
+            # Find an existing PENDING UPDATE request for this risk entry
+            change = RiskChangeRequest.objects.filter(
                 risk_entry=risk,
-                request_type='UPDATE',
-                payload=self.request.data,
-                requested_by=self.request.user,
-            )
-            create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
-            notify_admins(
-                "Risk change pending approval",
-                f"Department user {self.request.user.username} updated the score or comment fields for '{risk.sub_risk.name}' in project '{risk.project.code}'. There is a pending change request that requires approval.",
-                project=risk.project,
-                link=f"/projects/{risk.project.id}/risks",
-            )
+                status='PENDING',
+                request_type='UPDATE'
+            ).first()
+            
+            if change:
+                # Merge the new request data into the existing payload
+                updated_payload = dict(change.payload or {})
+                for key, val in self.request.data.items():
+                    updated_payload[key] = val
+                change.payload = updated_payload
+                change.requested_by = self.request.user
+                change.created_at = timezone.now()
+                change.save()
+                create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Updated request payload for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+            else:
+                change = RiskChangeRequest.objects.create(
+                    project=risk.project,
+                    risk_entry=risk,
+                    request_type='UPDATE',
+                    payload=self.request.data,
+                    requested_by=self.request.user,
+                )
+                create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                notify_admins(
+                    "Risk change pending approval",
+                    f"Department user {self.request.user.username} updated the score or comment fields for '{risk.sub_risk.name}' in project '{risk.project.code}'. There is a pending change request that requires approval.",
+                    project=risk.project,
+                    link=f"/projects/{risk.project.id}/risks",
+                )
             return change
         risk = serializer.save(updated_by=self.request.user)
         create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
