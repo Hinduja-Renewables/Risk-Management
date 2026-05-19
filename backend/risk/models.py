@@ -94,7 +94,7 @@ class RiskEntry(models.Model):
     TREND_CHOICES = [
         ('up', 'Up'),
         ('down', 'Down'),
-        ('stable', 'Stable'),
+        ('stable', 'No Progress'),
         ('new', 'New'),
     ]
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='risk_entries')
@@ -132,6 +132,28 @@ class RiskEntry(models.Model):
                     self.is_justification_acknowledged = False
             except RiskEntry.DoesNotExist:
                 pass
+
+        # Autofill Trend from past and current data (L, I, W)
+        try:
+            # Query last snapshot for the same project and sub-risk
+            last_snapshot = RiskSnapshot.objects.filter(
+                project=self.project,
+                sub_risk=self.sub_risk
+            ).order_by('-snapshot_date').first()
+            
+            if last_snapshot:
+                prev_score = float(last_snapshot.risk_score)
+                curr_score = float(self.risk_score)
+                if curr_score > prev_score:
+                    self.trend = 'up'
+                elif curr_score < prev_score:
+                    self.trend = 'down'
+                else:
+                    self.trend = 'stable'
+            else:
+                self.trend = 'stable'
+        except Exception:
+            self.trend = 'stable'
         
         super().save(*args, **kwargs)
 

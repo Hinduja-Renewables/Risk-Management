@@ -939,7 +939,17 @@ const ProjectRiskSheet = () => {
                                                                         </span>
                                                                     )}
                                                                 </td>
-                                                                <td className="py-3 px-4 text-center align-top transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'weightage' })}>
+                                                                <td 
+                                                                    className={clsx(
+                                                                        "py-3 px-4 text-center align-top transition-colors",
+                                                                        !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                    )} 
+                                                                    onClick={() => {
+                                                                        if (!isDeptLevel) {
+                                                                            setEditingCell({ riskId: risk.id, field: 'weightage' });
+                                                                        }
+                                                                    }}
+                                                                >
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'weightage' ? (
                                                                         <select 
                                                                             autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-medium"
@@ -1169,10 +1179,11 @@ const ProjectRiskSheet = () => {
                                         <div>
                                             <label className="field-label">Category</label>
                                             <select 
-                                                className="field-input"
+                                                className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
                                                 required
                                                 value={riskFormData.category_id}
                                                 onChange={e => setRiskFormData({...riskFormData, category_id: e.target.value})}
+                                                disabled={isDeptLevel}
                                             >
                                                 <option value="">-- Choose Category --</option>
                                                 {categories.map(cat => (
@@ -1184,11 +1195,12 @@ const ProjectRiskSheet = () => {
                                             <label className="field-label">Sub-Risk</label>
                                             <input 
                                                 type="text"
-                                                className="field-input"
+                                                className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
                                                 required
                                                 placeholder="e.g. Regulatory Change"
                                                 value={riskFormData.sub_risk_name}
                                                 onChange={e => setRiskFormData({...riskFormData, sub_risk_name: e.target.value})}
+                                                disabled={isDeptLevel}
                                             />
                                         </div>
                                     </div>
@@ -1202,20 +1214,21 @@ const ProjectRiskSheet = () => {
                                         <div>
                                             <label className="field-label">Risk Description</label>
                                             <textarea 
-                                                className="field-input" 
+                                                className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500" 
                                                 rows={3}
                                                 value={riskFormData.description}
                                                 onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
                                                 placeholder="Detailed description of the risk event..."
+                                                disabled={isDeptLevel}
                                             />
                                         </div>
-
+                                
                                         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                             <div>
                                                 <label className="field-label">Owner / Department</label>
                                                 <select 
-                                                    className="field-input"
-                                                    disabled={!!editingRisk}
+                                                    className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                    disabled={isDeptLevel || !!editingRisk}
                                                     value={riskFormData.owner || ''}
                                                     onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
                                                 >
@@ -1242,7 +1255,7 @@ const ProjectRiskSheet = () => {
                                                 </select>
                                             </div>
                                         </div>
-
+                                
                                         <div className="grid grid-cols-3 gap-6">
                                             <div>
                                                 <label className="field-label">Likelihood (1-5)</label>
@@ -1265,9 +1278,10 @@ const ProjectRiskSheet = () => {
                                             <div>
                                                 <label className="field-label">Weightage</label>
                                                 <select 
-                                                    className="field-input font-bold"
+                                                    className="field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
                                                     value={riskFormData.weightage}
                                                     onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
+                                                    disabled={isDeptLevel}
                                                 >
                                                     <option value="0.75">0.75 (Low)</option>
                                                     <option value="1.0">1.0 (Standard)</option>
@@ -1281,13 +1295,14 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <label className="field-label">Trend</label>
                                                     <select 
-                                                        className="field-input"
+                                                        className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
                                                         value={riskFormData.trend}
                                                         onChange={e => setRiskFormData({...riskFormData, trend: e.target.value})}
+                                                        disabled={isDeptLevel}
                                                     >
-                                                        <option value="up">Worsening (↑)</option>
-                                                        <option value="stable">Stable (→)</option>
-                                                        <option value="down">Improving (↓)</option>
+                                                        <option value="up">Up (↑)</option>
+                                                        <option value="stable">No Progress (→)</option>
+                                                        <option value="down">Down (↓)</option>
                                                         <option value="new">New Entry</option>
                                                     </select>
                                                 </div>
