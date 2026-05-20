@@ -451,20 +451,30 @@ const ProjectRiskSheet = () => {
     };
 
     const openEditModal = (risk) => {
+        const effectiveLikelihood = risk.proposed_metrics?.likelihood ?? risk.likelihood;
+        const effectiveImpact = risk.proposed_metrics?.impact ?? risk.impact;
+        const effectiveWeightage = risk.proposed_metrics?.weightage ?? risk.weightage;
+        const effectiveFinancialImpact = risk.proposed_metrics?.financial_impact !== undefined
+            ? risk.proposed_metrics.financial_impact
+            : risk.financial_impact;
+        const effectiveOtherImpact = risk.proposed_metrics?.other_impact !== undefined
+            ? risk.proposed_metrics.other_impact
+            : risk.other_impact;
+
         setEditingRisk(risk);
         setRiskFormData({
             description: risk.description,
-            likelihood: risk.likelihood,
-            impact: risk.impact,
-            weightage: risk.weightage,
+            likelihood: effectiveLikelihood,
+            impact: effectiveImpact,
+            weightage: String(effectiveWeightage),
             trend: risk.trend,
             justification: risk.justification,
             existing_control: risk.existing_control,
             mitigation_action: risk.mitigation_action,
             owner: risk.owner,
             cross_function_departments: risk.cross_function_departments || [],
-            financial_impact: risk.financial_impact !== null && risk.financial_impact !== undefined ? risk.financial_impact : '',
-            other_impact: risk.other_impact || ''
+            financial_impact: effectiveFinancialImpact !== null && effectiveFinancialImpact !== undefined ? effectiveFinancialImpact : '',
+            other_impact: effectiveOtherImpact || ''
         });
     };
 
@@ -473,9 +483,11 @@ const ProjectRiskSheet = () => {
             const body = overrides ? { payload: overrides } : {};
             await axios.post(`/api/risk-change-requests/${approvalId}/${action}/`, body);
             pushToast({ type: 'success', title: action === 'approve' ? 'Approved' : 'Rejected', message: 'Approval queue updated.' });
-            fetchData(true);
+            await fetchData(true);
+            return true;
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to update approval.' });
+            return false;
         }
     };
 
@@ -1796,8 +1808,8 @@ const ProjectRiskSheet = () => {
                             <button 
                                 type="button" 
                                 onClick={async () => {
-                                    await handleApproval(selectedApproval.id, 'reject');
-                                    setSelectedApproval(null);
+                                    const ok = await handleApproval(selectedApproval.id, 'reject');
+                                    if (ok) setSelectedApproval(null);
                                 }} 
                                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
                             >
@@ -1806,12 +1818,12 @@ const ProjectRiskSheet = () => {
                             <button 
                                 type="button" 
                                 onClick={async () => {
-                                    await handleApproval(selectedApproval.id, 'approve', {
+                                    const ok = await handleApproval(selectedApproval.id, 'approve', {
                                         likelihood: approvalForm.likelihood,
                                         impact: approvalForm.impact,
                                         weightage: approvalForm.weightage
                                     });
-                                    setSelectedApproval(null);
+                                    if (ok) setSelectedApproval(null);
                                 }} 
                                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none"
                             >
