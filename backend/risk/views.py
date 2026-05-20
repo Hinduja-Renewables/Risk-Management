@@ -143,6 +143,11 @@ class DepartmentViewSet(viewsets.ModelViewSet):
             return [permissions.IsAuthenticated()]
         return [permissions.IsAuthenticated(), HasModuleAccess()]
 
+    def perform_destroy(self, instance):
+        name = instance.name
+        instance.delete()
+        create_audit_log(self.request.user, "DELETE", "Department", f"Deleted department: {name}", self.request)
+
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
     serializer_class = RoleSerializer

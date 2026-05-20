@@ -524,14 +524,14 @@ const ProjectRiskSheet = () => {
     const getTrendIcon = (trend) => {
         switch (trend) {
             case 'up':
-                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-red-600 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded border border-red-200 dark:border-red-800"><TrendingUp size={11} /> Up</span>;
+                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-red-600 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded border border-red-200 dark:border-red-800"><TrendingUp size={11} /> Increasing</span>;
             case 'down':
-                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800"><TrendingDown size={11} /> Down</span>;
+                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800"><TrendingDown size={11} /> Decreasing</span>;
             case 'new':
                 return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/20 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">New</span>;
             case 'stable':
             default:
-                return <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-50 dark:bg-slate-900/40 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800"><Minus size={11} /> No Progress</span>;
+                return <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 dark:bg-amber-950/20 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800"><Minus size={11} /> No Change</span>;
         }
     };
 
@@ -873,9 +873,9 @@ const ProjectRiskSheet = () => {
                                                 {visibleFilters.trend && (
                                                     <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.trend} onChange={e => setFilters({...filters, trend: e.target.value})}>
                                                         <option value="">All</option>
-                                                        <option value="up">Up</option>
-                                                        <option value="stable">Stable</option>
-                                                        <option value="down">Down</option>
+                                                        <option value="up">Increasing</option>
+                                                        <option value="stable">No Change</option>
+                                                        <option value="down">Decreasing</option>
                                                     </select>
                                                 )}
                                             </th>
@@ -1019,7 +1019,7 @@ const ProjectRiskSheet = () => {
                                                                 <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
                                                                     {(risk.owner_name || 'U')[0]}
                                                                 </div>
-                                                                <span className="font-bold text-slate-700 dark:text-slate-300 truncate max-w-[80px] text-[12px]">{risk.owner_name || '-'}</span>
+                                                                <span className="font-bold text-slate-700 dark:text-slate-300 text-[12px] break-words">{risk.owner_name || '-'}</span>
                                                             </div>
                                                         </td>
                                                         <td className={clsx(
@@ -1342,24 +1342,6 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         </div>
 
-                                        {editingRisk && (
-                                            <div>
-                                                <div>
-                                                    <label className="field-label">Trend</label>
-                                                    <select 
-                                                        className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
-                                                        value={riskFormData.trend}
-                                                        onChange={e => setRiskFormData({...riskFormData, trend: e.target.value})}
-                                                        disabled={isDeptLevel}
-                                                    >
-                                                        <option value="up">Up (↑)</option>
-                                                        <option value="stable">No Progress (→)</option>
-                                                        <option value="down">Down (↓)</option>
-                                                        <option value="new">New Entry</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        )}
                                     </>
                                 )}
                             </div>

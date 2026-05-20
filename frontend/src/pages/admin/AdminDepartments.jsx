@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import SectionCard from '../../components/common/SectionCard';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Building2, Edit2, Trash2, X } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { useUi } from '../../contexts/UiContext';
@@ -12,6 +13,8 @@ const AdminDepartments = () => {
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingDept, setEditingDept] = useState(null);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [deptToDelete, setDeptToDelete] = useState(null);
     const [formData, setFormData] = useState({ name: '', description: '' });
     const { pushToast } = useToast();
 
@@ -53,6 +56,19 @@ const AdminDepartments = () => {
             fetchDepartments();
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to save department.' });
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!deptToDelete) return;
+        try {
+            await axios.delete(`/api/departments/${deptToDelete.id}/`);
+            pushToast({ type: 'success', title: 'Deleted', message: 'Department removed successfully.' });
+            setIsDeleteDialogOpen(false);
+            setDeptToDelete(null);
+            fetchDepartments();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to delete department. It may be in use.' });
         }
     };
 
@@ -104,7 +120,14 @@ const AdminDepartments = () => {
                                                 >
                                                     <Edit2 size={14} />
                                                 </button>
-                                                <button className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition">
+                                                <button 
+                                                    onClick={() => {
+                                                        setDeptToDelete(dept);
+                                                        setIsDeleteDialogOpen(true);
+                                                    }}
+                                                    className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                                                    title="Delete Department"
+                                                >
                                                     <Trash2 size={14} />
                                                 </button>
                                             </div>
@@ -157,6 +180,21 @@ const AdminDepartments = () => {
                         </form>
                     </div>
                 </div>
+            )}
+            {isDeleteDialogOpen && (
+                <ConfirmDialog
+                    isOpen={isDeleteDialogOpen}
+                    title="Delete Department"
+                    message={`Are you sure you want to delete the department "${deptToDelete?.name}"? This action cannot be undone and may affect roles or user profiles assigned to this department.`}
+                    confirmText="Delete Department"
+                    cancelText="Cancel"
+                    onConfirm={handleDelete}
+                    onCancel={() => {
+                        setIsDeleteDialogOpen(false);
+                        setDeptToDelete(null);
+                    }}
+                    tone="danger"
+                />
             )}
         </>
     );

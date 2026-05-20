@@ -92,9 +92,9 @@ class SubRisk(models.Model):
 
 class RiskEntry(models.Model):
     TREND_CHOICES = [
-        ('up', 'Up'),
-        ('down', 'Down'),
-        ('stable', 'No Progress'),
+        ('up', 'Increasing'),
+        ('down', 'Decreasing'),
+        ('stable', 'No Change'),
         ('new', 'New'),
     ]
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='risk_entries')
