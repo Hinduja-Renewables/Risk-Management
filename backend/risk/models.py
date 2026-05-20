@@ -153,9 +153,9 @@ class RiskEntry(models.Model):
                 else:
                     self.trend = 'stable'
             else:
-                self.trend = 'stable'
+                self.trend = 'new'
         except Exception:
-            self.trend = 'stable'
+            self.trend = 'new'
         
         super().save(*args, **kwargs)
 

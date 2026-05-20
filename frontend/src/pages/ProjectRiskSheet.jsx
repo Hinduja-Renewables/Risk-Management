@@ -970,7 +970,6 @@ const ProjectRiskSheet = () => {
                                                                             onBlur={(e) => handleInlineSave(risk.id, 'weightage', e.target.value)}
                                                                             onChange={(e) => handleInlineSave(risk.id, 'weightage', e.target.value)}
                                                                         >
-                                                                            <option value="0.75">0.75</option>
                                                                             <option value="1.0">1.0</option>
                                                                             <option value="1.25">1.25</option>
                                                                         </select>
@@ -1335,7 +1334,6 @@ const ProjectRiskSheet = () => {
                                                     onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
                                                     disabled={isDeptLevel}
                                                 >
-                                                    <option value="0.75">0.75 (Low)</option>
                                                     <option value="1.0">1.0 (Standard)</option>
                                                     <option value="1.25">1.25 (High)</option>
                                                 </select>
@@ -1529,7 +1527,6 @@ const ProjectRiskSheet = () => {
                                             value={approvalForm.weightage}
                                             onChange={e => setApprovalForm({ ...approvalForm, weightage: e.target.value })}
                                         >
-                                            <option value="0.75">0.75</option>
                                             <option value="1.0">1.0</option>
                                             <option value="1.25">1.25</option>
                                         </select>
