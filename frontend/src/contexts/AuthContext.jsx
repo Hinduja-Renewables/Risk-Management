@@ -81,6 +81,9 @@ const AuthProvider = ({ children }) => {
     const canView = (moduleName) => {
         if (user?.user?.is_superuser) return true;
         const perm = user?.role_details?.module_permissions?.[moduleName];
+        if (moduleName === 'risks' && typeof perm === 'string') {
+            return perm === 'all' || perm === 'all_view' || perm === 'department' || perm === 'department_view';
+        }
         if (typeof perm === 'object' && perm !== null) {
             return perm.view === true || perm.edit === true;
         }

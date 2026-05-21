@@ -1,4 +1,4 @@
-import { Moon, SunMedium, Bell, X, Check, CheckCircle2 } from 'lucide-react';
+import { Bell, X, Check, CheckCircle2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -33,6 +33,11 @@ const groupNotifications = (items) => {
     }
   });
   return Array.from(groups.values()).sort((a, b) => new Date(b.latest) - new Date(a.latest));
+};
+
+const isRejectionNotification = (item) => {
+  const text = `${item?.title || ''} ${item?.message || ''}`.toLowerCase();
+  return text.includes('reject') || text.includes('rejected');
 };
 
 const AppHeader = () => {
@@ -136,17 +141,6 @@ const AppHeader = () => {
         </div>
 
         <div className="flex items-center gap-2" ref={panelRef}>
-          <Tooltip text={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
-            <button
-              type="button"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500 shadow-sm transition hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800"
-              onClick={toggleDarkMode}
-              aria-label={darkMode ? 'Enable light mode' : 'Enable dark mode'}
-            >
-              {darkMode ? <SunMedium size={16} /> : <Moon size={16} />}
-            </button>
-          </Tooltip>
-
           <div className="relative" ref={notifRef}>
             <Tooltip text="Notifications">
               <button
@@ -193,6 +187,7 @@ const AppHeader = () => {
                       {previewGroups.map(group => {
                         const latest = group.items[0];
                         const unreadInGroup = group.items.filter(n => !n.is_read).length;
+                        const isRejectGroup = group.items.some(isRejectionNotification);
                         return (
                         <div 
                           key={group.key} 
@@ -207,15 +202,26 @@ const AppHeader = () => {
                             }
                           }}
                           className={clsx(
-                            "p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group relative",
+                            "p-3 transition-colors group relative",
                             group.link ? "cursor-pointer" : "",
-                            unreadInGroup ? "bg-blue-50/30 dark:bg-blue-500/5" : ""
+                            isRejectGroup
+                              ? "bg-rose-50/70 hover:bg-rose-50 dark:bg-rose-950/20 dark:hover:bg-rose-950/30"
+                              : "hover:bg-slate-50 dark:hover:bg-slate-800/50",
+                            unreadInGroup && !isRejectGroup ? "bg-blue-50/30 dark:bg-blue-500/5" : ""
                           )}
                         >
-                          {unreadInGroup > 0 && <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500" />}
+                          {unreadInGroup > 0 && (
+                            <div className={clsx(
+                              "absolute left-0 top-0 bottom-0 w-0.5",
+                              isRejectGroup ? "bg-rose-500" : "bg-blue-500"
+                            )} />
+                          )}
                           <div className="flex gap-3">
                             <div className="flex-1 min-w-0">
-                              <h4 className="text-[12px] font-bold text-slate-900 dark:text-white mb-0.5">
+                              <h4 className={clsx(
+                                "text-[12px] font-bold mb-0.5",
+                                isRejectGroup ? "text-rose-700 dark:text-rose-300" : "text-slate-900 dark:text-white"
+                              )}>
                                 {latest.project_code ? `${latest.project_code} notifications` : latest.title}
                                 {group.items.length > 1 && (
                                   <span className="ml-1 rounded bg-slate-100 px-1 text-[9px] text-slate-500 dark:bg-slate-800">
@@ -223,7 +229,10 @@ const AppHeader = () => {
                                   </span>
                                 )}
                               </h4>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">{latest.message}</p>
+                              <p className={clsx(
+                                "text-[11px] leading-relaxed line-clamp-2",
+                                isRejectGroup ? "text-rose-700/90 dark:text-rose-300/90" : "text-slate-500 dark:text-slate-400"
+                              )}>{latest.message}</p>
                               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-2">
                                 {new Date(group.latest).toLocaleString()}
                               </p>
@@ -284,7 +293,12 @@ const AppHeader = () => {
                 )}
               </button>
 
-              <ProfileSettingsModal isOpen={profileOpen} onClose={() => setProfileOpen(false)} />
+              <ProfileSettingsModal
+                isOpen={profileOpen}
+                onClose={() => setProfileOpen(false)}
+                darkMode={darkMode}
+                toggleDarkMode={toggleDarkMode}
+              />
             </div>
           ) : null}
         </div>

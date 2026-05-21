@@ -9,7 +9,7 @@ class HasModuleAccess(permissions.BasePermission):
     Permission formats in role.module_permissions:
       - Standard modules: { "dashboard": { "view": true, "edit": true } }
       - Wildcard:         { "all": "edit" }
-      - Risks module:     { "risks": "all" } or { "risks": "department" }
+      - Risks module:     { "risks": "all" } or { "risks": "all_view" } or { "risks": "department" } or { "risks": "department_view" }
     """
     def has_permission(self, request, view):
         if request.user.is_superuser:
@@ -40,11 +40,15 @@ class HasModuleAccess(permissions.BasePermission):
 
             perms = permissions_map.get(module_name, {})
 
-            # Handle the risks module special format: "all" or "department"
+            # Handle the risks module special format.
             if module_name == 'risks':
                 if isinstance(perms, str):
-                    # "all" or "department" — both grant access; row-level filtering is in the ViewSet
-                    return perms in ('all', 'department')
+                    # "all"/"department" allow read+write; "*_view" variants are read-only.
+                    if perms in ('all', 'department'):
+                        return True
+                    if perms in ('all_view', 'department_view'):
+                        return request.method in permissions.SAFE_METHODS
+                    return False
                 # Fallback to standard view/edit dict format
                 if isinstance(perms, dict):
                     if request.method in permissions.SAFE_METHODS:
@@ -101,7 +105,9 @@ def get_risk_access_level(user):
     """
     Returns the risk access level for a user:
       - 'all':        full access to all risks
-      - 'department': access only to risks matching user's department
+      - 'all_view':   access to all risks (read-only)
+      - 'department': access only to risks matching user's department (read/write)
+      - 'department_view': access only to risks matching user's department (read-only)
       - 'none':       no risk access
     Superusers always get 'all'.
     """
@@ -122,7 +128,7 @@ def get_risk_access_level(user):
             return 'all'
 
         risks_perm = perms_map.get('risks', {})
-        if isinstance(risks_perm, str) and risks_perm in ('all', 'department'):
+        if isinstance(risks_perm, str) and risks_perm in ('all', 'all_view', 'department', 'department_view'):
             return risks_perm
 
         # Legacy dict format fallback

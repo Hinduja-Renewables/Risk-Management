@@ -1,4 +1,4 @@
-import { LogOut, Key, Camera } from 'lucide-react';
+import { LogOut, Key, Camera, Moon, SunMedium } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import axios from 'axios';
@@ -11,7 +11,7 @@ const initialsFromName = (name = '') =>
     .map((part) => part[0]?.toUpperCase())
     .join('');
 
-const ProfileSettingsModal = ({ isOpen, onClose }) => {
+const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMode = () => {} }) => {
   const { user, logout, refreshUser } = useAuth();
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwords, setPasswords] = useState({ old: '', new: '', confirm: '' });
@@ -108,6 +108,21 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
       <div className="p-2 space-y-1">
         {/* Option to edit password */}
         <div>
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
+          >
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+              {darkMode ? <SunMedium size={16} /> : <Moon size={16} />}
+            </span>
+            <span className="flex-1 text-[12px] font-bold text-slate-700 dark:text-slate-300">
+              {darkMode ? 'Light Mode' : 'Night Mode'}
+            </span>
+          </button>
+
+          <div className="mx-3 my-1 h-px bg-slate-100 dark:bg-slate-800" />
+
           <button
             type="button"
             onClick={() => setShowPasswordForm(!showPasswordForm)}

@@ -271,6 +271,7 @@ const ProjectRiskSheet = () => {
 
     const riskAccess = getRiskAccess();
     const isDeptLevel = riskAccess === 'department';
+    const canEditRisks = riskAccess === 'all' || riskAccess === 'department';
 
     const handleCaptureSnapshot = async () => {
         if (!window.confirm("Capture monthly snapshot for all risks in this project?")) return;
@@ -576,7 +577,7 @@ const ProjectRiskSheet = () => {
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
                     rightNode={
-                        (riskAccess === 'all' || isDeptLevel) && (
+                        canEditRisks && (
                             <div className="flex items-center gap-3">
                                 {riskAccess === 'all' && (
                                     <button 
@@ -649,7 +650,7 @@ const ProjectRiskSheet = () => {
                 )}
 
                 {/* Project Stats Banner */}
-                {!isDeptLevel && (
+                {riskAccess === 'all' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <KpiCard 
                             label="Current Stage" 
@@ -926,7 +927,13 @@ const ProjectRiskSheet = () => {
                                                             {risk.description}
                                                         </td>
                                                         <>
-                                                                <td className="py-3 px-4 text-center align-top font-bold transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'likelihood' })}>
+                                                                <td
+                                                                    className={clsx(
+                                                                        "py-3 px-4 text-center align-top font-bold transition-colors",
+                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                    )}
+                                                                    onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
+                                                                >
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
                                                                         <input 
                                                                             type="number" min="1" max="5" autoFocus 
@@ -945,7 +952,13 @@ const ProjectRiskSheet = () => {
                                                                         </span>
                                                                     )}
                                                                 </td>
-                                                                <td className="py-3 px-4 text-center align-top font-bold transition-colors cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20" onClick={() => setEditingCell({ riskId: risk.id, field: 'impact' })}>
+                                                                <td
+                                                                    className={clsx(
+                                                                        "py-3 px-4 text-center align-top font-bold transition-colors",
+                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                    )}
+                                                                    onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'impact' })}
+                                                                >
                                                                     {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
                                                                         <input 
                                                                             type="number" min="1" max="5" autoFocus 
@@ -967,10 +980,10 @@ const ProjectRiskSheet = () => {
                                                                 <td 
                                                                     className={clsx(
                                                                         "py-3 px-4 text-center align-top transition-colors",
-                                                                        !isDeptLevel && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                     )} 
                                                                     onClick={() => {
-                                                                        if (!isDeptLevel) {
+                                                                        if (canEditRisks) {
                                                                             setEditingCell({ riskId: risk.id, field: 'weightage' });
                                                                         }
                                                                     }}
@@ -1045,7 +1058,7 @@ const ProjectRiskSheet = () => {
                                                                         {risk.previous_justification}
                                                                     </div>
                                                                 )}
-                                                                {!isDeptLevel && !risk.is_justification_acknowledged && (
+                                                                {canEditRisks && !risk.is_justification_acknowledged && (
                                                                     <button 
                                                                         onClick={(e) => { e.stopPropagation(); handleAcknowledge(risk.id); }}
                                                                         className="absolute right-1 bottom-1 bg-amber-600 text-white text-[8px] px-1 rounded opacity-0 group-hover/just:opacity-100 transition-opacity font-bold uppercase"
@@ -1130,13 +1143,15 @@ const ProjectRiskSheet = () => {
                                                         </td>
                                                         <td className="py-3 px-4 text-center align-top pr-5">
                                                             <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                <button 
-                                                                    onClick={() => openEditModal(risk)}
-                                                                    className="p-1 text-slate-400 hover:text-blue-600 transition"
-                                                                >
-                                                                    <Edit2 size={14} />
-                                                                </button>
-                                                                {!isDeptLevel && (
+                                                                {canEditRisks && (
+                                                                    <button 
+                                                                        onClick={() => openEditModal(risk)}
+                                                                        className="p-1 text-slate-400 hover:text-blue-600 transition"
+                                                                    >
+                                                                        <Edit2 size={14} />
+                                                                    </button>
+                                                                )}
+                                                                {riskAccess === 'all' && (
                                                                     <button 
                                                                         onClick={() => handleDeleteRisk(risk.id)}
                                                                         className="p-1 text-slate-400 hover:text-red-600 transition"
@@ -1220,7 +1235,7 @@ const ProjectRiskSheet = () => {
             {(editingRisk || isAddModalOpen) && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
                     <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
-                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
                                 <p className="text-sm text-slate-500 mt-1">{editingRisk ? editingRisk.sub_risk_details.name : 'Select a taxonomy sub-risk to begin'}</p>
@@ -1304,18 +1319,43 @@ const ProjectRiskSheet = () => {
                                             <div>
                                                 <label className="field-label">Cross Function Dependency</label>
                                                 <select
-                                                    multiple
-                                                    className="field-input min-h-[92px]"
-                                                    value={(riskFormData.cross_function_departments || []).map(String)}
-                                                    onChange={e => setRiskFormData({
-                                                        ...riskFormData,
-                                                        cross_function_departments: Array.from(e.target.selectedOptions).map(option => option.value)
-                                                    })}
+                                                    className="field-input"
+                                                    value=""
+                                                    onChange={e => {
+                                                        const selected = e.target.value;
+                                                        if (!selected) return;
+                                                        const existing = (riskFormData.cross_function_departments || []).map(String);
+                                                        if (existing.includes(selected)) return;
+                                                        setRiskFormData({
+                                                            ...riskFormData,
+                                                            cross_function_departments: [...existing, selected]
+                                                        });
+                                                    }}
                                                 >
+                                                    <option value="">-- Select Department --</option>
                                                     {departments.map(d => (
                                                         <option key={d.id} value={d.id}>{d.name}</option>
                                                     ))}
                                                 </select>
+                                                <div className="mt-2 flex flex-wrap gap-2">
+                                                    {(riskFormData.cross_function_departments || []).map((deptId) => {
+                                                        const dept = departments.find(d => String(d.id) === String(deptId));
+                                                        return (
+                                                            <button
+                                                                key={deptId}
+                                                                type="button"
+                                                                onClick={() => setRiskFormData({
+                                                                    ...riskFormData,
+                                                                    cross_function_departments: (riskFormData.cross_function_departments || []).filter(id => String(id) !== String(deptId))
+                                                                })}
+                                                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                                title="Remove department"
+                                                            >
+                                                                {dept?.name || `Dept #${deptId}`} <span className="text-slate-400">x</span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
                                             </div>
                                         </div>
                                 

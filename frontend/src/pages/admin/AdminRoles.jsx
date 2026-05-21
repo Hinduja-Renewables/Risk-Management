@@ -99,7 +99,7 @@ const AdminRoles = () => {
             ...formData,
             permissions: {
                 ...formData.permissions,
-                risks: level  // "all" | "department" | "none"
+                risks: level  // "all" | "all_view" | "department" | "department_view" | "none"
             }
         });
     };
@@ -107,7 +107,9 @@ const AdminRoles = () => {
     const getRisksDisplayBadge = (perms) => {
         const risksPerm = perms?.risks;
         if (risksPerm === 'all') return { label: 'All', color: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' };
+        if (risksPerm === 'all_view') return { label: 'All View', color: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-100 dark:border-cyan-500/20' };
         if (risksPerm === 'department') return { label: 'Dept', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' };
+        if (risksPerm === 'department_view') return { label: 'Dept View', color: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-100 dark:border-cyan-500/20' };
         return null;
     };
 
@@ -273,18 +275,19 @@ const AdminRoles = () => {
                                     <div className="p-5 bg-gradient-to-br from-amber-50/80 to-orange-50/40 dark:from-amber-500/5 dark:to-orange-500/5 rounded-2xl border border-amber-200/60 dark:border-amber-500/20 flex flex-col gap-4 md:col-span-2">
                                         <div className="flex items-center gap-2">
                                             <h4 className="text-sm font-bold text-slate-900 dark:text-white">Risks</h4>
-                                            <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/10 px-1.5 py-0.5 rounded-sm border border-amber-200 dark:border-amber-500/20">Special</span>
+                                            <span className="inline-flex items-center rounded-sm border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold leading-none text-amber-600 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400">Special</span>
                                         </div>
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-2">
-                                            Controls which risk entries users can view and edit on project risk sheets
-                                        </p>
                                         <div className="flex gap-3">
                                             {[
-                                                { value: 'none', label: 'No Access', desc: 'Cannot view risks', color: 'slate' },
-                                                { value: 'department', label: 'Department Level', desc: 'Own department risks only · Edit: Justification, Controls, Mitigation', color: 'amber' },
-                                                { value: 'all', label: 'All Risks', desc: 'Full access to all risk entries', color: 'indigo' },
+                                                { value: 'none', label: 'No Access', color: 'slate' },
+                                                { value: 'department', label: 'Department Level', color: 'amber' },
+                                                { value: 'all', label: 'All Risks', color: 'indigo' },
                                             ].map(opt => {
-                                                const isActive = (formData.permissions.risks || 'none') === opt.value;
+                                                const currentRiskPerm = formData.permissions.risks || 'none';
+                                                const isActive =
+                                                    (opt.value === 'department' && (currentRiskPerm === 'department' || currentRiskPerm === 'department_view')) ||
+                                                    (opt.value === 'all' && (currentRiskPerm === 'all' || currentRiskPerm === 'all_view')) ||
+                                                    (opt.value !== 'department' && currentRiskPerm === opt.value);
                                                 const colors = {
                                                     slate: isActive ? 'bg-slate-600 text-white shadow-lg shadow-slate-600/20 border-slate-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300',
                                                     amber: isActive ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 border-amber-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-amber-300',
@@ -294,7 +297,15 @@ const AdminRoles = () => {
                                                     <button
                                                         key={opt.value}
                                                         type="button"
-                                                        onClick={() => setRisksPermission(opt.value)}
+                                                        onClick={() => {
+                                                            if (opt.value === 'department') {
+                                                                setRisksPermission(currentRiskPerm === 'department_view' ? 'department_view' : 'department');
+                                                            } else if (opt.value === 'all') {
+                                                                setRisksPermission(currentRiskPerm === 'all_view' ? 'all_view' : 'all');
+                                                            } else {
+                                                                setRisksPermission(opt.value);
+                                                            }
+                                                        }}
                                                         className={clsx(
                                                             "flex-1 p-3 rounded-xl border-2 transition-all duration-200 text-left",
                                                             colors[opt.color]
@@ -303,13 +314,28 @@ const AdminRoles = () => {
                                                         <div className={clsx("text-xs font-bold uppercase tracking-tight", isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300')}>
                                                             {opt.label}
                                                         </div>
-                                                        <div className={clsx("text-[10px] mt-1 leading-snug", isActive ? 'text-white/80' : 'text-slate-400')}>
-                                                            {opt.desc}
-                                                        </div>
                                                     </button>
                                                 );
                                             })}
                                         </div>
+                                        <label className="flex items-center gap-2 mt-1 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={['department_view', 'all_view'].includes(formData.permissions.risks || 'none')}
+                                                disabled={!['department', 'department_view', 'all', 'all_view'].includes(formData.permissions.risks || 'none')}
+                                                onChange={(e) => {
+                                                    const current = formData.permissions.risks || 'none';
+                                                    if (current === 'department' || current === 'department_view') {
+                                                        setRisksPermission(e.target.checked ? 'department_view' : 'department');
+                                                        return;
+                                                    }
+                                                    if (current === 'all' || current === 'all_view') {
+                                                        setRisksPermission(e.target.checked ? 'all_view' : 'all');
+                                                    }
+                                                }}
+                                            />
+                                            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">View-only</span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
