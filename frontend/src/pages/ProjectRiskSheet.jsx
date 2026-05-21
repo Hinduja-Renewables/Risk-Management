@@ -218,6 +218,68 @@ const ProjectRiskSheet = () => {
     const [riskView, setRiskView] = useState('table');
     const [viewerUrl, setViewerUrl] = useState(null);
     const [showDetails, setShowDetails] = useState(false);
+    const [showAssessment, setShowAssessment] = useState(false);
+    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+
+    const handleSort = (key) => {
+        let direction = 'asc';
+        if (sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const sortedRisks = React.useMemo(() => {
+        let sortableRisks = [...risks];
+        if (sortConfig.key !== null) {
+            sortableRisks.sort((a, b) => {
+                let aValue, bValue;
+
+                switch (sortConfig.key) {
+                    case 'category':
+                        aValue = a.sub_risk_details?.category_name || '';
+                        bValue = b.sub_risk_details?.category_name || '';
+                        break;
+                    case 'sub_risk':
+                        aValue = a.sub_risk_details?.name || '';
+                        bValue = b.sub_risk_details?.name || '';
+                        break;
+                    case 'owner':
+                        aValue = a.owner_name || '';
+                        bValue = b.owner_name || '';
+                        break;
+                    case 'score':
+                        aValue = Number(a.proposed_metrics?.risk_score ?? a.risk_score);
+                        bValue = Number(b.proposed_metrics?.risk_score ?? b.risk_score);
+                        break;
+                    case 'likelihood':
+                        aValue = Number(a.proposed_metrics?.likelihood ?? a.likelihood);
+                        bValue = Number(b.proposed_metrics?.likelihood ?? b.likelihood);
+                        break;
+                    case 'impact':
+                        aValue = Number(a.proposed_metrics?.impact ?? a.impact);
+                        bValue = Number(b.proposed_metrics?.impact ?? b.impact);
+                        break;
+                    case 'weightage':
+                        aValue = Number(a.proposed_metrics?.weightage ?? a.weightage);
+                        bValue = Number(b.proposed_metrics?.weightage ?? b.weightage);
+                        break;
+                    default:
+                        aValue = a[sortConfig.key] || '';
+                        bValue = b[sortConfig.key] || '';
+                }
+
+                if (aValue < bValue) {
+                    return sortConfig.direction === 'asc' ? -1 : 1;
+                }
+                if (aValue > bValue) {
+                    return sortConfig.direction === 'asc' ? 1 : -1;
+                }
+                return 0;
+            });
+        }
+        return sortableRisks;
+    }, [risks, sortConfig]);
     const [filters, setFilters] = useState({
         category: '',
         likelihood: '',
@@ -492,8 +554,13 @@ const ProjectRiskSheet = () => {
             owner: userDeptId ? String(userDeptId) : '',
             cross_function_departments: [],
             financial_impact: '',
-            other_impact: ''
+            other_impact: '',
+            justification: '',
+            existing_control: '',
+            mitigation_action: ''
         });
+        setShowDetails(true);
+        setShowAssessment(true);
         setIsAddModalOpen(true);
     };
 
@@ -524,6 +591,8 @@ const ProjectRiskSheet = () => {
             financial_impact: effectiveFinancialImpact !== null && effectiveFinancialImpact !== undefined ? effectiveFinancialImpact : '',
             other_impact: effectiveOtherImpact || ''
         });
+        setShowDetails(false);
+        setShowAssessment(false);
     };
 
     const openRiskEditFromCell = (risk) => {
@@ -851,270 +920,230 @@ const ProjectRiskSheet = () => {
                             <table className="w-full text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px]">
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('category')}
+                                        >
                                             <div className="flex items-center gap-1">
                                                 <span>Category</span>
-                                                <button 
-                                                    type="button"
-                                                    onClick={() => setVisibleFilters(prev => ({ ...prev, category: !prev.category }))}
-                                                    className={clsx(
-                                                        "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                        filters.category ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                    )}
-                                                >
-                                                    <Filter size={10} />
-                                                </button>
+                                                {sortConfig.key === 'category' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
+                                                )}
                                             </div>
-                                            {visibleFilters.category && (
-                                                <input type="text" className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1.5 py-0.5 text-[9px] font-normal" placeholder="Filter..." value={filters.category} onChange={e => setFilters({...filters, category: e.target.value})} />
-                                            )}
                                         </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px]">
-                                            Sub-risk
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('sub_risk')}
+                                        >
+                                            <div className="flex items-center gap-1">
+                                                <span>Sub-risk</span>
+                                                {sortConfig.key === 'sub_risk' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
+                                                )}
+                                            </div>
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Risk description
                                         </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32">
-                                                <div className="flex items-center gap-1">
-                                                    <span>Owner</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, owner: !prev.owner }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.owner ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.owner && (
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.owner} onChange={e => setFilters({...filters, owner: e.target.value})}>
-                                                        <option value="">All Owners</option>
-                                                        {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
-                                                    </select>
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('owner')}
+                                        >
+                                            <div className="flex items-center gap-1">
+                                                <span>Owner</span>
+                                                {sortConfig.key === 'owner' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
-                                                <div className="flex items-center gap-1">
-                                                    <span>Cross-Department</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, department: !prev.department }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.department ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.department && (
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.department} onChange={e => setFilters({...filters, department: e.target.value})}>
-                                                        <option value="">All Departments</option>
-                                                        {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
-                                                    </select>
+                                            </div>
+                                        </th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
+                                            Cross-Department
+                                        </th>
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('likelihood')}
+                                        >
+                                            <div className="flex items-center justify-center gap-1">
+                                                <span>L</span>
+                                                {sortConfig.key === 'likelihood' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <span>L</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, likelihood: !prev.likelihood }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.likelihood ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.likelihood && (
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.likelihood} onChange={e => setFilters({...filters, likelihood: e.target.value})}>
-                                                        <option value="">All</option>
-                                                        {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
-                                                    </select>
+                                            </div>
+                                        </th>
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('impact')}
+                                        >
+                                            <div className="flex items-center justify-center gap-1">
+                                                <span>I</span>
+                                                {sortConfig.key === 'impact' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <span>I</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, impact: !prev.impact }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.impact ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.impact && (
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.impact} onChange={e => setFilters({...filters, impact: e.target.value})}>
-                                                        <option value="">All</option>
-                                                        {[1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
-                                                    </select>
+                                            </div>
+                                        </th>
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('weightage')}
+                                        >
+                                            <div className="flex items-center justify-center gap-1">
+                                                <span>W</span>
+                                                {sortConfig.key === 'weightage' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <span>W</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, weightage: !prev.weightage }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.weightage ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.weightage && (
-                                                    <input type="text" className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1.5 py-0.5 text-[9px] font-normal" placeholder="1.0" value={filters.weightage} onChange={e => setFilters({...filters, weightage: e.target.value})} />
+                                            </div>
+                                        </th>
+                                        <th 
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            onClick={() => handleSort('score')}
+                                        >
+                                            <div className="flex items-center justify-center gap-1">
+                                                <span>Score</span>
+                                                {sortConfig.key === 'score' && (
+                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20">Score</th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                                Justification
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                                Existing control
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
-                                                Mitigation action
-                                             </th>
-                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-56">
-                                                 Quantification of Impact
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <span>Trend</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, trend: !prev.trend }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.trend ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.trend && (
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.trend} onChange={e => setFilters({...filters, trend: e.target.value})}>
-                                                        <option value="">All</option>
-                                                        <option value="up">Increasing</option>
-                                                        <option value="stable">No Change</option>
-                                                        <option value="down">Decreasing</option>
-                                                    </select>
-                                                )}
-                                            </th>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
+                                            </div>
+                                        </th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
+                                            Justification
+                                        </th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
+                                            Existing control
+                                        </th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
+                                            Mitigation action
+                                         </th>
+                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-56">
+                                             Quantification of Impact
+                                        </th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
+                                            Trend
+                                        </th>
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {categories.map(cat => {
-                                        const catRisks = getRisksByCategory(cat.id);
-                                        if (catRisks.length === 0) return null;
+                                    {(() => {
+                                        // Group sorted risks by category
+                                        const groupedRisks = {};
+                                        sortedRisks.forEach(risk => {
+                                            const catId = risk.sub_risk_details.category;
+                                            if (!groupedRisks[catId]) groupedRisks[catId] = [];
+                                            
+                                            // Apply filters (optional, since user asked to remove filter buttons, 
+                                            // we might want to keep the logic for future or remove it completely)
+                                            const matchesCategory = filters.category === '' || risk.sub_risk_details.category_name?.toLowerCase().includes(filters.category.toLowerCase());
+                                            const matchesL = filters.likelihood === '' || risk.likelihood.toString() === filters.likelihood;
+                                            const matchesI = filters.impact === '' || risk.impact.toString() === filters.impact;
+                                            const matchesW = filters.weightage === '' || risk.weightage.toString().includes(filters.weightage);
+                                            const departmentIds = [risk.owner?.toString(), ...(risk.cross_function_departments || []).map(String)].filter(Boolean);
+                                            const matchesOwner = filters.owner === '' || risk.owner?.toString() === filters.owner;
+                                            const matchesDepartment = filters.department === '' || departmentIds.includes(filters.department);
+                                            const matchesTrend = filters.trend === '' || risk.trend === filters.trend;
 
-                                        return (
-                                            <React.Fragment key={cat.id}>
-                                                {catRisks.map((risk, idx) => {
-                                                    const hasPendingApproval =
-                                                        (risk.pending_change_count || 0) > 0 ||
-                                                        (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
-                                                    return (
-                                                    <tr key={risk.id} className={clsx(
-                                                        "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-all group border-b border-slate-50 dark:border-slate-800",
-                                                        hasPendingApproval
-                                                            ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)] transition-all'
-                                                            : idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
-                                                    )}>
-                                                        <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
-                                                            {cat.name}
-                                                        </td>
-                                                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
-                                                            <div className="flex flex-col gap-1.5">
-                                                                <span>{risk.sub_risk_details.name}</span>
-                                                                {hasPendingApproval && (
-                                                                    <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20 animate-pulse">
-                                                                        <AlertCircle size={10} className="shrink-0" /> Pending Approval
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
-                                                            {risk.description}
-                                                        </td>
-                                                        {/* Ownership columns now appear before the L/I/W metrics */}
-                                                        <td className="py-3 px-4 align-top">
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                                                                    {(risk.owner_name || 'U')[0]}
-                                                                </div>
-                                                                <span className="font-bold text-slate-700 dark:text-slate-300 text-[12px] break-words">{risk.owner_name || '-'}</span>
-                                                            </div>
-                                                        </td>
-                                                        <td className="py-3 px-4 align-top">
-                                                            <div className="flex flex-wrap gap-1.5">
-                                                                {renderDepartmentNames(risk).length === 0 ? (
-                                                                    <span className="text-[11px] font-bold text-slate-400">-</span>
-                                                                ) : renderDepartmentNames(risk).map((name) => (
-                                                                    <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                                                        {name}
-                                                                    </span>
-                                                                ))}
-                                                                {risk.pending_change_count > 0 && (
-                                                                    <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
-                                                                        Pending
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                                <td
-                                                                    className={clsx(
-                                                                        "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                                    )}
-                                                                    onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
-                                                                >
-                                                                    {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
-                                                                        <input 
-                                                                            type="number" min="1" max="5" autoFocus 
-                                                                            className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
-                                                                            defaultValue={risk.proposed_metrics?.likelihood ?? risk.likelihood}
-                                                                            onBlur={(e) => handleInlineSave(risk, 'likelihood', e.target.value)}
-                                                                            onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'likelihood', e.target.value)}
-                                                                        />
-                                                                    ) : (
-                                                                        <span className={clsx(
-                                                                            risk.proposed_metrics?.likelihood !== undefined && risk.proposed_metrics?.likelihood !== null
-                                                                                ? "text-amber-600 dark:text-amber-400 font-extrabold"
-                                                                                : "text-slate-900 dark:text-slate-100"
-                                                                        )}>
-                                                                            {risk.proposed_metrics?.likelihood ?? risk.likelihood}
+                                            if (matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend) {
+                                                groupedRisks[catId].push(risk);
+                                            }
+                                        });
+
+                                        let globalRowIdx = 0;
+                                        return categories.map(cat => {
+                                            const catRisks = groupedRisks[cat.id] || [];
+                                            if (catRisks.length === 0) return null;
+
+                                            return (
+                                                <React.Fragment key={cat.id}>
+                                                    {catRisks.map((risk) => {
+                                                        const currentRowIdx = globalRowIdx++;
+                                                        const hasPendingApproval =
+                                                            (risk.pending_change_count || 0) > 0 ||
+                                                            (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
+                                                        return (
+                                                        <tr key={risk.id} className={clsx(
+                                                            "hover:bg-blue-50/50 dark:hover:bg-blue-500/10 transition-all group border-b border-slate-50 dark:border-slate-800",
+                                                            hasPendingApproval
+                                                                ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)] transition-all'
+                                                                : currentRowIdx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/40' : 'bg-white dark:bg-slate-900'
+                                                        )}>
+                                                            <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
+                                                                {cat.name}
+                                                            </td>
+                                                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
+                                                                <div className="flex flex-col gap-1.5">
+                                                                    <span>{risk.sub_risk_details.name}</span>
+                                                                    {hasPendingApproval && (
+                                                                        <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20 animate-pulse">
+                                                                            <AlertCircle size={10} className="shrink-0" /> Pending Approval
                                                                         </span>
                                                                     )}
-                                                                </td>
-                                                                <td
-                                                                    className={clsx(
-                                                                        "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
+                                                                {risk.description}
+                                                            </td>
+                                                            <td className="py-3 px-4 align-top">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                                                                        {(risk.owner_name || 'U')[0]}
+                                                                    </div>
+                                                                    <span className="font-bold text-slate-700 dark:text-slate-300 text-[12px] break-words">{risk.owner_name || '-'}</span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-3 px-4 align-top">
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {renderDepartmentNames(risk).length === 0 ? (
+                                                                        <span className="text-[11px] font-bold text-slate-400">-</span>
+                                                                    ) : renderDepartmentNames(risk).map((name) => (
+                                                                        <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                                                            {name}
+                                                                        </span>
+                                                                    ))}
+                                                                    {risk.pending_change_count > 0 && (
+                                                                        <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
+                                                                            Pending
+                                                                        </span>
                                                                     )}
-                                                                    onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'impact' })}
-                                                                >
-                                                                    {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
-                                                                        <input 
-                                                                            type="number" min="1" max="5" autoFocus 
-                                                                            className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
-                                                                            defaultValue={risk.proposed_metrics?.impact ?? risk.impact}
-                                                                            onBlur={(e) => handleInlineSave(risk, 'impact', e.target.value)}
-                                                                            onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'impact', e.target.value)}
+                                                                </div>
+                                                            </td>
+                                                                    <td
+                                                                        className={clsx(
+                                                                            "py-3 px-4 text-center align-top font-bold transition-colors",
+                                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                        )}
+                                                                        onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
+                                                                    >
+                                                                        {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
+                                                                            <input 
+                                                                                type="number" min="1" max="5" autoFocus 
+                                                                                className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
+                                                                                defaultValue={risk.proposed_metrics?.likelihood ?? risk.likelihood}
+                                                                                onBlur={(e) => handleInlineSave(risk, 'likelihood', e.target.value)}
+                                                                                onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'likelihood', e.target.value)}
+                                                                            />
+                                                                        ) : (
+                                                                            <span className={clsx(
+                                                                                risk.proposed_metrics?.likelihood !== undefined && risk.proposed_metrics?.likelihood !== null
+                                                                                    ? "text-amber-600 dark:text-amber-400 font-extrabold"
+                                                                                    : "text-slate-900 dark:text-slate-100"
+                                                                            )}>
+                                                                                {risk.proposed_metrics?.likelihood ?? risk.likelihood}
+                                                                            </span>
+                                                                        )}
+                                                                    </td>
+                                                                    <td
+                                                                        className={clsx(
+                                                                            "py-3 px-4 text-center align-top font-bold transition-colors",
+                                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                        )}
+                                                                        onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'impact' })}
+                                                                    >
+                                                                        {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
+                                                                            <input 
+                                                                                type="number" min="1" max="5" autoFocus 
+                                                                                className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
+                                                                                defaultValue={risk.proposed_metrics?.impact ?? risk.impact}
+                                                                                onBlur={(e) => handleInlineSave(risk, 'impact', e.target.value)}
+                                                                                onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'impact', e.target.value)}
                                                                         />
                                                                     ) : (
                                                                         <span className={clsx(
@@ -1288,9 +1317,10 @@ const ProjectRiskSheet = () => {
                                                         </td>
                                                     </tr>
                                                 )})}
-                                            </React.Fragment>
-                                        );
-                                    })}
+                                                </React.Fragment>
+                                            );
+                                        });
+                                    })()}
                                 </tbody>
                             </table>
                         </div>
@@ -1661,42 +1691,58 @@ const ProjectRiskSheet = () => {
                                 )}
                             </div>
 
-                            {/* Editable fields for ALL users (including department-level) ONLY when editing */}
-                            {editingRisk && (
-                                <div className="space-y-6">
-
-                                    <div>
-                                        <label className="field-label">Justification / Current Assessment</label>
-                                        <textarea 
-                                            className="field-input" 
-                                            rows={2}
-                                            value={riskFormData.justification}
-                                            onChange={e => setRiskFormData({...riskFormData, justification: e.target.value})}
-                                            placeholder="Why was this rating given?"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="field-label">Existing Controls</label>
-                                        <textarea 
-                                            className="field-input" 
-                                            rows={2}
-                                            value={riskFormData.existing_control}
-                                            onChange={e => setRiskFormData({...riskFormData, existing_control: e.target.value})}
-                                            placeholder="What is already in place?"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="field-label">Mitigation Action</label>
-                                        <textarea 
-                                            className="field-input border-blue-200 focus:ring-blue-500/20" 
-                                            rows={2}
-                                            value={riskFormData.mitigation_action}
-                                            onChange={e => setRiskFormData({...riskFormData, mitigation_action: e.target.value})}
-                                            placeholder="What steps are being taken?"
-                                        />
-                                    </div>
+                            <div className="space-y-4">
+                                <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAssessment(!showAssessment)}
+                                        className="w-full flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-2 text-[12px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                            <span>Mitigation & Controls</span>
+                                            {!showAssessment && (
+                                                <span className="text-[10px] text-slate-400 font-medium normal-case">(Justification, Controls, Mitigation)</span>
+                                            )}
+                                        </div>
+                                        {showAssessment ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+                                    </button>
+                                    
+                                    {showAssessment && (
+                                        <div className="p-4 space-y-6 bg-white dark:bg-slate-900 animate-fade-in border-t border-slate-100 dark:border-slate-800">
+                                            <div>
+                                                <label className="field-label">Justification / Current Assessment</label>
+                                                <textarea 
+                                                    className="field-input" 
+                                                    rows={2}
+                                                    value={riskFormData.justification}
+                                                    onChange={e => setRiskFormData({...riskFormData, justification: e.target.value})}
+                                                    placeholder="Why was this rating given?"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Existing Controls</label>
+                                                <textarea 
+                                                    className="field-input" 
+                                                    rows={2}
+                                                    value={riskFormData.existing_control}
+                                                    onChange={e => setRiskFormData({...riskFormData, existing_control: e.target.value})}
+                                                    placeholder="What is already in place?"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Mitigation Action</label>
+                                                <textarea 
+                                                    className="field-input border-blue-200 focus:ring-blue-500/20" 
+                                                    rows={2}
+                                                    value={riskFormData.mitigation_action}
+                                                    onChange={e => setRiskFormData({...riskFormData, mitigation_action: e.target.value})}
+                                                    placeholder="What steps are being taken?"
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
-                                )}
+                            </div>
 
                             <div>
                                 <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
