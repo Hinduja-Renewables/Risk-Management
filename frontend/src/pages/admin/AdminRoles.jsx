@@ -104,6 +104,16 @@ const AdminRoles = () => {
         });
     };
 
+    const setRiskApprovalsPermission = (enabled) => {
+        setFormData({
+            ...formData,
+            permissions: {
+                ...formData.permissions,
+                risk_approvals: enabled ? { view: true, edit: true } : { view: false, edit: false }
+            }
+        });
+    };
+
     const getRisksDisplayBadge = (perms) => {
         const risksPerm = perms?.risks;
         if (risksPerm === 'all') return { label: 'All', color: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' };
@@ -335,6 +345,14 @@ const AdminRoles = () => {
                                                 }}
                                             />
                                             <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">View-only</span>
+                                        </label>
+                                        <label className="flex items-center gap-2 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(formData.permissions.risk_approvals?.view || formData.permissions.risk_approvals?.edit)}
+                                                onChange={(e) => setRiskApprovalsPermission(e.target.checked)}
+                                            />
+                                            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Approvals</span>
                                         </label>
                                     </div>
                                 </div>

@@ -56,6 +56,15 @@ class HasModuleAccess(permissions.BasePermission):
                     return perms.get('edit', False)
                 return False
 
+            if module_name == 'risk_approvals':
+                if isinstance(perms, dict):
+                    if request.method in permissions.SAFE_METHODS:
+                        return perms.get('view', False)
+                    return perms.get('edit', False)
+                if isinstance(perms, str):
+                    return perms in ('view', 'edit')
+                return False
+
             if request.method in permissions.SAFE_METHODS:
                 return perms.get('view', False)
             return perms.get('edit', False)

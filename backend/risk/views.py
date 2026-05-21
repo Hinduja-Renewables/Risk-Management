@@ -451,7 +451,7 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
 class RiskChangeRequestViewSet(viewsets.ModelViewSet):
     serializer_class = RiskChangeRequestSerializer
     permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'risks'
+    module_name = 'risk_approvals'
 
     def get_queryset(self):
         qs = RiskChangeRequest.objects.select_related('project', 'risk_entry', 'requested_by', 'reviewed_by').all()

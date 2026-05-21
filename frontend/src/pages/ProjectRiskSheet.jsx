@@ -201,7 +201,7 @@ const RiskHeatmap = ({ risks }) => {
 
 const ProjectRiskSheet = () => {
     const { id } = useParams();
-    const { canEditColumn, canEdit, getRiskAccess } = useAuth();
+    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, getRiskAccess, getUserDepartmentId } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -293,15 +293,20 @@ const ProjectRiskSheet = () => {
                 axios.get(`/api/risks/?project=${id}`),
                 axios.get('/api/risk-categories/'),
                 axios.get('/api/departments/'),
-                riskAccess === 'all'
+                canViewApprovals()
                     ? axios.get(`/api/risk-change-requests/?project=${id}&status=PENDING`)
                     : Promise.resolve({ data: [] })
             ]);
             setProject(projRes.data);
-            setRisks(riskRes.data);
             setCategories(catRes.data);
             setDepartments(deptRes.data);
-            setPendingApprovals(approvalsRes.data);
+            const pendingRequests = approvalsRes.data || [];
+            setPendingApprovals(pendingRequests);
+            const pendingCreateRisks = pendingRequests
+                .filter((request) => request.request_type === 'CREATE')
+                .map(buildPendingCreateRisk)
+                .filter(Boolean);
+            setRisks([...riskRes.data, ...pendingCreateRisks]);
             if (!silent) setLoading(false);
         } catch (err) {
             console.error("Failed to fetch project data", err);
@@ -436,6 +441,7 @@ const ProjectRiskSheet = () => {
     };
 
     const openAddModal = () => {
+        const userDeptId = getUserDepartmentId();
         setRiskFormData({
             category_id: '',
             sub_risk_name: '',
@@ -443,7 +449,7 @@ const ProjectRiskSheet = () => {
             likelihood: 1,
             impact: 1,
             weightage: '1.0',
-            owner: '',
+            owner: userDeptId ? String(userDeptId) : '',
             cross_function_departments: [],
             financial_impact: '',
             other_impact: ''
@@ -529,6 +535,71 @@ const ProjectRiskSheet = () => {
         return [...new Set(names)];
     };
 
+    const getSubRiskById = (subRiskId) => {
+        if (!subRiskId) return null;
+        for (const cat of categories) {
+            const sub = cat.sub_risks?.find((item) => String(item.id) === String(subRiskId));
+            if (sub) return sub;
+        }
+        return null;
+    };
+
+    const buildPendingCreateRisk = (request) => {
+        const payload = request.payload || {};
+        const subRisk = getSubRiskById(payload.sub_risk);
+        if (!subRisk) return null;
+
+        const ownerDept = departments.find((d) => String(d.id) === String(payload.owner));
+        const crossDeptIds = (payload.cross_function_departments || []).map(String);
+        const crossDeptNames = crossDeptIds
+            .map((deptId) => departments.find((d) => String(d.id) === deptId)?.name)
+            .filter(Boolean);
+
+        const likelihood = payload.likelihood !== undefined ? Number(payload.likelihood) : 1;
+        const impact = payload.impact !== undefined ? Number(payload.impact) : 1;
+        const weightage = payload.weightage !== undefined ? Number(payload.weightage) : 1;
+        const riskScore = (likelihood * impact * weightage) / 5;
+
+        return {
+            id: `pending-create-${request.id}`,
+            request_type: 'CREATE',
+            pending_request_id: request.id,
+            pending_change_count: 1,
+            project: Number(payload.project) || Number(id),
+            sub_risk: subRisk.id,
+            sub_risk_details: {
+                ...subRisk,
+                category_name: categories.find((c) => String(c.id) === String(subRisk.category))?.name,
+            },
+            description: payload.description || '',
+            likelihood,
+            impact,
+            weightage,
+            risk_score: riskScore,
+            trend: 'new',
+            justification: payload.justification || '',
+            existing_control: payload.existing_control || '',
+            mitigation_action: payload.mitigation_action || '',
+            financial_impact: payload.financial_impact !== undefined && payload.financial_impact !== '' ? Number(payload.financial_impact) : null,
+            other_impact: payload.other_impact || '',
+            owner: payload.owner || null,
+            owner_name: ownerDept?.name || '',
+            cross_function_departments: crossDeptIds,
+            cross_function_department_names: crossDeptNames,
+            proposed_metrics: {
+                likelihood,
+                impact,
+                weightage,
+                risk_score: riskScore,
+                ...(payload.financial_impact !== undefined && payload.financial_impact !== '' ? { financial_impact: Number(payload.financial_impact) } : {}),
+                ...(payload.other_impact ? { other_impact: payload.other_impact } : {})
+            },
+            pending_approval: true,
+            created_at: request.created_at,
+            updated_at: request.created_at,
+        };
+    };
+
     const getScoreBadge = (score) => {
         const s = Number(score);
         if (s >= 3.5) return "bg-rose-600 text-white border-rose-700 shadow-sm shadow-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800";
@@ -603,7 +674,7 @@ const ProjectRiskSheet = () => {
                     }
                 />
 
-                {riskAccess === 'all' && pendingApprovals.length > 0 && (
+                {canViewApprovals() && pendingApprovals.length > 0 && (
                     <SectionCard title="Pending Risk Approvals" className="border border-amber-200 bg-amber-50/40 shadow-sm rounded-md">
                         <div className="grid grid-cols-1 gap-3">
                             {pendingApprovals.map((approval) => (
@@ -631,20 +702,24 @@ const ProjectRiskSheet = () => {
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleApproval(approval.id, 'approve')}
-                                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-emerald-700 transition shadow-sm"
-                                            >
-                                                <Check size={14} /> Approve
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleApproval(approval.id, 'reject')}
-                                                className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-2 text-[12px] font-bold text-slate-600 border border-slate-200 hover:bg-slate-50 transition shadow-sm"
-                                            >
-                                                <X size={14} /> Reject
-                                            </button>
+                                            {canEditApprovals() && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleApproval(approval.id, 'approve')}
+                                                        className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-emerald-700 transition shadow-sm"
+                                                    >
+                                                        <Check size={14} /> Approve
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleApproval(approval.id, 'reject')}
+                                                        className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-2 text-[12px] font-bold text-slate-600 border border-slate-200 hover:bg-slate-50 transition shadow-sm"
+                                                    >
+                                                        <X size={14} /> Reject
+                                                    </button>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -907,10 +982,14 @@ const ProjectRiskSheet = () => {
 
                                         return (
                                             <React.Fragment key={cat.id}>
-                                                {catRisks.map((risk, idx) => (
+                                                {catRisks.map((risk, idx) => {
+                                                    const hasPendingApproval =
+                                                        (risk.pending_change_count || 0) > 0 ||
+                                                        (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
+                                                    return (
                                                     <tr key={risk.id} className={clsx(
                                                         "hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-all group border-b border-slate-50 dark:border-slate-800",
-                                                        risk.pending_change_count > 0
+                                                        hasPendingApproval
                                                             ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)] transition-all'
                                                             : idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                                     )}>
@@ -920,7 +999,7 @@ const ProjectRiskSheet = () => {
                                                         <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
                                                             <div className="flex flex-col gap-1.5">
                                                                 <span>{risk.sub_risk_details.name}</span>
-                                                                {risk.pending_change_count > 0 && (
+                                                                {hasPendingApproval && (
                                                                     <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20 animate-pulse">
                                                                         <AlertCircle size={10} className="shrink-0" /> Pending Approval
                                                                     </span>
@@ -1166,7 +1245,7 @@ const ProjectRiskSheet = () => {
                                                             </div>
                                                         </td>
                                                     </tr>
-                                                ))}
+                                                )})}
                                             </React.Fragment>
                                         );
                                     })}
@@ -1265,7 +1344,7 @@ const ProjectRiskSheet = () => {
                                                 required
                                                 value={riskFormData.category_id}
                                                 onChange={e => setRiskFormData({...riskFormData, category_id: e.target.value})}
-                                                disabled={isDeptLevel}
+                                                disabled={false}
                                             >
                                                 <option value="">-- Choose Category --</option>
                                                 {categories.map(cat => (
@@ -1282,7 +1361,7 @@ const ProjectRiskSheet = () => {
                                                 placeholder="e.g. Regulatory Change"
                                                 value={riskFormData.sub_risk_name}
                                                 onChange={e => setRiskFormData({...riskFormData, sub_risk_name: e.target.value})}
-                                                disabled={isDeptLevel}
+                                                disabled={false}
                                             />
                                         </div>
                                     </div>
@@ -1301,7 +1380,7 @@ const ProjectRiskSheet = () => {
                                                 value={riskFormData.description}
                                                 onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
                                                 placeholder="Detailed description of the risk event..."
-                                                disabled={isDeptLevel}
+                                                disabled={false}
                                             />
                                         </div>
                                 
@@ -1310,7 +1389,7 @@ const ProjectRiskSheet = () => {
                                                 <label className="field-label">Owner / Department</label>
                                                 <select 
                                                     className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
-                                                    disabled={isDeptLevel || !!editingRisk}
+                                                    disabled={isDeptLevel && !editingRisk}
                                                     value={riskFormData.owner || ''}
                                                     onChange={e => setRiskFormData({...riskFormData, owner: e.target.value || null})}
                                                 >
@@ -1363,68 +1442,72 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         </div>
                                 
-                                        <div className="grid grid-cols-3 gap-6">
-                                            <div>
-                                                <label className="field-label">Likelihood (1-5)</label>
-                                                <input 
-                                                    type="number" min="1" max="5"
-                                                    className="field-input text-center font-bold" 
-                                                    value={riskFormData.likelihood}
-                                                    onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
-                                                />
+                                        {!(isDeptLevel && !editingRisk) && (
+                                            <div className="grid grid-cols-3 gap-6">
+                                                <div>
+                                                    <label className="field-label">Likelihood (1-5)</label>
+                                                    <input 
+                                                        type="number" min="1" max="5"
+                                                        className="field-input text-center font-bold" 
+                                                        value={riskFormData.likelihood}
+                                                        onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="field-label">Impact (1-5)</label>
+                                                    <input 
+                                                        type="number" min="1" max="5"
+                                                        className="field-input text-center font-bold" 
+                                                        value={riskFormData.impact}
+                                                        onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="field-label">Weightage</label>
+                                                    <select 
+                                                        className="field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                        value={riskFormData.weightage}
+                                                        onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
+                                                        disabled={false}
+                                                    >
+                                                        <option value="1.0">1.0 (Standard)</option>
+                                                        <option value="1.25">1.25 (High)</option>
+                                                    </select>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <label className="field-label">Impact (1-5)</label>
-                                                <input 
-                                                    type="number" min="1" max="5"
-                                                    className="field-input text-center font-bold" 
-                                                    value={riskFormData.impact}
-                                                    onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="field-label">Weightage</label>
-                                                <select 
-                                                    className="field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
-                                                    value={riskFormData.weightage}
-                                                    onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
-                                                    disabled={isDeptLevel}
-                                                >
-                                                    <option value="1.0">1.0 (Standard)</option>
-                                                    <option value="1.25">1.25 (High)</option>
-                                                </select>
-                                            </div>
-                                        </div>
+                                        )}
 
                                     </>
                                 )}
                             </div>
 
-                            <div>
-                                <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
-                                        <div>
-                                            <label className="field-label">Financial Impact (INR Crs)</label>
-                                            <input 
-                                                type="number" step="0.01" min="0"
-                                                className="field-input font-bold" 
-                                                value={riskFormData.financial_impact}
-                                                onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
-                                                placeholder="e.g. 5.50"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="field-label">Other Subjective Impact</label>
-                                            <input 
-                                                type="text"
-                                                className="field-input" 
-                                                value={riskFormData.other_impact}
-                                                onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
-                                                placeholder="e.g. Reputation impact"
-                                            />
+                            {!(isDeptLevel && !editingRisk) && (
+                                <div>
+                                    <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
+                                            <div>
+                                                <label className="field-label">Financial Impact (INR Crs)</label>
+                                                <input 
+                                                    type="number" step="0.01" min="0"
+                                                    className="field-input font-bold" 
+                                                    value={riskFormData.financial_impact}
+                                                    onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
+                                                    placeholder="e.g. 5.50"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="field-label">Other Subjective Impact</label>
+                                                <input 
+                                                    type="text"
+                                                    className="field-input" 
+                                                    value={riskFormData.other_impact}
+                                                    onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
+                                                    placeholder="e.g. Reputation impact"
+                                                />
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
+                            )}
 
                             {/* Editable fields for ALL users (including department-level) ONLY when editing */}
                             {editingRisk && (
@@ -1848,32 +1931,34 @@ const ProjectRiskSheet = () => {
                             )}
                         </div>
 
-                        <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex gap-4">
-                            <button 
-                                type="button" 
-                                onClick={async () => {
-                                    const ok = await handleApproval(selectedApproval.id, 'reject');
-                                    if (ok) setSelectedApproval(null);
-                                }} 
-                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
-                            >
-                                <X size={16} /> Reject Request
-                            </button>
-                            <button 
-                                type="button" 
-                                onClick={async () => {
-                                    const ok = await handleApproval(selectedApproval.id, 'approve', {
-                                        likelihood: approvalForm.likelihood,
-                                        impact: approvalForm.impact,
-                                        weightage: approvalForm.weightage
-                                    });
-                                    if (ok) setSelectedApproval(null);
-                                }} 
-                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none"
-                            >
-                                <Check size={16} /> Approve Request
-                            </button>
-                        </div>
+                        {canEditApprovals() && (
+                            <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex gap-4">
+                                <button 
+                                    type="button" 
+                                    onClick={async () => {
+                                        const ok = await handleApproval(selectedApproval.id, 'reject');
+                                        if (ok) setSelectedApproval(null);
+                                    }} 
+                                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
+                                >
+                                    <X size={16} /> Reject Request
+                                </button>
+                                <button 
+                                    type="button" 
+                                    onClick={async () => {
+                                        const ok = await handleApproval(selectedApproval.id, 'approve', {
+                                            likelihood: approvalForm.likelihood,
+                                            impact: approvalForm.impact,
+                                            weightage: approvalForm.weightage
+                                        });
+                                        if (ok) setSelectedApproval(null);
+                                    }} 
+                                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none"
+                                >
+                                    <Check size={16} /> Approve Request
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

@@ -99,6 +99,9 @@ const AuthProvider = ({ children }) => {
         return perm === 'edit';
     };
 
+    const canViewApprovals = () => canView('risk_approvals');
+    const canEditApprovals = () => canEdit('risk_approvals');
+
     const canEditColumn = (columnName) => {
         if (user?.user?.is_superuser) return true;
         return user?.role_details?.column_permissions?.[columnName] === 'edit';
@@ -125,6 +128,8 @@ const AuthProvider = ({ children }) => {
         refreshUser,
         canView,
         canEdit,
+        canViewApprovals,
+        canEditApprovals,
         canEditColumn,
         getRiskAccess,
         getUserDepartmentId
