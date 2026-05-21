@@ -144,7 +144,7 @@ const AppHeader = () => {
             <span className="block truncate text-[14px] font-black leading-none tracking-normal text-slate-900 dark:text-white">
               Portfolio Risk Register
             </span>
-            <span className="hidden text-[9px] font-black leading-none tracking-widest text-slate-400 sm:block">
+            <span className="hidden text-[9px] font-black leading-none text-slate-400 sm:block">
               Enterprise Risk Management
             </span>
           </div>
@@ -177,7 +177,7 @@ const AppHeader = () => {
               <div className="absolute right-0 mt-2 w-[420px] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in z-50">
                 <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                   <div className="flex items-center gap-2 flex-nowrap whitespace-nowrap overflow-hidden">
-                    <h3 className="font-bold text-slate-900 dark:text-white text-sm uppercase tracking-tight">Notifications</h3>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm tracking-tight">Notifications</h3>
                     {unreadCount > 0 && (
                       <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] font-black px-1.5 py-1 rounded-sm whitespace-nowrap shrink-0">
                         {unreadCount} New
@@ -194,7 +194,7 @@ const AppHeader = () => {
                   {notifications.length === 0 ? (
                     <div className="p-10 text-center text-slate-400 flex flex-col items-center">
                       <CheckCircle2 size={32} className="mb-3 opacity-20" />
-                      <p className="text-[11px] font-bold uppercase tracking-widest">You're all caught up!</p>
+                      <p className="text-[11px] font-bold">You're all caught up!</p>
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
@@ -247,7 +247,7 @@ const AppHeader = () => {
                                 {latest.message}
                               </p>
                               <div className="flex items-center gap-2 mt-2">
-                                <span className="text-[9px] font-black text-slate-300 dark:text-slate-600 uppercase tracking-widest">
+                                <span className="text-[9px] font-black text-slate-300 dark:text-slate-600">
                                   {new Date(group.latest).toLocaleDateString()}
                                 </span>
                                 {unreadInGroup > 0 && (

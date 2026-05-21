@@ -94,10 +94,10 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
             <p className="truncate text-[14px] font-bold text-slate-900 dark:text-white">{displayName}</p>
             <p className="truncate text-[12px] text-slate-500 mb-1">{user?.user?.email || 'No email provided'}</p>
             <div className="flex flex-wrap gap-1">
-              <span className="inline-flex rounded-full bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+              <span className="inline-flex rounded-full bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400">
                 {user?.role_details?.name || 'Staff'}
               </span>
-              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400">
                 {user?.department_details?.name || 'N/A'}
               </span>
             </div>

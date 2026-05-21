@@ -809,7 +809,7 @@ const ProjectRiskSheet = () => {
                                                 <span className="rounded bg-amber-100 px-1.5 py-1 text-[10px] font-black text-amber-700 shrink-0">
                                                     {approval.requested_by_name}
                                                 </span>
-                                                <span className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/30 px-1.5 py-1 rounded tracking-wide uppercase shrink-0">
+                                                <span className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/30 px-1.5 py-1 rounded shrink-0">
                                                     Click to view details
                                                 </span>
                                             </div>
@@ -1186,7 +1186,7 @@ const ProjectRiskSheet = () => {
                                                                         "h-2 w-full rounded-full mt-1.5",
                                                                         risk.proposed_metrics?.risk_score !== undefined && risk.proposed_metrics?.risk_score !== null
                                                                             ? "bg-amber-400 dark:bg-amber-500"
-                                                                            : getScoreBadge(risk.risk_score).split(' ')[0]
+                                                                            : getScoreBadge(risk.risk_score).split('')[0]
                                                                     )} />
                                                                     <span className={clsx(
                                                                         "text-[9px] font-bold mt-1 block",
@@ -1208,14 +1208,14 @@ const ProjectRiskSheet = () => {
                                                                 <span>{risk.justification || '-'}</span>
                                                                 {risk.previous_justification && (
                                                                     <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400">
-                                                                        <span className="font-bold uppercase text-[8px] block mb-0.5">Prev Month:</span>
+                                                                        <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
                                                                         {risk.previous_justification}
                                                                     </div>
                                                                 )}
                                                                 {canEditRisks && !risk.is_justification_acknowledged && (
                                                                     <button 
                                                                         onClick={(e) => { e.stopPropagation(); handleAcknowledge(risk.id); }}
-                                                                        className="absolute right-1 bottom-1 bg-amber-600 text-white text-[8px] px-1 rounded opacity-0 group-hover/just:opacity-100 transition-opacity font-bold uppercase"
+                                                                        className="absolute right-1 bottom-1 bg-amber-600 text-white text-[8px] px-1 rounded opacity-0 group-hover/just:opacity-100 transition-opacity font-bold"
                                                                     >
                                                                         Ack
                                                                     </button>
@@ -1242,7 +1242,7 @@ const ProjectRiskSheet = () => {
                                                                 <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
                                                                 {risk.previous_mitigation && (
                                                                     <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
-                                                                        <span className="font-bold uppercase text-[8px] block mb-0.5">Prev Month:</span>
+                                                                        <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
                                                                         {risk.previous_mitigation}
                                                                     </div>
                                                                 )}
@@ -1390,7 +1390,7 @@ const ProjectRiskSheet = () => {
             {/* Modals moved outside to prevent transform conflicts */}
             {(editingRisk || isAddModalOpen) && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col h-[90vh] max-h-[900px] animate-slide-in">
+                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
                         <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
@@ -1415,7 +1415,7 @@ const ProjectRiskSheet = () => {
                                             onClick={() => setShowDetails(!showDetails)}
                                             className="w-full flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                         >
-                                            <div className="flex items-center gap-2 text-[12px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                            <div className="flex items-center gap-2 text-[12px] font-bold text-slate-700 dark:text-slate-300">
                                                 <span>Risk Taxonomy & Description</span>
                                                 {!showDetails && (
                                                     <span className="text-[10px] text-slate-400 font-medium normal-case">(Category, Sub-Risk, Description)</span>
@@ -1652,7 +1652,7 @@ const ProjectRiskSheet = () => {
                                             onClick={() => setShowAssessment(!showAssessment)}
                                             className="w-full flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                         >
-                                            <div className="flex items-center gap-2 text-[12px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                            <div className="flex items-center gap-2 text-[12px] font-bold text-slate-700 dark:text-slate-300">
                                                 <span>Mitigation & Controls</span>
                                                 {!showAssessment && (
                                                     <span className="text-[10px] text-slate-400 font-medium normal-case">(Justification, Controls, Mitigation)</span>
@@ -1699,7 +1699,7 @@ const ProjectRiskSheet = () => {
                                 </div>
 
                                 <div>
-                                    <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
+                                    <h4 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
                                             <div>
                                                 <label className="field-label">Financial Impact (INR Crs)</label>
@@ -1783,7 +1783,7 @@ const ProjectRiskSheet = () => {
                             <div>
                                 <div className="flex items-center gap-2">
                                     <span className={clsx(
-                                        "px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider",
+                                        "px-2.5 py-0.5 rounded text-[10px] font-black",
                                         selectedApproval.request_type === 'CREATE' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-blue-100 text-blue-800 dark:bg-blue-950/30 dark:text-blue-400'
                                     )}>
                                         {selectedApproval.request_type === 'CREATE' ? 'New Risk Proposal' : 'Risk Update Proposal'}
@@ -1807,10 +1807,10 @@ const ProjectRiskSheet = () => {
                         <div className="p-6 overflow-y-auto space-y-6">
                             {/* Reusable Editable Risk Metrics Section */}
                             <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-lg border border-slate-100 dark:border-slate-800 space-y-4">
-                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Risk Metrics (L, I, W, Score)</h3>
+                                <h3 className="text-xs font-bold text-slate-400">Risk Metrics (L, I, W, Score)</h3>
                                 <div className="grid grid-cols-4 gap-4">
                                     <div>
-                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Likelihood</label>
+                                        <label className="text-[10px] font-bold text-slate-400 block mb-1">Likelihood</label>
                                         <select 
                                             className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"
                                             value={approvalForm.likelihood}
@@ -1825,7 +1825,7 @@ const ProjectRiskSheet = () => {
                                         )}
                                     </div>
                                     <div>
-                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Impact</label>
+                                        <label className="text-[10px] font-bold text-slate-400 block mb-1">Impact</label>
                                         <select 
                                             className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"
                                             value={approvalForm.impact}
@@ -1840,7 +1840,7 @@ const ProjectRiskSheet = () => {
                                         )}
                                     </div>
                                     <div>
-                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Weightage</label>
+                                        <label className="text-[10px] font-bold text-slate-400 block mb-1">Weightage</label>
                                         <select 
                                             className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"
                                             value={approvalForm.weightage}
@@ -1857,7 +1857,7 @@ const ProjectRiskSheet = () => {
                                         )}
                                     </div>
                                     <div>
-                                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Calculated Score</label>
+                                        <label className="text-[10px] font-bold text-slate-400 block mb-1">Calculated Score</label>
                                         <div className="flex flex-col">
                                             <span className={clsx(
                                                 "inline-block px-2.5 py-1.5 rounded-sm font-bold text-[12px] border mt-0.5 w-max",
@@ -1880,13 +1880,13 @@ const ProjectRiskSheet = () => {
                                     {/* Sub-risk and category */}
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Category</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block">Category</span>
                                             <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                                                 {getCategoryNameBySubRisk(selectedApproval.payload.sub_risk) || getCategoryNameBySubRisk(selectedApproval.payload.sub_risk_id) || '-'}
                                             </span>
                                         </div>
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Sub-Risk</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block">Sub-Risk</span>
                                             <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                                                 {getSubRiskName(selectedApproval.payload.sub_risk) || selectedApproval.payload.sub_risk_name}
                                             </span>
@@ -1895,7 +1895,7 @@ const ProjectRiskSheet = () => {
 
                                     {/* Description */}
                                     <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Risk Description</span>
+                                        <span className="text-[10px] font-bold text-slate-400 block mb-1">Risk Description</span>
                                         <p className="text-sm text-slate-700 dark:text-slate-350 bg-slate-50 dark:bg-slate-800/40 p-3 rounded leading-relaxed border border-slate-100 dark:border-slate-800">
                                             {selectedApproval.payload.description || '-'}
                                         </p>
@@ -1904,13 +1904,13 @@ const ProjectRiskSheet = () => {
                                     {/* Ownership */}
                                     <div className="grid grid-cols-2 gap-4 border-t border-slate-100 dark:border-slate-800 pt-3">
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Owner Department</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block">Owner Department</span>
                                             <span className="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded inline-block mt-1">
                                                 {getDeptName(selectedApproval.payload.owner)}
                                             </span>
                                         </div>
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Cross-Function Departments</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block">Cross-Function Departments</span>
                                             <div className="flex flex-wrap gap-1 mt-1">
                                                 {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
                                                     <span className="text-xs text-slate-400 italic">None</span>
@@ -1928,19 +1928,19 @@ const ProjectRiskSheet = () => {
                                     {/* Qualitative controls */}
                                     <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Justification</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block mb-1">Justification</span>
                                             <p className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
                                                 {selectedApproval.payload.justification || '-'}
                                             </p>
                                         </div>
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Existing Controls</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block mb-1">Existing Controls</span>
                                             <p className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
                                                 {selectedApproval.payload.existing_control || '-'}
                                             </p>
                                         </div>
                                         <div>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Mitigation Action</span>
+                                            <span className="text-[10px] font-bold text-slate-400 block mb-1">Mitigation Action</span>
                                             <p className="text-xs text-blue-800 dark:text-blue-300 font-bold bg-blue-50/40 dark:bg-blue-950/10 p-2.5 rounded leading-normal border border-blue-100/30">
                                                 {selectedApproval.payload.mitigation_action || '-'}
                                             </p>
@@ -1958,16 +1958,16 @@ const ProjectRiskSheet = () => {
                                         {/* Description comparison */}
                                         {isFieldEdited('description') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Risk Description
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.description || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
-                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.description || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                 </div>
@@ -1977,16 +1977,16 @@ const ProjectRiskSheet = () => {
                                         {/* Owner / Department comparison */}
                                         {isFieldEdited('owner') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Owner / Department
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{getDeptName(selectedApproval.risk_entry_details?.owner)}</p>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
-                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{getDeptName(selectedApproval.payload.owner)}</p>
                                                     </div>
                                                 </div>
@@ -1996,12 +1996,12 @@ const ProjectRiskSheet = () => {
                                         {/* Cross-function Departments comparison */}
                                         {isFieldEdited('cross_function_departments') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Cross Function Departments
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <div className="flex flex-wrap gap-1 mt-1">
                                                             {(selectedApproval.risk_entry_details?.cross_function_departments || []).length === 0 ? (
                                                                 <span className="text-xs text-slate-400 italic">None</span>
@@ -2015,7 +2015,7 @@ const ProjectRiskSheet = () => {
                                                         </div>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
-                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <div className="flex flex-wrap gap-1 mt-1">
                                                             {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
                                                                 <span className="text-xs text-slate-400 italic">None</span>
@@ -2035,16 +2035,16 @@ const ProjectRiskSheet = () => {
                                         {/* Justification comparison */}
                                         {isFieldEdited('justification') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Justification / Assessment
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.justification || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
-                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.justification || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                 </div>
@@ -2054,16 +2054,16 @@ const ProjectRiskSheet = () => {
                                         {/* Existing Controls comparison */}
                                         {isFieldEdited('existing_control') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Existing Controls
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.existing_control || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
-                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.existing_control || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                 </div>
@@ -2073,16 +2073,16 @@ const ProjectRiskSheet = () => {
                                         {/* Mitigation Action comparison */}
                                         {isFieldEdited('mitigation_action') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Mitigation Action
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.mitigation_action || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                     <div className="p-3 bg-blue-50/30 dark:bg-blue-950/10">
-                                                        <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                 </div>
@@ -2092,16 +2092,16 @@ const ProjectRiskSheet = () => {
                                         {/* Trend comparison */}
                                         {isFieldEdited('trend') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Trend
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
-                                                        <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Current</span>
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.trend || 'new'}</p>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
-                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 uppercase block mb-1">Proposed</span>
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.trend || 'new'}</p>
                                                     </div>
                                                 </div>

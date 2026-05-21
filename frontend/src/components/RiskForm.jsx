@@ -73,7 +73,7 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-1.5">
-            <label htmlFor="project-select" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="project-select" className="text-sm font-bold text-slate-500 dark:text-slate-400">
               Project *
             </label>
             <select
@@ -90,7 +90,7 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="risk-title-input" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="risk-title-input" className="text-sm font-bold text-slate-500 dark:text-slate-400">
               Risk Title *
             </label>
             <input
@@ -104,7 +104,7 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="risk-description-textarea" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <label htmlFor="risk-description-textarea" className="text-sm font-bold text-slate-500 dark:text-slate-400">
             Description *
           </label>
           <textarea
@@ -119,7 +119,7 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
 
         <div className="grid gap-5 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <label htmlFor="impact-score-input" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="impact-score-input" className="text-sm font-bold text-slate-500 dark:text-slate-400">
               Impact (1-5) *
             </label>
             <input
@@ -135,7 +135,7 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="probability-score-input" className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label htmlFor="probability-score-input" className="text-sm font-bold text-slate-500 dark:text-slate-400">
               Probability (1-5) *
             </label>
             <input
@@ -152,7 +152,7 @@ const RiskForm = ({ onSuccess, initialData = null }) => {
 
           <div className="flex flex-col justify-end">
             <div className="rounded-lg bg-slate-100 dark:bg-slate-800 p-2.5 text-center">
-              <p className="text-[11px] font-bold uppercase text-slate-500 tracking-widest">Risk Score</p>
+              <p className="text-[11px] font-bold text-slate-500">Risk Score</p>
               <p className={`text-xl font-black ${riskScore > 15 ? 'text-rose-600' : riskScore > 8 ? 'text-amber-600' : 'text-emerald-600'}`}>
                 {riskScore}
               </p>

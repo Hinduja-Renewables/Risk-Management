@@ -359,7 +359,7 @@ const ExistingEvaluationsPage = () => {
                     <th
                       key={dim.key}
                       colSpan={dim.subDimensions.length}
-                      className="border-b border-r border-enterprise-line px-2 py-2 text-center text-[11px] font-bold uppercase tracking-wider"
+                      className="border-b border-r border-enterprise-line px-2 py-2 text-center text-[11px] font-bold"
                       style={{ 
                         backgroundColor: darkMode ? colors.darkBg : colors.bg, 
                         color: darkMode ? colors.darkText : colors.text 

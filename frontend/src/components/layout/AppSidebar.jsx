@@ -99,7 +99,7 @@ const AppSidebar = () => {
 
         {filteredAdminMenu.length > 0 && (
           <div className="space-y-1">
-            {!sidebarCollapsed && <p className="px-4 text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Settings</p>}
+            {!sidebarCollapsed && <p className="px-4 text-[11px] font-bold text-slate-500 mb-2">Settings</p>}
             {filteredAdminMenu.map(item => {
               const Icon = iconMap[item.icon];
               return (
@@ -137,7 +137,7 @@ const AppSidebar = () => {
         sidebarCollapsed ? "items-center" : "items-start"
       )}>
         <p className={clsx(
-          "text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-tight",
+          "text-[10px] font-bold text-slate-400 dark:text-slate-500 leading-tight",
           sidebarCollapsed && "text-center"
         )}>
           {sidebarCollapsed ? "HR ©" : "All rights reserved © Hinduja Renewables"}

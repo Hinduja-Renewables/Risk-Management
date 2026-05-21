@@ -223,7 +223,7 @@ const MasterDataPage = () => {
                                 <label className="block text-sm font-bold mb-1">Category *</label>
                                 <select 
                                     {...register('category_id', { required: "Category is required" })}
-                                    className="w-full rounded-lg border bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
+                                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
                                 >
                                     <option value="">Select Category</option>
                                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -234,7 +234,7 @@ const MasterDataPage = () => {
                                 <label className="block text-sm font-bold mb-1">Sub Risk Name *</label>
                                 <input 
                                     {...register('sub_risk_name', { required: "Sub Risk Name is required" })}
-                                    className="w-full rounded-lg border bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
+                                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
                                     placeholder="e.g. New Regulation Impact"
                                 />
                                 {errors.sub_risk_name && <p className="text-xs text-rose-500 mt-1">{errors.sub_risk_name.message}</p>}
@@ -244,7 +244,7 @@ const MasterDataPage = () => {
 
                     {editingRisk && (
                         <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-700">
-                            <p className="text-xs text-slate-500 uppercase font-bold tracking-wider mb-1">Editing Sub Risk</p>
+                            <p className="text-xs text-slate-500 font-bold mb-1">Editing Sub Risk</p>
                             <p className="text-sm font-bold">{editingRisk.sub_risk_details?.name}</p>
                         </div>
                     )}
@@ -254,7 +254,7 @@ const MasterDataPage = () => {
                         <textarea 
                             {...register('description', { required: "Description is required" })}
                             rows={3}
-                            className="w-full rounded-lg border bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
                             placeholder="Default description..."
                         />
                         {errors.description && <p className="text-xs text-rose-500 mt-1">{errors.description.message}</p>}
@@ -264,7 +264,7 @@ const MasterDataPage = () => {
                         <label className="block text-sm font-bold mb-1">Owner (Department) *</label>
                         <select 
                             {...register('owner', { required: "Owner is required" })}
-                            className="w-full rounded-lg border bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
                         >
                             <option value="">Select Department</option>
                             {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}

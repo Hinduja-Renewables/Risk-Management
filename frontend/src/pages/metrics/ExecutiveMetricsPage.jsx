@@ -59,7 +59,7 @@ const ProgressRing = ({ percent, size = 120 }) => {
       <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--enfa-border)" strokeWidth="8" opacity="0.2" />
       <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="8" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" transform={`rotate(-90 ${cx} ${cy})`} className="transition-all duration-700" />
       <text x={cx} y={cy + 2} textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-lg font-bold">{percent}%</text>
-      <text x={cx} y={cy + 12} textAnchor="middle" className="fill-slate-400 text-[10px] font-medium uppercase tracking-widest">Complete</text>
+      <text x={cx} y={cy + 12} textAnchor="middle" className="fill-slate-400 text-[10px] font-medium">Complete</text>
     </svg>
   );
 };
@@ -141,7 +141,7 @@ const ExecutiveMetricsPage = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-separate border-spacing-0">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/80 text-xs uppercase font-bold tracking-tight">
+              <tr className="bg-slate-50 dark:bg-slate-800/80 text-xs font-bold tracking-tight">
                 <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-slate-500">Employee</th>
                 <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500">Current Grade</th>
                 <th className="border-b border-slate-100 dark:border-slate-800 px-3 py-2.5 text-center text-slate-500">Suggested Grade</th>

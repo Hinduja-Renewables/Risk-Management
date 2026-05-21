@@ -114,7 +114,7 @@ const AdminNotifications = () => {
                     <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>
-                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs uppercase tracking-tight">
+                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs tracking-tight">
                                     <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
                                     <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800">Event triggers</th>
                                     <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800">Scope</th>

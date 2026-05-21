@@ -177,15 +177,15 @@ const HistoricalRepositoryPage = () => {
       <PageTitleBar title="Historical Repository" subtitle="Monthly archived risk snapshots" />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Projects</p>
+          <p className="text-[11px] font-bold text-slate-400">Projects</p>
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{summary.projects}</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Snapshot Rows</p>
+          <p className="text-[11px] font-bold text-slate-400">Snapshot Rows</p>
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{summary.risks}</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Average Score</p>
+          <p className="text-[11px] font-bold text-slate-400">Average Score</p>
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{summary.avg}</p>
         </div>
       </div>

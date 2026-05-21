@@ -83,7 +83,7 @@ const NotificationsPage = () => {
         ) : grouped.length === 0 ? (
           <div className="p-10 text-center text-slate-400 flex flex-col items-center">
             <CheckCircle2 size={28} className="mb-2 opacity-30" />
-            <p className="text-[12px] font-bold uppercase tracking-widest">No notifications</p>
+            <p className="text-[12px] font-bold">No notifications</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -157,7 +157,7 @@ const NotificationsPage = () => {
                               )}
                             </div>
                             <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">{notification.message}</p>
-                            <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                            <p className="mt-2 text-[10px] font-bold text-slate-400">
                               {new Date(notification.created_at).toLocaleString()}
                             </p>
                           </div>

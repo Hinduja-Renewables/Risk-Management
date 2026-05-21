@@ -107,7 +107,7 @@ const PortfolioTable = ({ data }) => {
         <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Project Name</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Code</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Stage</th>
@@ -247,7 +247,7 @@ const CategoryIntensityTable = ({ data }) => {
         <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Intensity Level</th>
@@ -362,7 +362,7 @@ const DeptHistoricalTable = ({ data }) => {
         <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
                         {months.map(m => (
                             <th key={m} className="py-3 px-4 text-right bg-white dark:bg-slate-900">{m}</th>

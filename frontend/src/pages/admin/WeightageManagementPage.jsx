@@ -346,7 +346,7 @@ const WeightageManagementPage = () => {
           <div className="space-y-8">
             {DIMENSIONS.map((dim) => (
               <div key={dim.key} className="space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                <h4 className="text-xs font-black text-slate-400 flex items-center gap-2">
                   <div className="w-4 h-1 rounded-full" style={{ backgroundColor: dim.colorLight }} />
                   {dim.label}
                 </h4>

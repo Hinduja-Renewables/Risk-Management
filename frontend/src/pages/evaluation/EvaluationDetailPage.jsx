@@ -140,7 +140,7 @@ const EvaluationDetailPage = () => {
         <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
           {/* Total Score */}
           <div className="rounded-xl border border-enterprise-line bg-gradient-to-br from-indigo-50 to-blue-50 p-6 text-center dark:from-indigo-950/30 dark:to-blue-950/20 dark:border-indigo-800">
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted mb-1">Total Score</p>
+            <p className="text-[12px] font-semibold text-enterprise-muted mb-1">Total Score</p>
             <p className="text-[48px] font-bold tracking-tight text-indigo-700 dark:text-indigo-400 leading-none">{totalScore.toFixed(1)}</p>
             <p className="mt-1 text-[12px] text-enterprise-muted">out of 100</p>
             <div className="mt-3 h-2 rounded-full bg-indigo-200/50 dark:bg-indigo-800/30 overflow-hidden">
@@ -254,7 +254,7 @@ const InfoField = ({ label, value, highlight, delta }) => {
 
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-enterprise-muted mb-0.5">{label}</p>
+      <p className="text-[11px] font-semibold text-enterprise-muted mb-0.5">{label}</p>
       <p className={valueClass}>{value || '—'}</p>
     </div>
   );

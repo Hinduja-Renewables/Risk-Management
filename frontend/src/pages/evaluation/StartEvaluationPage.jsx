@@ -82,7 +82,7 @@ const QuestionnairePanel = ({ subKey, isOpen, toggle, customLiterature }) => {
         <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-800 dark:bg-blue-950/20">
           {q.questions?.length > 0 && (
             <div className="mb-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Questions to Consider</p>
+              <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400 mb-1">Questions to Consider</p>
               <ul className="space-y-0.5">
                 {q.questions.map((question, i) => (
                   <li key={i} className="text-[12px] text-slate-600 dark:text-slate-300 flex gap-1.5">
@@ -95,7 +95,7 @@ const QuestionnairePanel = ({ subKey, isOpen, toggle, customLiterature }) => {
           )}
           {q.evidence?.length > 0 && (
             <div className="mb-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Evidence to Collect</p>
+              <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400 mb-1">Evidence to Collect</p>
               <div className="flex flex-wrap gap-1">
                 {q.evidence.map((e, i) => (
                   <span key={i} className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">{e}</span>
@@ -104,7 +104,7 @@ const QuestionnairePanel = ({ subKey, isOpen, toggle, customLiterature }) => {
             </div>
           )}
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 mb-1">Scoring Rubric</p>
+            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400 mb-1">Scoring Rubric</p>
             <div className="space-y-1">
               {q.scoring?.map((s) => (
                 <div key={s.score} className="flex gap-2 text-[12px]">
@@ -162,7 +162,7 @@ const LiveScorePanel = ({ scores, currentGrade, customWeights }) => {
   return (
     <div className="panel sticky top-2">
       <div className="p-4 border-b border-enterprise-line bg-gradient-to-br from-slate-50 to-white dark:from-slate-800 dark:to-slate-900">
-        <p className="text-[12px] font-semibold uppercase tracking-wider text-enterprise-muted mb-1">Total Score</p>
+        <p className="text-[12px] font-semibold text-enterprise-muted mb-1">Total Score</p>
         <p className="text-[36px] font-bold tracking-tight text-enterprise-text leading-none">{total.toFixed(1)}</p>
         <div className="mt-1 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
           <div

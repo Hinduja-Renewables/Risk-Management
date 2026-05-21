@@ -15,7 +15,7 @@ const statusColorMap = {
 const StatusBadge = ({ status }) => (
   <span
     className={clsx(
-      'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[12px] font-semibold leading-none tracking-wide',
+      'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[12px] font-semibold leading-none',
       statusColorMap[status] || 'bg-slate-100 text-slate-700 border-slate-200',
     )}
   >

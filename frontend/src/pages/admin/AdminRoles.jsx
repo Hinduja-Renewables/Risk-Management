@@ -166,7 +166,7 @@ const AdminRoles = () => {
                     <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs uppercase tracking-tight">
+                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs tracking-tight">
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/4">Role name</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 w-2/3">Permissions matrix</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
@@ -355,7 +355,7 @@ const AdminRoles = () => {
                                                             colors[opt.color]
                                                         )}
                                                     >
-                                                        <div className={clsx("text-xs font-bold uppercase tracking-tight", isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300')}>
+                                                        <div className={clsx("text-xs font-bold tracking-tight", isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300')}>
                                                             {opt.label}
                                                         </div>
                                                     </button>

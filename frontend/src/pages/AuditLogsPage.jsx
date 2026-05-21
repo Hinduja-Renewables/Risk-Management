@@ -52,7 +52,7 @@ const AuditLogsPage = () => {
                 <div className="flex-1 overflow-y-auto overflow-x-auto min-h-[400px] h-[calc(100vh-280px)]">
                     <table className="w-full text-left border-separate border-spacing-0">
                         <thead>
-                            <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-xs uppercase font-bold tracking-tight">
+                            <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-xs font-bold tracking-tight">
                                 <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500 pl-5">Timestamp</th>
                                 <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500">User</th>
                                 <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500">Action</th>
