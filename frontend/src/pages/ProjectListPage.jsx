@@ -11,6 +11,8 @@ import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
 
 const ProjectListPage = () => {
+    const auth = useAuth();
+    const canSystemApprove = auth.canSystemApprove;
     const [loading, setLoading] = useState(true);
     const [projects, setProjects] = useState([]);
     const [viewMode, setViewMode] = useState('grid');
@@ -28,7 +30,7 @@ const ProjectListPage = () => {
         assessment_date: ''
     });
     const { pushToast } = useToast();
-    const { canEdit, getRiskAccess } = useAuth();
+    const { canEdit, getRiskAccess } = auth;
 
     const filteredProjects = projects.filter(project => {
         const query = searchQuery.trim().toLowerCase();
@@ -280,7 +282,7 @@ const ProjectListPage = () => {
                                     <List size={18} />
                                 </button>
                             </div>
-                            {canEdit('projects') && (
+                            {canSystemApprove() && (
                                 <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
                                     <Plus size={18} /> Add Project
                                 </button>

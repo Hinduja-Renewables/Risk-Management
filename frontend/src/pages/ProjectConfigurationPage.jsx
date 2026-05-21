@@ -10,6 +10,8 @@ import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
 
 const ProjectConfigurationPage = () => {
+    const auth = useAuth();
+    const canSystemApprove = auth.canSystemApprove;
     const [loading, setLoading] = useState(true);
     const [projects, setProjects] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -28,7 +30,7 @@ const ProjectConfigurationPage = () => {
         assessment_date: ''
     });
     const { pushToast } = useToast();
-    const { canEdit } = useAuth();
+    const { canEdit } = auth;
 
     useEffect(() => {
         fetchProjects();
@@ -346,9 +348,11 @@ const ProjectConfigurationPage = () => {
                     title="Project Configuration" 
                     subtitle="Master data management for assets, operational status, and oversight schedules"
                     rightNode={
-                        <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
-                            <Plus size={18} /> Add New Project
-                        </button>
+                        canSystemApprove() && (
+                            <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
+                                <Plus size={18} /> Add New Project
+                            </button>
+                        )
                     }
                 />
 
