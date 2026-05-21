@@ -140,7 +140,6 @@ const AppSidebar = () => {
         )}>
           {sidebarCollapsed ? "HR ©" : "All rights reserved © Hinduja Renewables"}
         </p>
-        {!sidebarCollapsed && <p className="text-[9px] font-black text-slate-300 dark:text-slate-600 uppercase mt-1">v1.0.0</p>}
       </div>
     </aside>
   );
