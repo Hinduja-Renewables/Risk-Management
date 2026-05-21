@@ -50,17 +50,24 @@ const LoginPage = () => {
     setLoading(true);
     try {
       const res = await axios.post('/api/auth/check-user/', { identifier: trimmedIdentifier });
-      if (res.data.exists && res.data.has_password) {
+      if (!res.data.exists) {
+        setStep('email');
+        setPassword('');
+        setConfirmPassword('');
+        pushToast({
+          type: 'error',
+          title: 'No User Found',
+          message: 'No user exists with that username or email.'
+        });
+      } else if (res.data.has_password) {
         setStep('password');
       } else {
         setStep('create-password');
-        if (!res.data.exists) {
-          pushToast({ 
-            type: 'info', 
-            title: 'New Account', 
-            message: 'Please set a secure password for your identity.' 
-          });
-        }
+        pushToast({
+          type: 'info',
+          title: 'Set Password',
+          message: 'This account needs a password before it can sign in.'
+        });
       }
     } catch (err) {
       console.error("Identity verification failed:", err.response?.data || err.message);
@@ -94,10 +101,12 @@ const LoginPage = () => {
         navigate('/');
       }
     } catch (err) {
+      const apiMessage = err.response?.data?.error || err.response?.data?.detail;
+      const status = err.response?.status;
       pushToast({
         type: 'error',
-        title: 'Authentication Failed',
-        message: err.response?.data?.error || err.response?.data?.detail || 'Invalid credentials.'
+        title: status === 404 ? 'No User Found' : 'Authentication Failed',
+        message: apiMessage || (status === 401 ? 'Incorrect password.' : 'Invalid credentials.')
       });
     } finally {
       setLoading(false);

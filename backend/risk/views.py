@@ -1,10 +1,12 @@
-from rest_framework import viewsets, permissions, status, views
+from rest_framework import viewsets, permissions, status, views, serializers as drf_serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Avg, Count, Q
 from django.db import transaction
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.utils import timezone
 from datetime import datetime, timedelta
 import random
@@ -167,6 +169,40 @@ def sync_risk_across_projects(source_risk, *, previous_sub_risk_id=None, delete=
         created_count += 1
 
     return {'deleted': 0, 'updated': updated_count, 'created': created_count}
+
+
+class LoginSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        username = attrs.get(self.username_field, '')
+        password = attrs.get('password')
+
+        user = User.objects.filter(Q(username__iexact=username) | Q(email__iexact=username)).first()
+        if not user:
+            raise drf_serializers.ValidationError({'error': 'No user found with that username or email.'})
+        if not user.is_active:
+            raise drf_serializers.ValidationError({'error': 'Account is disabled. Please contact administrator.'})
+        if not user.check_password(password):
+            raise drf_serializers.ValidationError({'error': 'Incorrect password.'})
+        if not user.has_usable_password():
+            raise drf_serializers.ValidationError({'error': 'Password is not set for this account.'})
+
+        refresh = RefreshToken.for_user(user)
+        return {
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+                'is_superuser': user.is_superuser,
+            }
+        }
+
+
+class LoginView(TokenObtainPairView):
+    serializer_class = LoginSerializer
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.all()
@@ -358,15 +394,27 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(Q(owner=dept) | Q(cross_function_departments=dept)).distinct()
             else:
                 return qs.none()
-                
+
         # Optional filtering by project
         project_id = self.request.query_params.get('project', None)
         if project_id is not None:
             qs = qs.filter(project_id=project_id)
         return qs
 
-    def create(self, request, *args, **kwargs):
-        # Handle dynamic SubRisk creation if provided
+    @action(detail=False, methods=['get'])
+    def master_list(self, request):
+        qs = self.get_queryset().order_by('sub_risk__category__display_order', 'sub_risk__display_order', 'id')
+        seen = set()
+        master_risks = []
+        for risk in qs:
+            if risk.sub_risk_id not in seen:
+                seen.add(risk.sub_risk_id)
+                master_risks.append(risk)
+
+        serializer = self.get_serializer(master_risks, many=True)
+        return Response(serializer.data)
+
+    def create(self, request, *args, **kwargs):        # Handle dynamic SubRisk creation if provided
         data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
         category_id = data.get('category_id')
         sub_risk_name = data.get('sub_risk_name')
@@ -886,24 +934,7 @@ class SetInitialPasswordView(views.APIView):
         user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
         
         if not user:
-            print(f"Creating new user for: {identifier}")
-            # Create a new user if they don't exist
-            username = identifier.split('@')[0] if '@' in identifier else identifier
-            
-            # Ensure unique username
-            base_username = username
-            counter = 1
-            while User.objects.filter(username=username).exists():
-                username = f"{base_username}{counter}"
-                counter += 1
-                
-            user = User.objects.create(
-                username=username, 
-                email=identifier if '@' in identifier else '',
-                is_active=True
-            )
-            # Create profile as well
-            UserProfile.objects.get_or_create(user=user)
+            return Response({"error": "No user found with that username or email."}, status=status.HTTP_404_NOT_FOUND)
             
         if user.has_usable_password():
             print(f"User {user.username} already has a password.")

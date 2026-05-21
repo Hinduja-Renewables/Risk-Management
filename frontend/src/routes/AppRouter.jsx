@@ -10,6 +10,7 @@ import ProjectListPage from "../pages/ProjectListPage";
 import ProjectConfigurationPage from "../pages/ProjectConfigurationPage";
 import ProjectRiskSheet from "../pages/ProjectRiskSheet";
 import AdminSettingsPage from "../pages/AdminSettingsPage";
+import MasterDataPage from "../pages/admin/MasterDataPage";
 import AuditLogsPage from "../pages/AuditLogsPage";
 import HistoricalRepositoryPage from "../pages/HistoricalRepositoryPage";
 import NotificationsPage from "../pages/NotificationsPage";
@@ -37,6 +38,7 @@ const AppRouter = () => {
         
         {/* Consolidated Admin Settings */}
         <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />
+        <Route path={ROUTES.MASTER_DATA} element={<MasterDataPage />} />
         
         {/* Audit Logs */}
         <Route path={ROUTES.AUDIT_LOGS} element={<AuditLogsPage />} />

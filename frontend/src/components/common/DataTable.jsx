@@ -113,7 +113,7 @@ const FilterPopup = ({ column, value, onChange, onClose }) => {
 
 const DataTable = ({
   columns,
-  rows,
+  rows = [],
   rowKey,
   selectable = false,
   selectedRows = [],
@@ -207,9 +207,9 @@ const DataTable = ({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 flex-1 min-h-0">
       {/* Table Header Controls */}
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between px-1 shrink-0">
         <div className="relative w-64">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={14} />
           <input
@@ -225,7 +225,7 @@ const DataTable = ({
         </div>
       </div>
 
-      <div className="overflow-auto rounded-md border border-enterprise-line bg-white dark:bg-slate-900">
+      <div className="flex-1 overflow-auto min-h-0 rounded-md border border-enterprise-line bg-white dark:bg-slate-900">
         <table className="min-w-full border-separate border-spacing-0">
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800">
             <tr>

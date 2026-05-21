@@ -237,6 +237,7 @@ const ProjectRiskSheet = () => {
     });
     const [editingCell, setEditingCell] = useState(null); // { riskId, field }
     const [approvalForm, setApprovalForm] = useState({ likelihood: 1, impact: 1, weightage: '1.0' });
+    const canSeeSystemApprovals = canSystemApprove() || user?.user?.is_superuser;
 
     useEffect(() => {
         if (selectedApproval) {
@@ -304,11 +305,14 @@ const ProjectRiskSheet = () => {
             setCategories(catRes.data);
             setDepartments(deptRes.data);
             const pendingRequests = approvalsRes.data || [];
-            setPendingApprovals(pendingRequests);
-            const pendingCreateRisks = pendingRequests
+            const visiblePendingRequests = canSeeSystemApprovals
+                ? pendingRequests
+                : pendingRequests.filter((request) => request.request_type !== 'CREATE');
+            setPendingApprovals(visiblePendingRequests);
+            const pendingCreateRisks = canSeeSystemApprovals ? pendingRequests
                 .filter((request) => request.request_type === 'CREATE')
                 .map(buildPendingCreateRisk)
-                .filter(Boolean);
+                .filter(Boolean) : [];
             setRisks([...riskRes.data, ...pendingCreateRisks]);
             if (!silent) setLoading(false);
         } catch (err) {
@@ -401,7 +405,7 @@ const ProjectRiskSheet = () => {
         }
     };
 
-    const handleInlineSave = async (riskId, field, value) => {
+    const handleInlineSave = async (risk, field, value) => {
         // Validation
         if (field === 'likelihood' || field === 'impact') {
             const val = parseInt(value);
@@ -411,8 +415,23 @@ const ProjectRiskSheet = () => {
             }
         }
 
+        const currentValue = (() => {
+            const proposedValue = risk?.proposed_metrics?.[field];
+            const currentFieldValue = risk?.[field];
+            if (field === 'likelihood' || field === 'impact') {
+                return Number(proposedValue ?? currentFieldValue ?? '');
+            }
+            return String(proposedValue ?? currentFieldValue ?? '');
+        })();
+        const nextValue = field === 'likelihood' || field === 'impact' ? Number(value) : String(value ?? '');
+
+        if (currentValue === nextValue) {
+            setEditingCell(null);
+            return;
+        }
+
         try {
-            await axios.patch(`/api/risks/${riskId}/`, { [field]: value });
+            await axios.patch(`/api/risks/${risk.id}/`, { [field]: value });
             pushToast({
                 type: 'success',
                 title: isDeptLevel ? 'Submitted' : 'Success',
@@ -503,6 +522,11 @@ const ProjectRiskSheet = () => {
             financial_impact: effectiveFinancialImpact !== null && effectiveFinancialImpact !== undefined ? effectiveFinancialImpact : '',
             other_impact: effectiveOtherImpact || ''
         });
+    };
+
+    const openRiskEditFromCell = (risk) => {
+        if (!canEditRisks) return;
+        openEditModal(risk);
     };
 
     const handleApproval = async (approvalId, action, overrides = null) => {
@@ -849,7 +873,48 @@ const ProjectRiskSheet = () => {
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Risk description
                                         </th>
-                                        <>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32">
+                                                <div className="flex items-center gap-1">
+                                                    <span>Owner</span>
+                                                    <button 
+                                                        type="button"
+                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, owner: !prev.owner }))}
+                                                        className={clsx(
+                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
+                                                            filters.owner ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
+                                                        )}
+                                                    >
+                                                        <Filter size={10} />
+                                                    </button>
+                                                </div>
+                                                {visibleFilters.owner && (
+                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.owner} onChange={e => setFilters({...filters, owner: e.target.value})}>
+                                                        <option value="">All Owners</option>
+                                                        {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
+                                                    </select>
+                                                )}
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
+                                                <div className="flex items-center gap-1">
+                                                    <span>Cross-Department</span>
+                                                    <button 
+                                                        type="button"
+                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, department: !prev.department }))}
+                                                        className={clsx(
+                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
+                                                            filters.department ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
+                                                        )}
+                                                    >
+                                                        <Filter size={10} />
+                                                    </button>
+                                                </div>
+                                                {visibleFilters.department && (
+                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.department} onChange={e => setFilters({...filters, department: e.target.value})}>
+                                                        <option value="">All Departments</option>
+                                                        {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
+                                                    </select>
+                                                )}
+                                            </th>
                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                                 <div className="flex items-center justify-center gap-1">
                                                     <span>L</span>
@@ -912,61 +977,17 @@ const ProjectRiskSheet = () => {
                                             </th>
                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20">Score</th>
                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
-                                        </>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32">
-                                            <div className="flex items-center gap-1">
-                                                <span>Owner</span>
-                                                <button 
-                                                    type="button"
-                                                    onClick={() => setVisibleFilters(prev => ({ ...prev, owner: !prev.owner }))}
-                                                    className={clsx(
-                                                        "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                        filters.owner ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                    )}
-                                                >
-                                                    <Filter size={10} />
-                                                </button>
-                                            </div>
-                                            {visibleFilters.owner && (
-                                                <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.owner} onChange={e => setFilters({...filters, owner: e.target.value})}>
-                                                    <option value="">All Owners</option>
-                                                    {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
-                                                </select>
-                                            )}
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                            Justification
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                            Existing control
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
-                                            Mitigation action
-                                         </th>
-                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-56">
-                                             Quantification of Impact
-                                        </th>
-                                        <>
-                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
-                                                <div className="flex items-center gap-1">
-                                                    <span>Cross-Department</span>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => setVisibleFilters(prev => ({ ...prev, department: !prev.department }))}
-                                                        className={clsx(
-                                                            "p-0.5 rounded hover:bg-slate-800 transition-colors",
-                                                            filters.department ? "text-blue-400 font-bold" : "text-slate-400 opacity-60 hover:opacity-100"
-                                                        )}
-                                                    >
-                                                        <Filter size={10} />
-                                                    </button>
-                                                </div>
-                                                {visibleFilters.department && (
-                                                    <select className="block w-full mt-1 bg-slate-800 text-white border-none rounded-sm px-1 py-0.5 text-[9px] font-normal" value={filters.department} onChange={e => setFilters({...filters, department: e.target.value})}>
-                                                        <option value="">All Departments</option>
-                                                        {departments.map(d => <option key={d.id} value={d.id.toString()}>{d.name}</option>)}
-                                                    </select>
-                                                )}
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
+                                                Justification
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
+                                                Existing control
+                                            </th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
+                                                Mitigation action
+                                             </th>
+                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-56">
+                                                 Quantification of Impact
                                             </th>
                                             <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                                 <div className="flex items-center justify-center gap-1">
@@ -991,8 +1012,7 @@ const ProjectRiskSheet = () => {
                                                     </select>
                                                 )}
                                             </th>
-                                        </>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
+                                            <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1029,7 +1049,31 @@ const ProjectRiskSheet = () => {
                                                         <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
                                                             {risk.description}
                                                         </td>
-                                                        <>
+                                                        {/* Ownership columns now appear before the L/I/W metrics */}
+                                                        <td className="py-3 px-4 align-top">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                                                                    {(risk.owner_name || 'U')[0]}
+                                                                </div>
+                                                                <span className="font-bold text-slate-700 dark:text-slate-300 text-[12px] break-words">{risk.owner_name || '-'}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="py-3 px-4 align-top">
+                                                            <div className="flex flex-wrap gap-1.5">
+                                                                {renderDepartmentNames(risk).length === 0 ? (
+                                                                    <span className="text-[11px] font-bold text-slate-400">-</span>
+                                                                ) : renderDepartmentNames(risk).map((name) => (
+                                                                    <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                                                        {name}
+                                                                    </span>
+                                                                ))}
+                                                                {risk.pending_change_count > 0 && (
+                                                                    <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
+                                                                        Pending
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </td>
                                                                 <td
                                                                     className={clsx(
                                                                         "py-3 px-4 text-center align-top font-bold transition-colors",
@@ -1042,8 +1086,8 @@ const ProjectRiskSheet = () => {
                                                                             type="number" min="1" max="5" autoFocus 
                                                                             className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
                                                                             defaultValue={risk.proposed_metrics?.likelihood ?? risk.likelihood}
-                                                                            onBlur={(e) => handleInlineSave(risk.id, 'likelihood', e.target.value)}
-                                                                            onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk.id, 'likelihood', e.target.value)}
+                                                                            onBlur={(e) => handleInlineSave(risk, 'likelihood', e.target.value)}
+                                                                            onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'likelihood', e.target.value)}
                                                                         />
                                                                     ) : (
                                                                         <span className={clsx(
@@ -1067,8 +1111,8 @@ const ProjectRiskSheet = () => {
                                                                             type="number" min="1" max="5" autoFocus 
                                                                             className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
                                                                             defaultValue={risk.proposed_metrics?.impact ?? risk.impact}
-                                                                            onBlur={(e) => handleInlineSave(risk.id, 'impact', e.target.value)}
-                                                                            onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk.id, 'impact', e.target.value)}
+                                                                            onBlur={(e) => handleInlineSave(risk, 'impact', e.target.value)}
+                                                                            onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'impact', e.target.value)}
                                                                         />
                                                                     ) : (
                                                                         <span className={clsx(
@@ -1095,9 +1139,10 @@ const ProjectRiskSheet = () => {
                                                                         <select 
                                                                             autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-medium"
                                                                             defaultValue={risk.proposed_metrics?.weightage ?? risk.weightage}
-                                                                            onBlur={(e) => handleInlineSave(risk.id, 'weightage', e.target.value)}
-                                                                            onChange={(e) => handleInlineSave(risk.id, 'weightage', e.target.value)}
+                                                                            onBlur={(e) => handleInlineSave(risk, 'weightage', e.target.value)}
+                                                                            onChange={(e) => handleInlineSave(risk, 'weightage', e.target.value)}
                                                                         >
+                                                                            <option value="0.75">0.75</option>
                                                                             <option value="1.0">1.0</option>
                                                                             <option value="1.25">1.25</option>
                                                                         </select>
@@ -1139,20 +1184,11 @@ const ProjectRiskSheet = () => {
                                                                             : Number(risk.risk_score) >= 3.5 ? 'Critical' : Number(risk.risk_score) >= 2.8 ? 'High' : Number(risk.risk_score) >= 2.0 ? 'Medium' : 'Low'}
                                                                     </span>
                                                                 </td>
-                                                        </>
-                                                        {/* Swapped: Owner is now here */}
-                                                        <td className="py-3 px-4 align-top">
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                                                                    {(risk.owner_name || 'U')[0]}
-                                                                </div>
-                                                                <span className="font-bold text-slate-700 dark:text-slate-300 text-[12px] break-words">{risk.owner_name || '-'}</span>
-                                                            </div>
-                                                        </td>
                                                         <td className={clsx(
                                                             "py-3 px-4 text-[11px] leading-normal align-top italic relative group/just",
+                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20",
                                                             !risk.is_justification_acknowledged ? "bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-400 border-l-2 border-amber-500" : "text-slate-500 dark:text-slate-400"
-                                                        )}>
+                                                        )} onClick={() => openRiskEditFromCell(risk)}>
                                                             <div className="flex flex-col gap-1">
                                                                 <span>{risk.justification || '-'}</span>
                                                                 {risk.previous_justification && (
@@ -1171,10 +1207,22 @@ const ProjectRiskSheet = () => {
                                                                 )}
                                                             </div>
                                                         </td>
-                                                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top">
+                                                        <td
+                                                            className={clsx(
+                                                                "py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top",
+                                                                canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                            )}
+                                                            onClick={() => openRiskEditFromCell(risk)}
+                                                        >
                                                             {risk.existing_control || '-'}
                                                         </td>
-                                                        <td className="py-3 px-4 align-top">
+                                                        <td
+                                                            className={clsx(
+                                                                "py-3 px-4 align-top",
+                                                                canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                            )}
+                                                            onClick={() => openRiskEditFromCell(risk)}
+                                                        >
                                                             <div className="flex flex-col gap-1">
                                                                 <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
                                                                 {risk.previous_mitigation && (
@@ -1185,7 +1233,13 @@ const ProjectRiskSheet = () => {
                                                                 )}
                                                             </div>
                                                         </td>
-                                                         <td className="py-3 px-4 align-top text-[11px] leading-normal">
+                                                         <td
+                                                             className={clsx(
+                                                                 "py-3 px-4 align-top text-[11px] leading-normal",
+                                                                 canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                             )}
+                                                             onClick={() => openRiskEditFromCell(risk)}
+                                                         >
                                                              <div className="flex flex-col gap-1">
                                                                  {/* Financial Impact */}
                                                                  {risk.proposed_metrics?.financial_impact !== undefined ? (
@@ -1224,23 +1278,6 @@ const ProjectRiskSheet = () => {
                                                                  )}
                                                              </div>
                                                          </td>
-                                                        {/* Swapped: Cross-Department is now here */}
-                                                        <td className="py-3 px-4 align-top">
-                                                            <div className="flex flex-wrap gap-1.5">
-                                                                {renderDepartmentNames(risk).length === 0 ? (
-                                                                    <span className="text-[11px] font-bold text-slate-400">-</span>
-                                                                ) : renderDepartmentNames(risk).map((name) => (
-                                                                    <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                                                        {name}
-                                                                    </span>
-                                                                ))}
-                                                                {risk.pending_change_count > 0 && (
-                                                                    <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
-                                                                        Pending
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </td>
                                                         <td className="py-3 px-4 text-center align-top">
                                                             {getTrendIcon(risk.trend)}
                                                         </td>
@@ -1799,6 +1836,7 @@ const ProjectRiskSheet = () => {
                                             value={approvalForm.weightage}
                                             onChange={e => setApprovalForm({ ...approvalForm, weightage: e.target.value })}
                                         >
+                                            <option value="0.75">0.75</option>
                                             <option value="1.0">1.0</option>
                                             <option value="1.25">1.25</option>
                                         </select>

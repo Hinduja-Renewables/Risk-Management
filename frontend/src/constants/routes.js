@@ -4,6 +4,7 @@ export const ROUTES = {
   PROJECTS: '/projects',
   PROJECT_CONFIG: '/admin/project-config',
   ADMIN_SETTINGS: '/admin/settings',
+  MASTER_DATA: '/admin/master-data',
   AUDIT_LOGS: '/audit-logs',
   HISTORICAL_REPOSITORY: '/historical-repository',
   NOTIFICATIONS: '/notifications',
@@ -19,4 +20,5 @@ export const APP_MENU = [
 export const ADMIN_MENU = [
   { label: 'Project Configuration', path: ROUTES.PROJECT_CONFIG, module: 'system_settings', icon: 'folder-cog' },
   { label: 'System Settings', path: ROUTES.ADMIN_SETTINGS, module: 'system_settings', icon: 'settings' },
+  { label: 'Master Data', path: ROUTES.MASTER_DATA, module: 'system_approvals', icon: 'database' },
 ];

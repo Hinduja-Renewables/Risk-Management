@@ -10,7 +10,7 @@ from .views import (
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
     AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
     ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView, DigiVerseCheckUserView,
-    InAppNotificationViewSet, RiskChangeRequestViewSet
+    InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView
 )
 
 
@@ -33,7 +33,7 @@ router.register(r'risk-change-requests', RiskChangeRequestViewSet, basename='ris
 
 urlpatterns = [
     path('', include(router.urls)),
-    path('auth/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('auth/login/', LoginView.as_view(), name='token_obtain_pair'),
     path('auth/azure-login/', AzureLoginView.as_view(), name='azure_login'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/check-user/', CheckUserView.as_view(), name='check_user'),
