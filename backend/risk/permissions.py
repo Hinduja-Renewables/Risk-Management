@@ -154,3 +154,26 @@ def get_risk_access_level(user):
         return 'none'
     except Exception:
         return 'none'
+
+
+def is_project_approver_only(user):
+    """
+    Returns True if the user has project-level risk approvals but NOT system-level approvals.
+    """
+    if user.is_superuser:
+        return False
+    try:
+        perms = user.profile.role.module_permissions
+        if perms.get('system_approvals'):
+            return False
+        
+        risk_app = perms.get('risk_approvals')
+        if isinstance(risk_app, bool):
+            return risk_app
+        if isinstance(risk_app, dict):
+            return bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view'))
+        if isinstance(risk_app, str):
+            return risk_app in ('view', 'edit')
+        return False
+    except Exception:
+        return False

@@ -28,7 +28,7 @@ from .serializers import (
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer
 )
-from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level
+from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
 from .email_utils import notify_risk_creation, notify_project_change, notify_admin_risk_update
 
 
@@ -265,7 +265,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         project = serializer.save()
-        create_audit_log(self.request.user, "CREATE", "Project", f"Created project: {project.name}", self.request)
+        user = self.request.user
+        if hasattr(user, 'profile'):
+            user.profile.assigned_projects.add(project)
+        create_audit_log(user, "CREATE", "Project", f"Created project: {project.name}", self.request)
         notify_project_change(project, "created")
 
     def perform_update(self, serializer):
@@ -434,7 +437,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def perform_create(self, serializer):
-        if get_risk_access_level(self.request.user) == 'department':
+        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
             payload = dict(serializer.validated_data)
             payload['project'] = payload['project'].id
             payload['sub_risk'] = payload['sub_risk'].id
@@ -476,7 +479,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
 
     def perform_update(self, serializer):
-        if get_risk_access_level(self.request.user) == 'department':
+        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
             risk = self.get_object()
             
             # Find an existing PENDING UPDATE request for this risk entry
@@ -531,7 +534,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             notify_risk_creation(risk) # Send notification on update as well
         
-        if get_risk_access_level(self.request.user) == 'department':
+        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
             notify_admin_risk_update(risk, self.request.user)
     
     def perform_destroy(self, instance):

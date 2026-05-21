@@ -201,7 +201,7 @@ const RiskHeatmap = ({ risks }) => {
 
 const ProjectRiskSheet = () => {
     const { id } = useParams();
-    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, getRiskAccess, getUserDepartmentId, user } = useAuth();
+    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -272,8 +272,9 @@ const ProjectRiskSheet = () => {
     };
 
     const riskAccess = getRiskAccess();
-    const isDeptLevel = riskAccess === 'department';
-    const canEditRisks = riskAccess === 'all' || riskAccess === 'department';
+    const isProjectApprovalOnly = canProjectApprove() && !canSystemApprove();
+    const isDeptLevel = riskAccess === 'department' || isProjectApprovalOnly;
+    const canEditRisks = riskAccess === 'all' || riskAccess === 'department' || isProjectApprovalOnly;
     const canEditRiskDetails = canEditApprovals();
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
@@ -1660,32 +1661,6 @@ const ProjectRiskSheet = () => {
                                 )}
                             </div>
 
-                            <div>
-                                <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
-                                        <div>
-                                            <label className="field-label">Financial Impact (INR Crs)</label>
-                                            <input 
-                                                type="number" step="0.01" min="0"
-                                                className="field-input font-bold" 
-                                                value={riskFormData.financial_impact}
-                                                onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
-                                                placeholder="e.g. 5.50"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="field-label">Other Subjective Impact</label>
-                                            <input 
-                                                type="text"
-                                                className="field-input" 
-                                                value={riskFormData.other_impact}
-                                                onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
-                                                placeholder="e.g. Reputation impact"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
                             {/* Editable fields for ALL users (including department-level) ONLY when editing */}
                             {editingRisk && (
                                 <div className="space-y-6">
@@ -1722,6 +1697,32 @@ const ProjectRiskSheet = () => {
                                     </div>
                                 </div>
                                 )}
+
+                            <div>
+                                <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
+                                        <div>
+                                            <label className="field-label">Financial Impact (INR Crs)</label>
+                                            <input 
+                                                type="number" step="0.01" min="0"
+                                                className="field-input font-bold" 
+                                                value={riskFormData.financial_impact}
+                                                onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
+                                                placeholder="e.g. 5.50"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="field-label">Other Subjective Impact</label>
+                                            <input 
+                                                type="text"
+                                                className="field-input" 
+                                                value={riskFormData.other_impact}
+                                                onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
+                                                placeholder="e.g. Reputation impact"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
 
                             <div className="flex gap-4 pt-4">
                                 <button type="button" onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="btn-secondary flex-1 py-3">Cancel</button>
