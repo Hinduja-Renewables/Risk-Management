@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from risk.models import Project
+from risk.models import Project, RiskEntry, RiskSnapshot, RiskChangeRequest, InAppNotification, ProjectAttachment, NotificationSetting
 from seed_risk_data import seed_data
 
 
@@ -20,6 +20,14 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.WARNING("Deleting all current projects and related project data..."))
         with transaction.atomic():
+            # Explicitly delete dependent objects to avoid FK violations if CASCADE is not working at DB level
+            RiskChangeRequest.objects.all().delete()
+            RiskEntry.objects.all().delete()
+            RiskSnapshot.objects.all().delete()
+            InAppNotification.objects.all().delete()
+            ProjectAttachment.objects.all().delete()
+            NotificationSetting.objects.all().delete()
+            
             deleted_count, _ = Project.objects.all().delete()
             self.stdout.write(f"Deleted {deleted_count} rows from the project tree.")
 
