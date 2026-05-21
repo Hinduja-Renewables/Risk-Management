@@ -1481,33 +1481,31 @@ const ProjectRiskSheet = () => {
                                 )}
                             </div>
 
-                            {!(isDeptLevel && !editingRisk) && (
-                                <div>
-                                    <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
-                                            <div>
-                                                <label className="field-label">Financial Impact (INR Crs)</label>
-                                                <input 
-                                                    type="number" step="0.01" min="0"
-                                                    className="field-input font-bold" 
-                                                    value={riskFormData.financial_impact}
-                                                    onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
-                                                    placeholder="e.g. 5.50"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="field-label">Other Subjective Impact</label>
-                                                <input 
-                                                    type="text"
-                                                    className="field-input" 
-                                                    value={riskFormData.other_impact}
-                                                    onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
-                                                    placeholder="e.g. Reputation impact"
-                                                />
-                                            </div>
+                            <div>
+                                <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
+                                        <div>
+                                            <label className="field-label">Financial Impact (INR Crs)</label>
+                                            <input 
+                                                type="number" step="0.01" min="0"
+                                                className="field-input font-bold" 
+                                                value={riskFormData.financial_impact}
+                                                onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
+                                                placeholder="e.g. 5.50"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="field-label">Other Subjective Impact</label>
+                                            <input 
+                                                type="text"
+                                                className="field-input" 
+                                                value={riskFormData.other_impact}
+                                                onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
+                                                placeholder="e.g. Reputation impact"
+                                            />
                                         </div>
                                     </div>
-                            )}
+                                </div>
 
                             {/* Editable fields for ALL users (including department-level) ONLY when editing */}
                             {editingRisk && (
