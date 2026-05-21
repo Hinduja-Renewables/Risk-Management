@@ -480,24 +480,31 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
 
         cross_departments = payload.pop('cross_function_departments', None)
         if change.request_type == 'CREATE':
+            # Normalize nullable numeric/FK values that may come through as empty strings.
+            if payload.get('financial_impact', None) == '':
+                payload['financial_impact'] = None
             for fk_field in ('project', 'sub_risk', 'owner'):
                 if fk_field in payload:
-                    payload[f'{fk_field}_id'] = payload.pop(fk_field)
+                    fk_val = payload.pop(fk_field)
+                    payload[f'{fk_field}_id'] = fk_val if fk_val not in ('', None) else None
             risk = RiskEntry.objects.create(updated_by=request.user, **payload)
         else:
             risk = change.risk_entry
             for field, value in payload.items():
                 if field == 'cross_function_departments':
                     continue
+                if field == 'financial_impact' and value == '':
+                    value = None
                 if field in ('project', 'sub_risk', 'owner'):
-                    setattr(risk, f'{field}_id', value or None)
+                    setattr(risk, f'{field}_id', value if value not in ('', None) else None)
                     continue
                 setattr(risk, field, value)
             risk.updated_by = request.user
             risk.save()
 
         if cross_departments is not None:
-            risk.cross_function_departments.set(cross_departments)
+            normalized_depts = [d for d in cross_departments if d not in ('', None)]
+            risk.cross_function_departments.set(normalized_depts)
 
         change.status = 'APPROVED'
         change.reviewed_by = request.user
