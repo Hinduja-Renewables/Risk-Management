@@ -483,7 +483,11 @@ const ProjectRiskSheet = () => {
         try {
             const body = overrides ? { payload: overrides } : {};
             await axios.post(`/api/risk-change-requests/${approvalId}/${action}/`, body);
-            pushToast({ type: 'success', title: action === 'approve' ? 'Approved' : 'Rejected', message: 'Approval queue updated.' });
+            pushToast({
+                type: action === 'approve' ? 'success' : 'error',
+                title: action === 'approve' ? 'Approved' : 'Rejected',
+                message: 'Approval queue updated.'
+            });
             await fetchData(true);
             return true;
         } catch (err) {
