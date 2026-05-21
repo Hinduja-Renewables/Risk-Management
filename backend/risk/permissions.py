@@ -10,6 +10,7 @@ class HasModuleAccess(permissions.BasePermission):
       - Standard modules: { "dashboard": { "view": true, "edit": true } }
       - Wildcard:         { "all": "edit" }
       - Risks module:     { "risks": "all" } or { "risks": "all_view" } or { "risks": "department" } or { "risks": "department_view" }
+      - Approvals:        { "system_approvals": true, "risk_approvals": { "project": true } }
     """
     def has_permission(self, request, view):
         if request.user.is_superuser:
@@ -38,6 +39,10 @@ class HasModuleAccess(permissions.BasePermission):
             if global_perms == 'view' and request.method in permissions.SAFE_METHODS:
                 return True
 
+            system_approvals = bool(permissions_map.get('system_approvals'))
+            if module_name.endswith('_approvals') and system_approvals:
+                return True
+
             perms = permissions_map.get(module_name, {})
 
             # Handle the risks module special format.
@@ -57,10 +62,12 @@ class HasModuleAccess(permissions.BasePermission):
                 return False
 
             if module_name == 'risk_approvals':
+                if isinstance(perms, bool):
+                    return perms
                 if isinstance(perms, dict):
                     if request.method in permissions.SAFE_METHODS:
-                        return perms.get('view', False)
-                    return perms.get('edit', False)
+                        return bool(perms.get('view') or perms.get('edit') or perms.get('project') or perms.get('system'))
+                    return bool(perms.get('edit') or perms.get('project') or perms.get('system'))
                 if isinstance(perms, str):
                     return perms in ('view', 'edit')
                 return False

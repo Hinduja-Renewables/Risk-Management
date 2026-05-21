@@ -2,6 +2,7 @@ from rest_framework import viewsets, permissions, status, views
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Avg, Count, Q
+from django.db import transaction
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.utils import timezone
@@ -109,6 +110,63 @@ def create_audit_log(user, action, module, details, request=None):
         details=details,
         ip_address=ip
     )
+
+
+def sync_risk_across_projects(source_risk, *, previous_sub_risk_id=None, delete=False):
+    """
+    Mirror a risk change across every project.
+
+    The edited risk acts as the canonical source for shared fields such as
+    category/sub-risk, description, and owner.
+    """
+    if delete:
+        match_ids = {previous_sub_risk_id or source_risk.sub_risk_id}
+        deleted_count, _ = RiskEntry.objects.filter(sub_risk_id__in=match_ids).delete()
+        return {'deleted': deleted_count, 'updated': 0, 'created': 0}
+
+    match_ids = {source_risk.sub_risk_id}
+    if previous_sub_risk_id and previous_sub_risk_id != source_risk.sub_risk_id:
+        match_ids.add(previous_sub_risk_id)
+
+    updated_count = 0
+    created_count = 0
+    source_project_id = source_risk.project_id
+
+    for project in Project.objects.all():
+        if project.id == source_project_id:
+            continue
+
+        project_risks = RiskEntry.objects.filter(project=project, sub_risk_id__in=match_ids)
+        if project_risks.exists():
+            for entry in project_risks:
+                entry.sub_risk = source_risk.sub_risk
+                entry.description = source_risk.description
+                entry.owner = source_risk.owner
+                entry.updated_by = source_risk.updated_by
+                entry.save()
+                updated_count += 1
+            continue
+
+        RiskEntry.objects.create(
+            project=project,
+            sub_risk=source_risk.sub_risk,
+            description=source_risk.description,
+            likelihood=source_risk.likelihood,
+            impact=source_risk.impact,
+            weightage=source_risk.weightage,
+            trend=source_risk.trend,
+            justification=source_risk.justification,
+            existing_control=source_risk.existing_control,
+            mitigation_action=source_risk.mitigation_action,
+            financial_impact=source_risk.financial_impact,
+            other_impact=source_risk.other_impact,
+            owner=source_risk.owner,
+            updated_by=source_risk.updated_by,
+            is_justification_acknowledged=source_risk.is_justification_acknowledged,
+        )
+        created_count += 1
+
+    return {'deleted': 0, 'updated': updated_count, 'created': created_count}
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.all()
@@ -267,6 +325,13 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     module_name = 'risks'
     filterset_fields = ['project', 'sub_risk__category']
 
+    def _sync_superuser_risk_across_projects(self, source_risk, *, previous_sub_risk_id=None, delete=False):
+        return sync_risk_across_projects(
+            source_risk,
+            previous_sub_risk_id=previous_sub_risk_id,
+            delete=delete,
+        )
+
     def get_serializer_class(self):
         """Use restricted serializer for department-level users on write operations."""
         access = get_risk_access_level(self.request.user)
@@ -346,9 +411,20 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 link=f"/projects/{project.id}/risks",
             )
             return change
-        risk = serializer.save(updated_by=self.request.user)
-        create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request)
-        notify_risk_creation(risk)
+        with transaction.atomic():
+            risk = serializer.save(updated_by=self.request.user)
+            if self.request.user.is_superuser:
+                sync_result = self._sync_superuser_risk_across_projects(risk)
+                create_audit_log(
+                    self.request.user,
+                    "CREATE",
+                    "Risk",
+                    f"Created risk in all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
+                    self.request
+                )
+            else:
+                create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request)
+            notify_risk_creation(risk)
 
 
     def perform_update(self, serializer):
@@ -388,17 +464,43 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     link=f"/projects/{risk.project.id}/risks",
                 )
             return change
-        risk = serializer.save(updated_by=self.request.user)
-        create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
-        notify_risk_creation(risk) # Send notification on update as well
+        previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
+        with transaction.atomic():
+            risk = serializer.save(updated_by=self.request.user)
+            if self.request.user.is_superuser:
+                sync_result = self._sync_superuser_risk_across_projects(
+                    risk,
+                    previous_sub_risk_id=previous_sub_risk_id
+                )
+                create_audit_log(
+                    self.request.user,
+                    "UPDATE",
+                    "Risk",
+                    f"Updated risk across all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
+                    self.request
+                )
+            else:
+                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+            notify_risk_creation(risk) # Send notification on update as well
         
         if get_risk_access_level(self.request.user) == 'department':
             notify_admin_risk_update(risk, self.request.user)
     
     def perform_destroy(self, instance):
         details = f"Deleted risk for project {instance.project.code}: {instance.sub_risk.name}"
-        instance.delete()
-        create_audit_log(self.request.user, "DELETE", "Risk", details, self.request)
+        if self.request.user.is_superuser:
+            with transaction.atomic():
+                sync_result = self._sync_superuser_risk_across_projects(instance, previous_sub_risk_id=instance.sub_risk_id, delete=True)
+                create_audit_log(
+                    self.request.user,
+                    "DELETE",
+                    "Risk",
+                    f"Deleted risk across all projects from {instance.project.code}: {instance.sub_risk.name} (removed {sync_result['deleted']} entries)",
+                    self.request
+                )
+        else:
+            instance.delete()
+            create_audit_log(self.request.user, "DELETE", "Risk", details, self.request)
 
 class NotificationTriggerViewSet(viewsets.ModelViewSet):
     queryset = NotificationTrigger.objects.all()
@@ -461,7 +563,13 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             qs = qs.filter(project_id=project_id)
         if status_param:
             qs = qs.filter(status=status_param.upper())
-        if not self.request.user.is_superuser:
+        has_system_approvals = False
+        try:
+            has_system_approvals = bool(self.request.user.profile.role and self.request.user.profile.role.module_permissions.get('system_approvals'))
+        except Exception:
+            has_system_approvals = False
+
+        if not self.request.user.is_superuser and not has_system_approvals:
             qs = qs.filter(project__assigned_users__user=self.request.user)
         return qs
 
@@ -471,6 +579,18 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         if change.status != 'PENDING':
             return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        has_system_approvals = False
+        try:
+            has_system_approvals = bool(request.user.profile.role and request.user.profile.role.module_permissions.get('system_approvals'))
+        except Exception:
+            has_system_approvals = False
+
+        if change.request_type == 'CREATE' and not (request.user.is_superuser or has_system_approvals):
+            return Response(
+                {'error': 'New risk proposals require system approval.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         payload = dict(change.payload)
         # Allow overriding/editing payload fields (like likelihood, impact, weightage) in approval request
         if 'payload' in request.data:
@@ -479,39 +599,61 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             change.save()
 
         cross_departments = payload.pop('cross_function_departments', None)
-        if change.request_type == 'CREATE':
-            # Normalize nullable numeric/FK values that may come through as empty strings.
-            if payload.get('financial_impact', None) == '':
-                payload['financial_impact'] = None
-            for fk_field in ('project', 'sub_risk', 'owner'):
-                if fk_field in payload:
-                    fk_val = payload.pop(fk_field)
-                    payload[f'{fk_field}_id'] = fk_val if fk_val not in ('', None) else None
-            risk = RiskEntry.objects.create(updated_by=request.user, **payload)
-        else:
-            risk = change.risk_entry
-            for field, value in payload.items():
-                if field == 'cross_function_departments':
-                    continue
-                if field == 'financial_impact' and value == '':
-                    value = None
-                if field in ('project', 'sub_risk', 'owner'):
-                    setattr(risk, f'{field}_id', value if value not in ('', None) else None)
-                    continue
-                setattr(risk, field, value)
-            risk.updated_by = request.user
-            risk.save()
+        previous_sub_risk_id = None
+        with transaction.atomic():
+            if change.request_type == 'CREATE':
+                # Normalize nullable numeric/FK values that may come through as empty strings.
+                if payload.get('financial_impact', None) == '':
+                    payload['financial_impact'] = None
+                for fk_field in ('project', 'sub_risk', 'owner'):
+                    if fk_field in payload:
+                        fk_val = payload.pop(fk_field)
+                        payload[f'{fk_field}_id'] = fk_val if fk_val not in ('', None) else None
+                risk = RiskEntry.objects.create(updated_by=request.user, **payload)
+            else:
+                risk = change.risk_entry
+                previous_sub_risk_id = risk.sub_risk_id
+                for field, value in payload.items():
+                    if field == 'cross_function_departments':
+                        continue
+                    if field == 'financial_impact' and value == '':
+                        value = None
+                    if field in ('project', 'sub_risk', 'owner'):
+                        setattr(risk, f'{field}_id', value if value not in ('', None) else None)
+                        continue
+                    setattr(risk, field, value)
+                risk.updated_by = request.user
+                risk.save()
 
-        if cross_departments is not None:
-            normalized_depts = [d for d in cross_departments if d not in ('', None)]
-            risk.cross_function_departments.set(normalized_depts)
+            if cross_departments is not None:
+                normalized_depts = [d for d in cross_departments if d not in ('', None)]
+                risk.cross_function_departments.set(normalized_depts)
 
-        change.status = 'APPROVED'
-        change.reviewed_by = request.user
-        change.reviewed_at = timezone.now()
-        change.review_comment = request.data.get('review_comment', '')
-        change.save()
-        create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request)
+            sync_result = None
+
+            if request.user.is_superuser or has_system_approvals:
+                sync_result = sync_risk_across_projects(
+                    risk,
+                    previous_sub_risk_id=previous_sub_risk_id
+                )
+
+            change.status = 'APPROVED'
+            change.reviewed_by = request.user
+            change.reviewed_at = timezone.now()
+            change.review_comment = request.data.get('review_comment', '')
+            change.save()
+
+            if request.user.is_superuser or has_system_approvals:
+                create_audit_log(
+                    request.user,
+                    "APPROVE",
+                    "Risk",
+                    f"Approved {change.request_type.lower()} request for {change.project.code} across all projects"
+                    + (f" (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)" if sync_result else ""),
+                    request
+                )
+            else:
+                create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request)
         return Response(self.get_serializer(change).data)
 
     @action(detail=True, methods=['post'])

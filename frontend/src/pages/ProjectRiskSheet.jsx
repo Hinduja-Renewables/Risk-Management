@@ -201,7 +201,7 @@ const RiskHeatmap = ({ risks }) => {
 
 const ProjectRiskSheet = () => {
     const { id } = useParams();
-    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, getRiskAccess, getUserDepartmentId } = useAuth();
+    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, getRiskAccess, getUserDepartmentId, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -325,7 +325,11 @@ const ProjectRiskSheet = () => {
         if (!window.confirm("Are you sure you want to delete this risk entry?")) return;
         try {
             await axios.delete(`/api/risks/${riskId}/`);
-            pushToast({ type: 'success', title: 'Deleted', message: 'Risk entry removed.' });
+            pushToast({
+                type: 'success',
+                title: 'Deleted',
+                message: user?.user?.is_superuser ? 'Risk entry removed across all projects.' : 'Risk entry removed.'
+            });
             fetchData(true);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to delete risk.' });
@@ -340,7 +344,11 @@ const ProjectRiskSheet = () => {
             pushToast({
                 type: 'success',
                 title: isDeptLevel ? 'Submitted' : 'Success',
-                message: isDeptLevel ? 'Risk entry sent for admin approval.' : 'Risk entry added.'
+                message: isDeptLevel
+                    ? 'Risk entry sent for admin approval.'
+                    : user?.user?.is_superuser
+                        ? 'Risk entry synced across all projects.'
+                        : 'Risk entry added.'
             });
             setIsAddModalOpen(false);
             fetchData(true);
@@ -366,7 +374,11 @@ const ProjectRiskSheet = () => {
             pushToast({
                 type: 'success',
                 title: isDeptLevel ? 'Submitted' : 'Success',
-                message: isDeptLevel ? 'Change sent for admin approval.' : 'Risk updated successfully.'
+                message: isDeptLevel
+                    ? 'Change sent for admin approval.'
+                    : user?.user?.is_superuser
+                        ? 'Risk updated across all projects.'
+                        : 'Risk updated successfully.'
             });
             setEditingRisk(null);
             setEditingCell(null);
@@ -2053,31 +2065,54 @@ const ProjectRiskSheet = () => {
                         </div>
 
                         {canEditApprovals() && (
-                            <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex gap-4">
-                                <button 
-                                    type="button" 
-                                    onClick={async () => {
-                                        const ok = await handleApproval(selectedApproval.id, 'reject');
-                                        if (ok) setSelectedApproval(null);
-                                    }} 
-                                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
-                                >
-                                    <X size={16} /> Reject Request
-                                </button>
-                                <button 
-                                    type="button" 
-                                    onClick={async () => {
-                                        const ok = await handleApproval(selectedApproval.id, 'approve', {
-                                            likelihood: approvalForm.likelihood,
-                                            impact: approvalForm.impact,
-                                            weightage: approvalForm.weightage
-                                        });
-                                        if (ok) setSelectedApproval(null);
-                                    }} 
-                                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none"
-                                >
-                                    <Check size={16} /> Approve Request
-                                </button>
+                            <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-col gap-3">
+                                <div className={clsx(
+                                    "mb-3 flex items-start gap-2 rounded-lg px-3 py-2 text-[12px] font-semibold",
+                                    selectedApproval.request_type === 'CREATE'
+                                        ? "border border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300"
+                                        : "border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                                )}>
+                                    <ShieldCheck size={14} className="mt-0.5 shrink-0" />
+                                    <span>
+                                        {selectedApproval.request_type === 'CREATE'
+                                            ? (canSystemApprove() || user?.user?.is_superuser
+                                                ? 'System approval required. New risk proposals will be reflected across all projects.'
+                                                : 'This new risk proposal requires system approval. You can review it, but only system approvers can approve it.')
+                                            : 'System approval active. Approving this request will update all projects.'}
+                                    </span>
+                                </div>
+                                <div className="flex gap-4">
+                                    <button 
+                                        type="button" 
+                                        onClick={async () => {
+                                            const ok = await handleApproval(selectedApproval.id, 'reject');
+                                            if (ok) setSelectedApproval(null);
+                                        }} 
+                                        className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
+                                    >
+                                        <X size={16} /> Reject Request
+                                    </button>
+                                    <button 
+                                        type="button" 
+                                        disabled={selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser}
+                                        onClick={async () => {
+                                            const ok = await handleApproval(selectedApproval.id, 'approve', {
+                                                likelihood: approvalForm.likelihood,
+                                                impact: approvalForm.impact,
+                                                weightage: approvalForm.weightage
+                                            });
+                                            if (ok) setSelectedApproval(null);
+                                        }} 
+                                        className={clsx(
+                                            "flex-1 inline-flex items-center justify-center gap-1 rounded-md py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none",
+                                            selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser
+                                                ? "bg-emerald-300 text-white/80 cursor-not-allowed"
+                                                : "bg-emerald-600 text-white hover:bg-emerald-700"
+                                        )}
+                                    >
+                                        <Check size={16} /> Approve Request
+                                    </button>
+                                </div>
                             </div>
                         )}
                     </div>

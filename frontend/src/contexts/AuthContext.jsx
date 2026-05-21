@@ -81,11 +81,14 @@ const AuthProvider = ({ children }) => {
     const canView = (moduleName) => {
         if (user?.user?.is_superuser) return true;
         const perm = user?.role_details?.module_permissions?.[moduleName];
+        if (moduleName.endsWith('_approvals') && user?.role_details?.module_permissions?.system_approvals) {
+            return true;
+        }
         if (moduleName === 'risks' && typeof perm === 'string') {
             return perm === 'all' || perm === 'all_view' || perm === 'department' || perm === 'department_view';
         }
         if (typeof perm === 'object' && perm !== null) {
-            return perm.view === true || perm.edit === true;
+            return perm.view === true || perm.edit === true || perm.project === true || perm.system === true;
         }
         return perm === 'view' || perm === 'edit';
     };
@@ -93,14 +96,28 @@ const AuthProvider = ({ children }) => {
     const canEdit = (moduleName) => {
         if (user?.user?.is_superuser) return true;
         const perm = user?.role_details?.module_permissions?.[moduleName];
+        if (moduleName.endsWith('_approvals') && user?.role_details?.module_permissions?.system_approvals) {
+            return true;
+        }
         if (typeof perm === 'object' && perm !== null) {
-            return perm.edit === true;
+            return perm.edit === true || perm.project === true || perm.system === true;
         }
         return perm === 'edit';
     };
 
-    const canViewApprovals = () => canView('risk_approvals');
-    const canEditApprovals = () => canEdit('risk_approvals');
+    const canSystemApprove = () => Boolean(user?.user?.is_superuser || user?.role_details?.module_permissions?.system_approvals);
+
+    const canProjectApprove = () => {
+        const perm = user?.role_details?.module_permissions?.risk_approvals;
+        if (perm === true) return true;
+        if (typeof perm === 'object' && perm !== null) {
+            return perm.project === true || perm.view === true || perm.edit === true;
+        }
+        return perm === 'view' || perm === 'edit';
+    };
+
+    const canViewApprovals = () => canSystemApprove() || canProjectApprove();
+    const canEditApprovals = () => canSystemApprove() || canProjectApprove();
 
     const canEditColumn = (columnName) => {
         if (user?.user?.is_superuser) return true;
@@ -128,6 +145,8 @@ const AuthProvider = ({ children }) => {
         refreshUser,
         canView,
         canEdit,
+        canSystemApprove,
+        canProjectApprove,
         canViewApprovals,
         canEditApprovals,
         canEditColumn,

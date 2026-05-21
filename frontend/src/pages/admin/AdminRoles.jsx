@@ -104,12 +104,26 @@ const AdminRoles = () => {
         });
     };
 
-    const setRiskApprovalsPermission = (enabled) => {
+    const setSystemApprovalsPermission = (enabled) => {
         setFormData({
             ...formData,
             permissions: {
                 ...formData.permissions,
-                risk_approvals: enabled ? { view: true, edit: true } : { view: false, edit: false }
+                system_approvals: enabled
+            }
+        });
+    };
+
+    const setProjectApprovalsPermission = (enabled) => {
+        setFormData({
+            ...formData,
+            permissions: {
+                ...formData.permissions,
+                risk_approvals: {
+                    view: enabled,
+                    edit: enabled,
+                    project: enabled
+                }
             }
         });
     };
@@ -121,6 +135,22 @@ const AdminRoles = () => {
         if (risksPerm === 'department') return { label: 'Dept', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' };
         if (risksPerm === 'department_view') return { label: 'Dept View', color: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-100 dark:border-cyan-500/20' };
         return null;
+    };
+
+    const getApprovalsDisplayBadges = (perms) => {
+        const badges = [];
+        if (perms?.system_approvals) {
+            badges.push({ label: 'System Approvals', color: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-100 dark:border-rose-500/20' });
+        }
+        const riskApprovals = perms?.risk_approvals;
+        const projectEnabled =
+            (typeof riskApprovals === 'object' && riskApprovals !== null)
+                ? (riskApprovals.project || riskApprovals.view || riskApprovals.edit)
+                : Boolean(riskApprovals);
+        if (projectEnabled) {
+            badges.push({ label: 'Project Approvals', color: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' });
+        }
+        return badges;
     };
 
     return (
@@ -175,11 +205,15 @@ const AdminRoles = () => {
                                                 {/* Risks module */}
                                                 {(() => {
                                                     const badge = getRisksDisplayBadge(role.permissions);
-                                                    if (!badge) return null;
+                                                    const approvalBadges = getApprovalsDisplayBadges(role.permissions);
+                                                    if (!badge && approvalBadges.length === 0) return null;
                                                     return (
                                                         <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
-                                                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Risks</span>
-                                                            <span className={clsx("badge border", badge.color)}>{badge.label}</span>
+                                                            {badge && <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Risks</span>}
+                                                            {badge && <span className={clsx("badge border", badge.color)}>{badge.label}</span>}
+                                                            {approvalBadges.map((approvalBadge) => (
+                                                                <span key={approvalBadge.label} className={clsx("badge border", approvalBadge.color)}>{approvalBadge.label}</span>
+                                                            ))}
                                                         </div>
                                                     );
                                                 })()}
@@ -328,32 +362,42 @@ const AdminRoles = () => {
                                                 );
                                             })}
                                         </div>
-                                        <label className="flex items-center gap-2 mt-1 cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                checked={['department_view', 'all_view'].includes(formData.permissions.risks || 'none')}
-                                                disabled={!['department', 'department_view', 'all', 'all_view'].includes(formData.permissions.risks || 'none')}
-                                                onChange={(e) => {
-                                                    const current = formData.permissions.risks || 'none';
-                                                    if (current === 'department' || current === 'department_view') {
-                                                        setRisksPermission(e.target.checked ? 'department_view' : 'department');
-                                                        return;
-                                                    }
-                                                    if (current === 'all' || current === 'all_view') {
-                                                        setRisksPermission(e.target.checked ? 'all_view' : 'all');
-                                                    }
-                                                }}
-                                            />
-                                            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">View-only</span>
-                                        </label>
-                                        <label className="flex items-center gap-2 cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                checked={Boolean(formData.permissions.risk_approvals?.view || formData.permissions.risk_approvals?.edit)}
-                                                onChange={(e) => setRiskApprovalsPermission(e.target.checked)}
-                                            />
-                                            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Approvals</span>
-                                        </label>
+                                        <div className="flex flex-wrap items-center gap-6 pt-1">
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={['department_view', 'all_view'].includes(formData.permissions.risks || 'none')}
+                                                    disabled={!['department', 'department_view', 'all', 'all_view'].includes(formData.permissions.risks || 'none')}
+                                                    onChange={(e) => {
+                                                        const current = formData.permissions.risks || 'none';
+                                                        if (current === 'department' || current === 'department_view') {
+                                                            setRisksPermission(e.target.checked ? 'department_view' : 'department');
+                                                            return;
+                                                        }
+                                                        if (current === 'all' || current === 'all_view') {
+                                                            setRisksPermission(e.target.checked ? 'all_view' : 'all');
+                                                        }
+                                                    }}
+                                                />
+                                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">View-only</span>
+                                            </label>
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(formData.permissions.system_approvals)}
+                                                    onChange={(e) => setSystemApprovalsPermission(e.target.checked)}
+                                                />
+                                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">System Approvals</span>
+                                            </label>
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(formData.permissions.risk_approvals?.project || formData.permissions.risk_approvals?.view || formData.permissions.risk_approvals?.edit)}
+                                                    onChange={(e) => setProjectApprovalsPermission(e.target.checked)}
+                                                />
+                                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Project Level Approvals</span>
+                                            </label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
