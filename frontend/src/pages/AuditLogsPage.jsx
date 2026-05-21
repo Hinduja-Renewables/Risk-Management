@@ -38,18 +38,18 @@ const AuditLogsPage = () => {
     if (loading) return <div className="p-8"><Skeleton className="h-64" /></div>;
 
     return (
-        <div className="space-y-6 animate-slide-in">
+        <div className="space-y-6 animate-slide-in h-full flex flex-col">
             <PageTitleBar title="Audit Logs" subtitle="Track all critical system operations and changes" />
 
-            <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+            <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden flex-1 flex flex-col">
+                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                     <div>
                         <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Operational audit trail</h3>
                         <p className="text-xs font-medium text-slate-500 mt-0.5">System-wide event monitoring</p>
                     </div>
                 </div>
 
-                <div className="max-h-[400px] overflow-y-auto overflow-x-auto">
+                <div className="flex-1 overflow-y-auto overflow-x-auto min-h-[400px] h-[calc(100vh-280px)]">
                     <table className="w-full text-left border-separate border-spacing-0">
                         <thead>
                             <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-xs uppercase font-bold tracking-tight">

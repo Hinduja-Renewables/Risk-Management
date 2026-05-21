@@ -1,4 +1,4 @@
-import { Bell, X, Check, CheckCircle2 } from 'lucide-react';
+import { Bell, X, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -17,6 +17,16 @@ const initialsFromName = (name = '') =>
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('');
+
+const getNotificationIcon = (title, message) => {
+  const content = `${title} ${message}`.toLowerCase();
+  if (content.includes('overdue') || content.includes('urgent')) return { icon: AlertCircle, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' };
+  if (content.includes('approve') || content.includes('accepted')) return { icon: ShieldCheck, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-500/10' };
+  if (content.includes('reject')) return { icon: X, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' };
+  if (content.includes('project') || content.includes('risk')) return { icon: FileText, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' };
+  if (content.includes('reminder') || content.includes('time')) return { icon: Clock, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-500/10' };
+  return { icon: Info, color: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
+};
 
 const groupNotifications = (items) => {
   const groups = new Map();
@@ -164,22 +174,26 @@ const AppHeader = () => {
             </Tooltip>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in z-50">
+              <div className="absolute right-0 mt-2 w-[420px] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in z-50">
                 <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-nowrap whitespace-nowrap overflow-hidden">
                     <h3 className="font-bold text-slate-900 dark:text-white text-sm uppercase tracking-tight">Notifications</h3>
-                    {unreadCount > 0 && <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] font-black px-1.5 py-0.5 rounded-sm">{unreadCount} New</span>}
+                    {unreadCount > 0 && (
+                      <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] font-black px-1.5 py-1 rounded-sm whitespace-nowrap shrink-0">
+                        {unreadCount} New
+                      </span>
+                    )}
                   </div>
                   {unreadCount > 0 && (
-                    <button onClick={markAllAsRead} className="text-[10px] font-bold text-slate-400 hover:text-blue-600 uppercase tracking-widest transition">
+                    <button onClick={markAllAsRead} className="text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors">
                       Mark all read
                     </button>
                   )}
                 </div>
-                <div className="max-h-[300px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+                <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
                   {notifications.length === 0 ? (
-                    <div className="p-6 text-center text-slate-400 flex flex-col items-center">
-                      <CheckCircle2 size={24} className="mb-2 opacity-20" />
+                    <div className="p-10 text-center text-slate-400 flex flex-col items-center">
+                      <CheckCircle2 size={32} className="mb-3 opacity-20" />
                       <p className="text-[11px] font-bold uppercase tracking-widest">You're all caught up!</p>
                     </div>
                   ) : (
@@ -187,7 +201,8 @@ const AppHeader = () => {
                       {previewGroups.map(group => {
                         const latest = group.items[0];
                         const unreadInGroup = group.items.filter(n => !n.is_read).length;
-                        const isRejectGroup = group.items.some(isRejectionNotification);
+                        const { icon: Icon, color: iconColor, bg: iconBg } = getNotificationIcon(latest.title, latest.message);
+                        
                         return (
                         <div 
                           key={group.key} 
@@ -202,40 +217,43 @@ const AppHeader = () => {
                             }
                           }}
                           className={clsx(
-                            "p-3 transition-colors group relative",
+                            "p-4 transition-colors group relative",
                             group.link ? "cursor-pointer" : "",
-                            isRejectGroup
-                              ? "bg-rose-50/70 hover:bg-rose-50 dark:bg-rose-950/20 dark:hover:bg-rose-950/30"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/50",
-                            unreadInGroup && !isRejectGroup ? "bg-blue-50/30 dark:bg-blue-500/5" : ""
+                            unreadInGroup > 0 ? "bg-blue-50/20 dark:bg-blue-500/5" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
                           )}
                         >
-                          {unreadInGroup > 0 && (
+                          <div className="flex gap-4">
                             <div className={clsx(
-                              "absolute left-0 top-0 bottom-0 w-0.5",
-                              isRejectGroup ? "bg-rose-500" : "bg-blue-500"
-                            )} />
-                          )}
-                          <div className="flex gap-3">
+                              "h-10 w-10 shrink-0 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110",
+                              iconBg, iconColor
+                            )}>
+                              <Icon size={18} />
+                            </div>
                             <div className="flex-1 min-w-0">
-                              <h4 className={clsx(
-                                "text-[12px] font-bold mb-0.5",
-                                isRejectGroup ? "text-rose-700 dark:text-rose-300" : "text-slate-900 dark:text-white"
-                              )}>
-                                {latest.project_code ? `${latest.project_code} notifications` : latest.title}
-                                {group.items.length > 1 && (
-                                  <span className="ml-1 rounded bg-slate-100 px-1 text-[9px] text-slate-500 dark:bg-slate-800">
-                                    {group.items.length}
-                                  </span>
-                                )}
-                              </h4>
-                              <p className={clsx(
-                                "text-[11px] leading-relaxed line-clamp-2",
-                                isRejectGroup ? "text-rose-700/90 dark:text-rose-300/90" : "text-slate-500 dark:text-slate-400"
-                              )}>{latest.message}</p>
-                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-2">
-                                {new Date(group.latest).toLocaleString()}
+                              <div className="flex justify-between items-start mb-0.5">
+                                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white truncate pr-2">
+                                  {latest.project_code ? `${latest.project_code}` : latest.title}
+                                  {group.items.length > 1 && (
+                                    <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-black text-slate-500 dark:bg-slate-800">
+                                      {group.items.length}
+                                    </span>
+                                  )}
+                                </h4>
+                                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap pt-0.5">
+                                  {new Date(group.latest).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                              <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400 line-clamp-2">
+                                {latest.message}
                               </p>
+                              <div className="flex items-center gap-2 mt-2">
+                                <span className="text-[9px] font-black text-slate-300 dark:text-slate-600 uppercase tracking-widest">
+                                  {new Date(group.latest).toLocaleDateString()}
+                                </span>
+                                {unreadInGroup > 0 && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
+                                )}
+                              </div>
                             </div>
                             {unreadInGroup > 0 && (
                               <button 
@@ -243,7 +261,7 @@ const AppHeader = () => {
                                   e.stopPropagation();
                                   axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key }).then(fetchNotifications);
                                 }}
-                                className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-start"
+                                className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-center"
                                 title="Mark as read"
                               >
                                 <Check size={14} />
@@ -255,16 +273,16 @@ const AppHeader = () => {
                     </div>
                   )}
                 </div>
-                <div className="border-t border-slate-100 dark:border-slate-800 p-2 bg-slate-50/60 dark:bg-slate-900">
+                <div className="border-t border-slate-100 dark:border-slate-800 p-2 bg-slate-50/60 dark:bg-slate-900 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setNotifOpen(false);
                       navigate(ROUTES.NOTIFICATIONS);
                     }}
-                    className="w-full rounded-md px-3 py-2 text-[11px] font-black uppercase tracking-widest text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10"
+                    className="w-full rounded-md px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
                   >
-                    Show all
+                    View all notifications
                   </button>
                 </div>
               </div>

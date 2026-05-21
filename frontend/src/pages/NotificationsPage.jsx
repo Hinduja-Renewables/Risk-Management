@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Check, CheckCircle2 } from 'lucide-react';
+import { Bell, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import clsx from 'clsx';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import { useToast } from '../contexts/ToastContext';
+
+const getNotificationIcon = (title, message) => {
+  const content = `${title} ${message}`.toLowerCase();
+  if (content.includes('overdue') || content.includes('urgent')) return { icon: AlertCircle, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' };
+  if (content.includes('approve') || content.includes('accepted')) return { icon: ShieldCheck, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-500/10' };
+  if (content.includes('reject')) return { icon: CheckCircle2, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' }; // Using CheckCircle2 with rose for rejection
+  if (content.includes('project') || content.includes('risk')) return { icon: FileText, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' };
+  if (content.includes('reminder') || content.includes('time')) return { icon: Clock, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-500/10' };
+  return { icon: Info, color: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
+};
 
 const groupNotifications = (notifications) => {
   const groups = new Map();
@@ -85,61 +95,84 @@ const NotificationsPage = () => {
                     <button
                       type="button"
                       onClick={() => group.link && navigate(group.link)}
-                      className="flex min-w-0 items-center gap-3 text-left"
+                      className="flex min-w-0 items-center gap-4 text-left group"
                     >
                       <div className={clsx(
-                        "h-10 w-10 rounded-lg flex items-center justify-center shrink-0",
-                        unreadCount ? "bg-blue-100 text-blue-600" : "bg-slate-100 text-slate-400"
+                        "h-12 w-12 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-sm",
+                        unreadCount ? getNotificationIcon(group.items[0].title, group.items[0].message).bg : "bg-slate-100 dark:bg-slate-800"
                       )}>
-                        <Bell size={17} />
+                        {(() => {
+                          const { icon: Icon, color: iconColor } = getNotificationIcon(group.items[0].title, group.items[0].message);
+                          return <Icon size={20} className={unreadCount ? iconColor : "text-slate-400"} />;
+                        })()}
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">{group.title}</h3>
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <h3 className="text-[15px] font-black text-slate-900 dark:text-white truncate tracking-tight">{group.title}</h3>
                           {group.items.length > 1 && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-500">
+                            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-black text-slate-500">
                               {group.items.length}
                             </span>
                           )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {group.projectName && <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500">{group.projectName}</p>}
                           {unreadCount > 0 && (
-                            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-black text-blue-600">
-                              {unreadCount} new
+                            <span className="h-1 w-1 rounded-full bg-blue-500"></span>
+                          )}
+                          {unreadCount > 0 && (
+                            <span className="text-[11px] font-black text-blue-600 dark:text-blue-400 tracking-tight">
+                              {unreadCount} new alert{unreadCount > 1 ? 's' : ''}
                             </span>
                           )}
                         </div>
-                        {group.projectName && <p className="text-[11px] font-bold text-slate-400">{group.projectName}</p>}
                       </div>
                     </button>
                   </div>
-                  <div className="mt-3 space-y-2">
-                    {group.items.map((notification) => (
+                    <div className="mt-4 space-y-3 pl-14">
+                    {group.items.map((notification) => {
+                      const { icon: Icon, color: iconColor, bg: iconBg } = getNotificationIcon(notification.title, notification.message);
+                      return (
                       <div
                         key={notification.id}
                         className={clsx(
-                          "rounded-md border p-3 flex items-start justify-between gap-3",
+                          "rounded-lg border p-4 flex items-start justify-between gap-4 transition-all hover:shadow-sm",
                           notification.is_read
-                            ? "border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900"
-                            : "border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10"
+                            ? "border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900/50"
+                            : "border-blue-100 bg-blue-50/30 dark:border-blue-500/10 dark:bg-blue-500/5"
                         )}
                       >
-                        <div>
-                          <p className="text-[12px] font-black text-slate-800 dark:text-slate-100">{notification.title}</p>
-                          <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">{notification.message}</p>
-                          <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                            {new Date(notification.created_at).toLocaleString()}
-                          </p>
+                        <div className="flex gap-4">
+                          <div className={clsx(
+                            "h-10 w-10 shrink-0 rounded-lg flex items-center justify-center",
+                            iconBg, iconColor
+                          )}>
+                            <Icon size={18} />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="text-[13px] font-bold text-slate-800 dark:text-slate-100">{notification.title}</p>
+                              {!notification.is_read && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
+                              )}
+                            </div>
+                            <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">{notification.message}</p>
+                            <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                              {new Date(notification.created_at).toLocaleString()}
+                            </p>
+                          </div>
                         </div>
                         {!notification.is_read && (
                           <button
                             type="button"
                             onClick={() => markAsRead(notification.id)}
-                            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-bold text-blue-600 shadow-sm hover:bg-blue-50 dark:bg-slate-800"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-blue-600 shadow-sm hover:bg-blue-50 dark:bg-slate-800 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-700 transition-colors"
                           >
-                            <Check size={13} /> Read
+                            <Check size={13} /> Mark as read
                           </button>
                         )}
                       </div>
-                    ))}
+                    )})}
                   </div>
                 </div>
               );
