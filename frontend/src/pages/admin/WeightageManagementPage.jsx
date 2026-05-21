@@ -23,6 +23,10 @@ const WeightageManagementPage = () => {
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
+  // Weight Editing Modal State
+  const [isWeightModalOpen, setIsWeightModalOpen] = useState(false);
+  const [tempWeights, setTempWeights] = useState({});
+
   useEffect(() => {
     loadConfig();
   }, []);
@@ -53,19 +57,33 @@ const WeightageManagementPage = () => {
   };
 
   // Calculations
-  const calculations = useMemo(() => {
+  const calculateTotal = (wMap) => {
     let grandTotal = 0;
-    Object.values(weights).forEach(w => {
+    Object.values(wMap).forEach(w => {
       grandTotal += parseFloat(w || 0);
     });
-    return { grandTotal: Math.round(grandTotal * 100) };
+    return Math.round(grandTotal * 100);
+  };
+
+  const calculations = useMemo(() => {
+    return { grandTotal: calculateTotal(weights) };
   }, [weights]);
 
   const isValid = calculations.grandTotal === 100;
 
-  const handleWeightPercentChange = (key, percentValue) => {
+  const handleOpenWeightModal = () => {
+    setTempWeights({ ...weights });
+    setIsWeightModalOpen(true);
+  };
+
+  const handleTempWeightChange = (key, percentValue) => {
     const val = (parseFloat(percentValue) || 0) / 100;
-    setWeights(prev => ({ ...prev, [key]: val }));
+    setTempWeights(prev => ({ ...prev, [key]: val }));
+  };
+
+  const applyWeights = () => {
+    setWeights({ ...tempWeights });
+    setIsWeightModalOpen(false);
   };
 
   const handleLiteratureChange = (subKey, type, index, value) => {
@@ -133,6 +151,16 @@ const WeightageManagementPage = () => {
         subtitle="Manage dynamic impact weights and questionnaire content"
         rightNode={
           <div className="flex items-center gap-6">
+            {activeTab === 'weights' && (
+              <button
+                onClick={handleOpenWeightModal}
+                className="btn-secondary flex items-center gap-2 px-4 py-2 text-sm font-bold"
+              >
+                <Settings size={18} className="text-blue-600" />
+                Edit Weightages
+              </button>
+            )}
+
             {/* Validation Tooltip/Indicator */}
             <div className="flex flex-col items-end">
               <span className={clsx(
@@ -209,23 +237,13 @@ const WeightageManagementPage = () => {
               >
                 <div className="space-y-4 pt-2">
                   {dim.subDimensions.map((sub) => (
-                    <div key={sub.key} className="flex items-center justify-between gap-4 p-4 rounded-xl bg-white border border-enterprise-line shadow-sm hover:border-blue-200 transition-colors">
+                    <div key={sub.key} className="flex items-center justify-between gap-4 p-4 rounded-xl bg-white border border-enterprise-line shadow-sm">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-enterprise-text">{sub.label}</p>
                       </div>
                       <div className="shrink-0 flex items-center gap-3">
-                        <div className="relative">
-                          <input 
-                            type="number"
-                            min="0"
-                            max="100"
-                            value={Math.round((weights[sub.key] || 0) * 100)}
-                            onChange={(e) => handleWeightPercentChange(sub.key, e.target.value)}
-                            className="w-20 p-2 text-right text-sm font-medium border-2 border-slate-100 rounded-lg bg-slate-50 focus:bg-white focus:border-blue-500 transition-all outline-none pr-7"
-                          />
-                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400 pointer-events-none">
-                            %
-                          </span>
+                        <div className="w-20 p-2 text-center text-sm font-bold border-2 border-slate-100 rounded-lg bg-slate-50 text-slate-900">
+                          {Math.round((weights[sub.key] || 0) * 100)}%
                         </div>
                       </div>
                     </div>
@@ -304,6 +322,73 @@ const WeightageManagementPage = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Weightages Modal */}
+      <Modal
+        isOpen={isWeightModalOpen}
+        onClose={() => setIsWeightModalOpen(false)}
+        title="Edit Impact Weightages"
+      >
+        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+          <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-100 rounded-xl">
+            <div>
+              <p className="text-sm font-bold text-blue-900">Total Weightage</p>
+              <p className="text-xs text-blue-700">Must equal exactly 100%</p>
+            </div>
+            <div className={clsx(
+              "text-2xl font-black",
+              calculateTotal(tempWeights) === 100 ? "text-emerald-600" : "text-rose-600"
+            )}>
+              {calculateTotal(tempWeights)}%
+            </div>
+          </div>
+
+          <div className="space-y-8">
+            {DIMENSIONS.map((dim) => (
+              <div key={dim.key} className="space-y-3">
+                <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                  <div className="w-4 h-1 rounded-full" style={{ backgroundColor: dim.colorLight }} />
+                  {dim.label}
+                </h4>
+                <div className="grid gap-3">
+                  {dim.subDimensions.map((sub) => (
+                    <div key={sub.key} className="flex items-center justify-between gap-4 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
+                      <span className="text-sm font-medium text-slate-700">{sub.label}</span>
+                      <div className="relative shrink-0">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={Math.round((tempWeights[sub.key] || 0) * 100)}
+                          onChange={(e) => handleTempWeightChange(sub.key, e.target.value)}
+                          className="w-20 p-2 text-right text-sm font-bold border-2 border-slate-200 rounded-lg focus:border-blue-500 outline-none pr-7"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 pointer-events-none">%</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-3 pt-4 sticky bottom-0 bg-white border-t border-slate-100 pt-4">
+            <button
+              onClick={() => setIsWeightModalOpen(false)}
+              className="btn-secondary flex-1 py-3"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={applyWeights}
+              disabled={calculateTotal(tempWeights) !== 100}
+              className="btn-primary flex-1 py-3 disabled:opacity-50"
+            >
+              Apply Weightages
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Password Verification Modal */}
       <Modal 

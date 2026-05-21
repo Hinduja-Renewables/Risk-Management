@@ -1130,32 +1130,15 @@ const ProjectRiskSheet = () => {
                                                                         "py-3 px-4 text-center align-top transition-colors",
                                                                         canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                     )} 
-                                                                    onClick={() => {
-                                                                        if (canEditRisks) {
-                                                                            setEditingCell({ riskId: risk.id, field: 'weightage' });
-                                                                        }
-                                                                    }}
+                                                                    onClick={() => canEditRisks && openRiskEditFromCell(risk)}
                                                                 >
-                                                                    {editingCell?.riskId === risk.id && editingCell?.field === 'weightage' ? (
-                                                                        <select 
-                                                                            autoFocus className="bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-medium"
-                                                                            defaultValue={risk.proposed_metrics?.weightage ?? risk.weightage}
-                                                                            onBlur={(e) => handleInlineSave(risk, 'weightage', e.target.value)}
-                                                                            onChange={(e) => handleInlineSave(risk, 'weightage', e.target.value)}
-                                                                        >
-                                                                            <option value="0.75">0.75</option>
-                                                                            <option value="1.0">1.0</option>
-                                                                            <option value="1.25">1.25</option>
-                                                                        </select>
-                                                                    ) : (
-                                                                        <span className={clsx(
-                                                                            risk.proposed_metrics?.weightage !== undefined && risk.proposed_metrics?.weightage !== null
-                                                                                ? "text-amber-600 dark:text-amber-400 font-extrabold"
-                                                                                : "text-slate-500 dark:text-slate-400 font-medium"
-                                                                        )}>
-                                                                            {risk.proposed_metrics?.weightage ?? risk.weightage}
-                                                                        </span>
-                                                                    )}
+                                                                    <span className={clsx(
+                                                                        risk.proposed_metrics?.weightage !== undefined && risk.proposed_metrics?.weightage !== null
+                                                                            ? "text-amber-600 dark:text-amber-400 font-extrabold"
+                                                                            : "text-slate-500 dark:text-slate-400 font-medium"
+                                                                    )}>
+                                                                        {risk.proposed_metrics?.weightage ?? risk.weightage}
+                                                                    </span>
                                                                 </td>
                                                                 <td className="py-3 px-4 text-center align-top">
                                                                     <span className={clsx(
