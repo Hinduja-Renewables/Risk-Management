@@ -220,6 +220,7 @@ const ProjectRiskSheet = () => {
     const [showDetails, setShowDetails] = useState(false);
     const [showAssessment, setShowAssessment] = useState(false);
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [searchQuery, setSearchQuery] = useState('');
 
     const handleSort = (key) => {
         let direction = 'asc';
@@ -458,17 +459,6 @@ const ProjectRiskSheet = () => {
         }
     };
 
-    const handleAcknowledge = async (riskId) => {
-        try {
-            await axios.post(`/api/risks/${riskId}/acknowledge_justification/`);
-            setRisks(prev => prev.map(r => r.id === riskId ? { ...r, is_justification_acknowledged: true } : r));
-            pushToast({ type: 'success', title: 'Acknowledged', message: 'Justification change acknowledged.' });
-        } catch (err) {
-            console.error("Failed to acknowledge", err);
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to acknowledge justification.' });
-        }
-    };
-
     const handleInlineSave = async (risk, field, value) => {
         // Validation
         if (field === 'likelihood' || field === 'impact') {
@@ -574,6 +564,15 @@ const ProjectRiskSheet = () => {
         const effectiveOtherImpact = risk.proposed_metrics?.other_impact !== undefined
             ? risk.proposed_metrics.other_impact
             : risk.other_impact;
+        const effectiveJustification = risk.proposed_metrics?.justification !== undefined
+            ? risk.proposed_metrics.justification
+            : risk.justification;
+        const effectiveExistingControl = risk.proposed_metrics?.existing_control !== undefined
+            ? risk.proposed_metrics.existing_control
+            : risk.existing_control;
+        const effectiveMitigationAction = risk.proposed_metrics?.mitigation_action !== undefined
+            ? risk.proposed_metrics.mitigation_action
+            : risk.mitigation_action;
 
         setEditingRisk(risk);
         setRiskFormData({
@@ -584,9 +583,9 @@ const ProjectRiskSheet = () => {
             impact: effectiveImpact,
             weightage: Number(effectiveWeightage ?? 1).toString(),
             trend: risk.trend,
-            justification: risk.justification,
-            existing_control: risk.existing_control,
-            mitigation_action: risk.mitigation_action,
+            justification: effectiveJustification,
+            existing_control: effectiveExistingControl,
+            mitigation_action: effectiveMitigationAction,
             owner: risk.owner,
             cross_function_departments: risk.cross_function_departments || [],
             financial_impact: effectiveFinancialImpact !== null && effectiveFinancialImpact !== undefined ? effectiveFinancialImpact : '',
@@ -708,7 +707,10 @@ const ProjectRiskSheet = () => {
                 weightage,
                 risk_score: riskScore,
                 ...(payload.financial_impact !== undefined && payload.financial_impact !== '' ? { financial_impact: Number(payload.financial_impact) } : {}),
-                ...(payload.other_impact ? { other_impact: payload.other_impact } : {})
+                ...(payload.other_impact ? { other_impact: payload.other_impact } : {}),
+                ...(payload.justification ? { justification: payload.justification } : {}),
+                ...(payload.existing_control ? { existing_control: payload.existing_control } : {}),
+                ...(payload.mitigation_action ? { mitigation_action: payload.mitigation_action } : {})
             },
             pending_approval: true,
             created_at: request.created_at,
@@ -896,19 +898,28 @@ const ProjectRiskSheet = () => {
                     noPadding={true}
                     title="Risk Matrix Data"
                     rightNode={
-                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
-                            <button 
-                                onClick={() => setRiskView('table')}
-                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                            >
-                                Table
-                            </button>
-                            <button 
-                                onClick={() => setRiskView('viz')}
-                                className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                            >
-                                Heatmap
-                            </button>
+                        <div className="flex items-center gap-3">
+                            <input
+                                type="text"
+                                placeholder="Search risks..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                            />
+                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+                                <button 
+                                    onClick={() => setRiskView('table')}
+                                    className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                >
+                                    Table
+                                </button>
+                                <button 
+                                    onClick={() => setRiskView('viz')}
+                                    className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                >
+                                    Heatmap
+                                </button>
+                            </div>
                         </div>
                     }
                     className="border border-slate-200 shadow-sm rounded-md overflow-hidden"
@@ -1042,7 +1053,19 @@ const ProjectRiskSheet = () => {
                                             const matchesDepartment = filters.department === '' || departmentIds.includes(filters.department);
                                             const matchesTrend = filters.trend === '' || risk.trend === filters.trend;
 
-                                            if (matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend) {
+                                            const matchesSearch = searchQuery === '' || (
+                                                (risk.sub_risk_details?.category_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.sub_risk_details?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.owner_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.cross_function_department_names || []).some(dept => dept.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                                                (risk.justification || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.existing_control || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.mitigation_action || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                                (risk.other_impact || '').toLowerCase().includes(searchQuery.toLowerCase())
+                                            );
+
+                                            if (matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend && matchesSearch) {
                                                 groupedRisks[catId].push(risk);
                                             }
                                         });
@@ -1200,25 +1223,23 @@ const ProjectRiskSheet = () => {
                                                                     </span>
                                                                 </td>
                                                         <td className={clsx(
-                                                            "py-3 px-4 text-[11px] leading-normal align-top italic relative group/just",
-                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20",
-                                                            !risk.is_justification_acknowledged ? "bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-400 border-l-2 border-amber-500" : "text-slate-500 dark:text-slate-400"
+                                                            "py-3 px-4 text-[11px] leading-normal align-top italic relative group/just text-slate-500 dark:text-slate-400",
+                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                         )} onClick={() => openRiskEditFromCell(risk)}>
                                                             <div className="flex flex-col gap-1">
-                                                                <span>{risk.justification || '-'}</span>
+                                                                {risk.proposed_metrics?.justification !== undefined ? (
+                                                                    <div className="flex flex-col gap-1">
+                                                                        <span className="font-bold text-amber-600 dark:text-amber-400">{risk.proposed_metrics.justification || '-'}</span>
+                                                                        <span className="line-through text-[9px] opacity-70">{risk.justification || '-'}</span>
+                                                                    </div>
+                                                                ) : (
+                                                                    <span>{risk.justification || '-'}</span>
+                                                                )}
                                                                 {risk.previous_justification && (
                                                                     <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400">
                                                                         <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
                                                                         {risk.previous_justification}
                                                                     </div>
-                                                                )}
-                                                                {canEditRisks && !risk.is_justification_acknowledged && (
-                                                                    <button 
-                                                                        onClick={(e) => { e.stopPropagation(); handleAcknowledge(risk.id); }}
-                                                                        className="absolute right-1 bottom-1 bg-amber-600 text-white text-[8px] px-1 rounded opacity-0 group-hover/just:opacity-100 transition-opacity font-bold"
-                                                                    >
-                                                                        Ack
-                                                                    </button>
                                                                 )}
                                                             </div>
                                                         </td>
@@ -1229,7 +1250,14 @@ const ProjectRiskSheet = () => {
                                                             )}
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
-                                                            {risk.existing_control || '-'}
+                                                            {risk.proposed_metrics?.existing_control !== undefined ? (
+                                                                <div className="flex flex-col gap-1">
+                                                                    <span className="font-bold text-amber-600 dark:text-amber-400">{risk.proposed_metrics.existing_control || '-'}</span>
+                                                                    <span className="line-through text-[9px] opacity-70">{risk.existing_control || '-'}</span>
+                                                                </div>
+                                                            ) : (
+                                                                <span>{risk.existing_control || '-'}</span>
+                                                            )}
                                                         </td>
                                                         <td
                                                             className={clsx(
@@ -1239,7 +1267,14 @@ const ProjectRiskSheet = () => {
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
                                                             <div className="flex flex-col gap-1">
-                                                                <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                {risk.proposed_metrics?.mitigation_action !== undefined ? (
+                                                                    <>
+                                                                        <p className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed">{risk.proposed_metrics.mitigation_action || '-'}</p>
+                                                                        <p className="text-blue-700/50 dark:text-blue-400/50 line-through text-[10px] leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                    </>
+                                                                ) : (
+                                                                    <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                )}
                                                                 {risk.previous_mitigation && (
                                                                     <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
                                                                         <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>

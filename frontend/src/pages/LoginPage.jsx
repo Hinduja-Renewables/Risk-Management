@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useUi } from '../contexts/UiContext';
 import { getAzureAuthUrl } from '../services/authService';
-import { Lock, User, ArrowRight, ArrowLeft, Moon, SunMedium, KeyRound, Sparkles } from 'lucide-react';
+import { Lock, User, ArrowRight, ArrowLeft, Moon, SunMedium, KeyRound, Sparkles, Eye, EyeOff } from 'lucide-react';
 
 import CompanyLogoLight from '../utils/images/companylogo.svg';
 
@@ -13,6 +13,8 @@ const LoginPage = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [step, setStep] = useState('email'); // 'email', 'password', 'create-password'
   const [loading, setLoading] = useState(false);
   const { login, setInitialPassword, loginWithTokens } = useAuth();
@@ -218,7 +220,7 @@ const LoginPage = () => {
                     </label>
                     <div className="relative group">
                       <input
-                        type="password"
+                        type={showPassword ? "text" : "password"}
                         className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white"
                         placeholder="••••••••"
                         value={password}
@@ -226,9 +228,13 @@ const LoginPage = () => {
                         required
                         autoFocus
                       />
-                      <div className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-[#15bba1] transition-colors">
-                        <Lock size={18} />
-                      </div>
+                      <button 
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-[#15bba1] transition-colors"
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
                     </div>
                   </div>
 
@@ -237,16 +243,20 @@ const LoginPage = () => {
                       <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">Confirm password</label>
                       <div className="relative group">
                         <input
-                          type="password"
+                          type={showConfirmPassword ? "text" : "password"}
                           className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white"
                           placeholder="••••••••"
                           value={confirmPassword}
                           onChange={e => setConfirmPassword(e.target.value)}
                           required
                         />
-                        <div className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-[#15bba1] transition-colors">
-                          <KeyRound size={18} />
-                        </div>
+                        <button 
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-[#15bba1] transition-colors"
+                        >
+                          {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
                       </div>
                     </div>
                   )}

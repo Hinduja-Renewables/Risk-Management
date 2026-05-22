@@ -234,6 +234,9 @@ class RiskEntrySerializer(serializers.ModelSerializer):
                 w = payload.get('weightage')
                 fin = payload.get('financial_impact')
                 oth = payload.get('other_impact')
+                just = payload.get('justification')
+                ext_ctrl = payload.get('existing_control')
+                mit_act = payload.get('mitigation_action')
                 
                 res = {}
                 if l is not None:
@@ -246,6 +249,12 @@ class RiskEntrySerializer(serializers.ModelSerializer):
                     res['financial_impact'] = float(fin) if fin != '' else None
                 if oth is not None:
                     res['other_impact'] = oth
+                if just is not None:
+                    res['justification'] = just
+                if ext_ctrl is not None:
+                    res['existing_control'] = ext_ctrl
+                if mit_act is not None:
+                    res['mitigation_action'] = mit_act
                 
                 if l is not None or i is not None or w is not None:
                     final_l = int(l) if l is not None else int(obj.likelihood)
@@ -320,6 +329,9 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
                 w = payload.get('weightage')
                 fin = payload.get('financial_impact')
                 oth = payload.get('other_impact')
+                just = payload.get('justification')
+                ext_ctrl = payload.get('existing_control')
+                mit_act = payload.get('mitigation_action')
                 
                 res = {}
                 if l is not None:
@@ -332,6 +344,12 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
                     res['financial_impact'] = float(fin) if fin != '' else None
                 if oth is not None:
                     res['other_impact'] = oth
+                if just is not None:
+                    res['justification'] = just
+                if ext_ctrl is not None:
+                    res['existing_control'] = ext_ctrl
+                if mit_act is not None:
+                    res['mitigation_action'] = mit_act
                 
                 if l is not None or i is not None or w is not None:
                     final_l = int(l) if l is not None else int(obj.likelihood)

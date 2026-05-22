@@ -32,10 +32,46 @@ from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level
 from .email_utils import notify_risk_creation, notify_project_change, notify_admin_risk_update
 
 
-def notify_admins(title, message, project=None, link=None):
-    admins = User.objects.filter(Q(is_superuser=True) | Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])).distinct()
+def notify_admins(title, message, project=None, link=None, audience='all'):
+    admin_users = []
+    
+    if audience in ('all', 'system'):
+        admin_users.extend(list(User.objects.filter(Q(is_superuser=True) | Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])).distinct()))
+    
+    all_users = User.objects.select_related('profile__role').exclude(id__in=[u.id for u in admin_users])
+    for user in all_users:
+        try:
+            role = user.profile.role
+            if role and role.module_permissions:
+                perms = role.module_permissions
+                system_approvals = bool(perms.get('system_approvals'))
+                risk_app = perms.get('risk_approvals')
+                has_risk_app = False
+                if isinstance(risk_app, bool):
+                    has_risk_app = risk_app
+                elif isinstance(risk_app, dict):
+                    has_risk_app = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
+                elif isinstance(risk_app, str):
+                    has_risk_app = risk_app in ('view', 'edit')
+                
+                if audience == 'system':
+                    if system_approvals:
+                        admin_users.append(user)
+                elif audience == 'project':
+                    if has_risk_app and not system_approvals:
+                        if project:
+                            if project.assigned_users.filter(user=user).exists():
+                                admin_users.append(user)
+                        else:
+                            admin_users.append(user)
+                else: # 'all'
+                    if system_approvals or has_risk_app:
+                        admin_users.append(user)
+        except Exception:
+            pass
+
     emails = []
-    for admin in admins:
+    for admin in set(admin_users):
         InAppNotification.objects.create(
             user=admin,
             project=project,
@@ -460,6 +496,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 f"Department user {self.request.user.username} requested a new risk in project '{project.code}'. There is a pending creation request that requires approval.",
                 project=project,
                 link=f"/projects/{project.id}/risks",
+                audience='system'
             )
             return change
         with transaction.atomic():
@@ -513,6 +550,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     f"Department user {self.request.user.username} updated the score or comment fields for '{risk.sub_risk.name}' in project '{risk.project.code}'. There is a pending change request that requires approval.",
                     project=risk.project,
                     link=f"/projects/{risk.project.id}/risks",
+                    audience='project'
                 )
             return change
         previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
