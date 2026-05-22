@@ -1267,13 +1267,13 @@ const ProjectRiskSheet = () => {
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
                                                             <div className="flex flex-col gap-1">
-                                                                {risk.proposed_metrics?.mitigation_action !== undefined ? (
+                                                                {risk.proposed_metrics && risk.proposed_metrics.mitigation_action !== undefined ? (
                                                                     <>
                                                                         <p className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed">{risk.proposed_metrics.mitigation_action || '-'}</p>
-                                                                        <p className="text-blue-700/50 dark:text-blue-400/50 line-through text-[10px] leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                        <p className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed">{risk.mitigation_action || '-'}</p>
                                                                     </>
                                                                 ) : (
-                                                                    <p className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                    <p className="text-slate-600 dark:text-slate-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
                                                                 )}
                                                                 {risk.previous_mitigation && (
                                                                     <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
@@ -2116,8 +2116,8 @@ const ProjectRiskSheet = () => {
                                                         <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.mitigation_action || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
-                                                    <div className="p-3 bg-blue-50/30 dark:bg-blue-950/10">
-                                                        <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 block mb-1">Proposed</span>
+                                                    <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                 </div>

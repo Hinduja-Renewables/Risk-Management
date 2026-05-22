@@ -732,6 +732,26 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             change.review_comment = request.data.get('review_comment', '')
             change.save()
 
+            # Notify requester
+            try:
+                risk_name = change.risk_entry.sub_risk.name if change.risk_entry else (change.payload.get('sub_risk_name') or "New Risk")
+                msg = f"Your {change.request_type.lower()} request for '{risk_name}' in project '{change.project.code}' has been approved."
+                if change.review_comment:
+                    msg += f" Comment: {change.review_comment}"
+                
+                InAppNotification.objects.create(
+                    user=change.requested_by,
+                    project=change.project,
+                    title="Request Approved",
+                    message=msg,
+                    link=f"/projects/{change.project.id}/risks"
+                )
+                if change.requested_by.email:
+                    from .email_utils import send_auto_email
+                    send_auto_email("Risk Request Approved", msg, [change.requested_by.email])
+            except Exception as e:
+                print(f"Failed to notify requester: {e}")
+
             if request.user.is_superuser or has_system_approvals:
                 create_audit_log(
                     request.user,
@@ -755,6 +775,27 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         change.reviewed_at = timezone.now()
         change.review_comment = request.data.get('review_comment', '')
         change.save()
+
+        # Notify requester
+        try:
+            risk_name = change.risk_entry.sub_risk.name if change.risk_entry else (change.payload.get('sub_risk_name') or "New Risk")
+            msg = f"Your {change.request_type.lower()} request for '{risk_name}' in project '{change.project.code}' has been rejected."
+            if change.review_comment:
+                msg += f" Reason: {change.review_comment}"
+            
+            InAppNotification.objects.create(
+                user=change.requested_by,
+                project=change.project,
+                title="Request Rejected",
+                message=msg,
+                link=f"/projects/{change.project.id}/risks"
+            )
+            if change.requested_by.email:
+                from .email_utils import send_auto_email
+                send_auto_email("Risk Request Rejected", msg, [change.requested_by.email])
+        except Exception as e:
+            print(f"Failed to notify requester: {e}")
+
         create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}", request)
         return Response(self.get_serializer(change).data)
 
