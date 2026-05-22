@@ -1269,11 +1269,11 @@ const ProjectRiskSheet = () => {
                                                             <div className="flex flex-col gap-1">
                                                                 {risk.proposed_metrics && risk.proposed_metrics.mitigation_action !== undefined ? (
                                                                     <>
-                                                                        <p className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed">{risk.proposed_metrics.mitigation_action || '-'}</p>
-                                                                        <p className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                        <span className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed block">{risk.proposed_metrics.mitigation_action || '-'}</span>
+                                                                        <span className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed block">{risk.mitigation_action || '-'}</span>
                                                                     </>
                                                                 ) : (
-                                                                    <p className="text-slate-600 dark:text-slate-400 font-bold leading-relaxed">{risk.mitigation_action || '-'}</p>
+                                                                    <span className="text-slate-600 dark:text-slate-400 font-bold leading-relaxed block">{risk.mitigation_action || '-'}</span>
                                                                 )}
                                                                 {risk.previous_mitigation && (
                                                                     <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
@@ -1964,21 +1964,21 @@ const ProjectRiskSheet = () => {
                                     <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block mb-1">Justification</span>
-                                            <p className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
+                                            <div className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
                                                 {selectedApproval.payload.justification || '-'}
-                                            </p>
+                                            </div>
                                         </div>
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block mb-1">Existing Controls</span>
-                                            <p className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
+                                            <div className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
                                                 {selectedApproval.payload.existing_control || '-'}
-                                            </p>
+                                            </div>
                                         </div>
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block mb-1">Mitigation Action</span>
-                                            <p className="text-xs text-blue-800 dark:text-blue-300 font-bold bg-blue-50/40 dark:bg-blue-950/10 p-2.5 rounded leading-normal border border-blue-100/30">
+                                            <div className="text-xs text-blue-800 dark:text-blue-300 font-bold bg-blue-50/40 dark:bg-blue-950/10 p-2.5 rounded leading-normal border border-blue-100/30">
                                                 {selectedApproval.payload.mitigation_action || '-'}
-                                            </p>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -2070,17 +2070,17 @@ const ProjectRiskSheet = () => {
                                         {/* Justification comparison */}
                                         {isFieldEdited('justification') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
-                                                    Justification / Assessment
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
+                                                    Justification
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.justification || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.justification || <span className="italic opacity-50">Empty</span>}</div>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.justification || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.justification || <span className="italic opacity-50">Empty</span>}</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2089,17 +2089,17 @@ const ProjectRiskSheet = () => {
                                         {/* Existing Controls comparison */}
                                         {isFieldEdited('existing_control') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Existing Controls
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.existing_control || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.existing_control || <span className="italic opacity-50">Empty</span>}</div>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.existing_control || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.existing_control || <span className="italic opacity-50">Empty</span>}</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2108,17 +2108,17 @@ const ProjectRiskSheet = () => {
                                         {/* Mitigation Action comparison */}
                                         {isFieldEdited('mitigation_action') && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-805 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Mitigation Action
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.mitigation_action || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.mitigation_action || <span className="italic opacity-50">Empty</span>}</div>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2133,11 +2133,11 @@ const ProjectRiskSheet = () => {
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.trend || 'new'}</p>
+                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.trend || 'new'}</div>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.trend || 'new'}</p>
+                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.trend || 'new'}</div>
                                                     </div>
                                                 </div>
                                             </div>
