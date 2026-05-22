@@ -170,7 +170,7 @@ class RiskSnapshot(models.Model):
     mitigation_action = models.TextField(blank=True)
     financial_impact = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     other_impact = models.TextField(blank=True)
-    snapshot_date = models.DateField(auto_now_add=True)
+    snapshot_date = models.DateField(default=timezone.now)
 
     def __str__(self):
         return f"{self.project.code} - {self.sub_risk.name} - {self.snapshot_date}"

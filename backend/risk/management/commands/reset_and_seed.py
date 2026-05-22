@@ -1,3 +1,4 @@
+import datetime
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
@@ -6,17 +7,23 @@ from seed_risk_data import seed_data
 
 
 class Command(BaseCommand):
-    help = "Delete all current projects and reseed the database from the risk workbook."
+    help = "Delete all current projects and reseed the database from both April 2026 and Live registers."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--seed-file",
+            default="HREPL_RiskRegister_Live.xlsm",
+            help="Live workbook path to seed from.",
+        )
+        parser.add_argument(
+            "--past-file",
             default="HREPL_RiskRegister_Apr2026.xlsm",
-            help="Workbook path to seed from.",
+            help="Past workbook path to seed snapshots from.",
         )
 
     def handle(self, *args, **options):
         seed_file = options["seed_file"]
+        past_file = options["past_file"]
 
         self.stdout.write(self.style.WARNING("Deleting all current projects and related project data..."))
         with transaction.atomic():
@@ -31,6 +38,12 @@ class Command(BaseCommand):
             deleted_count, _ = Project.objects.all().delete()
             self.stdout.write(f"Deleted {deleted_count} rows from the project tree.")
 
-        self.stdout.write(self.style.WARNING(f"Reseeding from {seed_file}..."))
+        self.stdout.write(self.style.WARNING(f"Reseeding past snapshots from {past_file}..."))
+        # Seed past data as snapshots for 2026-04-30
+        seed_data(past_file, force=True, as_snapshot_date=datetime.date(2026, 4, 30))
+
+        self.stdout.write(self.style.WARNING(f"Reseeding live entries from {seed_file}..."))
+        # Seed live data as current entries
         seed_data(seed_file, force=True)
-        self.stdout.write(self.style.SUCCESS("Reset and reseed completed successfully."))
+
+        self.stdout.write(self.style.SUCCESS("Reset and reseed completed successfully for both registers."))

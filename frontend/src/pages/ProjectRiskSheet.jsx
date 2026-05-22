@@ -212,6 +212,8 @@ const ProjectRiskSheet = () => {
     const [editingRisk, setEditingRisk] = useState(null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedApproval, setSelectedApproval] = useState(null);
+    const [isEditingApproval, setIsEditingApproval] = useState(false);
+    const [approvalEditPayload, setApprovalEditPayload] = useState({});
     const [riskFormData, setRiskFormData] = useState({});
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -312,8 +314,12 @@ const ProjectRiskSheet = () => {
                 impact: payload.impact !== undefined ? parseInt(payload.impact) : (current.impact !== undefined ? parseInt(current.impact) : 1),
                 weightage: payload.weightage !== undefined ? Number(payload.weightage).toString() : (current.weightage !== undefined ? Number(current.weightage).toString() : '1'),
             });
+            setApprovalEditPayload({ ...payload });
+            setIsEditingApproval(false);
         } else {
             setApprovalForm({ likelihood: 1, impact: 1, weightage: '1' });
+            setApprovalEditPayload({});
+            setIsEditingApproval(false);
         }
     }, [selectedApproval]);
 
@@ -614,6 +620,44 @@ const ProjectRiskSheet = () => {
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to update approval.' });
             return false;
+        }
+    };
+
+    const handleStartApprovalEdit = () => {
+        if (!selectedApproval) return;
+        setApprovalEditPayload({ ...(selectedApproval.payload || {}) });
+        setIsEditingApproval(true);
+    };
+
+    const handleCancelApprovalEdit = () => {
+        setIsEditingApproval(false);
+        setApprovalEditPayload({ ...(selectedApproval?.payload || {}) });
+    };
+
+    const handleSaveApprovalEdit = async () => {
+        if (!selectedApproval) return;
+        setSaving(true);
+        try {
+            const response = await axios.patch(`/api/risk-change-requests/${selectedApproval.id}/`, {
+                payload: approvalEditPayload
+            });
+            pushToast({
+                type: 'success',
+                title: 'Changes Saved',
+                message: 'Proposed change request payload has been updated.'
+            });
+            const updatedApproval = response.data;
+            setSelectedApproval(updatedApproval);
+            await fetchData(true);
+            setIsEditingApproval(false);
+        } catch (err) {
+            pushToast({
+                type: 'error',
+                title: 'Error',
+                message: 'Failed to save changes to the change request.'
+            });
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -1267,7 +1311,7 @@ const ProjectRiskSheet = () => {
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
                                                             <div className="flex flex-col gap-1">
-                                                                {risk.proposed_metrics && risk.proposed_metrics.mitigation_action !== undefined ? (
+                                                                {risk.proposed_metrics?.mitigation_action !== undefined ? (
                                                                     <>
                                                                         <span className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed block">{risk.proposed_metrics.mitigation_action || '-'}</span>
                                                                         <span className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed block">{risk.mitigation_action || '-'}</span>
@@ -1507,7 +1551,10 @@ const ProjectRiskSheet = () => {
                                                         <div>
                                                             <label className="field-label">Risk Description</label>
                                                             <textarea
-                                                                className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                                className={clsx(
+                                                                    "field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                                                                    editingRisk?.proposed_metrics?.description !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                                )}
                                                                 rows={3}
                                                                 value={riskFormData.description}
                                                                 onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
@@ -1573,7 +1620,10 @@ const ProjectRiskSheet = () => {
                                         <div>
                                             <label className="field-label">Owner / Department</label>
                                             <select
-                                                className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                className={clsx(
+                                                    "field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                                                    editingRisk?.proposed_metrics?.owner !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                )}
                                                 disabled={isDeptLevel && !editingRisk}
                                                 value={riskFormData.owner || ''}
                                                 onChange={e => {
@@ -1596,7 +1646,10 @@ const ProjectRiskSheet = () => {
                                         <div>
                                             <label className="field-label">Cross Function Dependency</label>
                                             <select
-                                                className="field-input"
+                                                className={clsx(
+                                                    "field-input",
+                                                    editingRisk?.proposed_metrics?.cross_function_departments !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                )}
                                                 value=""
                                                 onChange={e => {
                                                     const selected = e.target.value;
@@ -1637,9 +1690,7 @@ const ProjectRiskSheet = () => {
                                                 })}
                                             </div>
                                         </div>
-                                    </div>
-
-                                    {!(isDeptLevel && !editingRisk) && (
+                                                                        {!(isDeptLevel && !editingRisk) && (
                                         <div className="grid grid-cols-3 gap-6">
                                             <div>
                                                 <label className="field-label">Likelihood (1-5)</label>
@@ -1647,7 +1698,10 @@ const ProjectRiskSheet = () => {
                                                     type="number"
                                                     min="1"
                                                     max="5"
-                                                    className="field-input text-center font-bold"
+                                                    className={clsx(
+                                                        "field-input text-center font-bold",
+                                                        editingRisk?.proposed_metrics?.likelihood !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                    )}
                                                     value={riskFormData.likelihood}
                                                     onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
                                                 />
@@ -1658,24 +1712,30 @@ const ProjectRiskSheet = () => {
                                                     type="number"
                                                     min="1"
                                                     max="5"
-                                                    className="field-input text-center font-bold"
+                                                    className={clsx(
+                                                        "field-input text-center font-bold",
+                                                        editingRisk?.proposed_metrics?.impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                    )}
                                                     value={riskFormData.impact}
                                                     onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
                                                 />
                                             </div>
                                             <div>
                                                 <label className="field-label">Weightage</label>
-                                                        <select 
-                                                            className="field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
-                                                            value={riskFormData.weightage}
-                                                            onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
-                                                            disabled={false}
-                                                        >
-                                                            <option value="0.75">0.75 (Low)</option>
-                                                            <option value="1">1.0 (Standard)</option>
-                                                            <option value="1.25">1.25 (High)</option>
-                                                        </select>
-                                                    </div>
+                                                <select 
+                                                    className={clsx(
+                                                        "field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                                                        editingRisk?.proposed_metrics?.weightage !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                    )}
+                                                    value={riskFormData.weightage}
+                                                    onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
+                                                    disabled={false}
+                                                >
+                                                    <option value="0.75">0.75 (Low)</option>
+                                                    <option value="1">1.0 (Standard)</option>
+                                                    <option value="1.25">1.25 (High)</option>
+                                                </select>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
@@ -1701,7 +1761,10 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <label className="field-label">Justification / Current Assessment</label>
                                                     <textarea 
-                                                        className="field-input" 
+                                                        className={clsx(
+                                                            "field-input",
+                                                            editingRisk?.proposed_metrics?.justification !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                        )}
                                                         rows={2}
                                                         value={riskFormData.justification}
                                                         onChange={e => setRiskFormData({...riskFormData, justification: e.target.value})}
@@ -1711,7 +1774,10 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <label className="field-label">Existing Controls</label>
                                                     <textarea 
-                                                        className="field-input" 
+                                                        className={clsx(
+                                                            "field-input",
+                                                            editingRisk?.proposed_metrics?.existing_control !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                        )}
                                                         rows={2}
                                                         value={riskFormData.existing_control}
                                                         onChange={e => setRiskFormData({...riskFormData, existing_control: e.target.value})}
@@ -1721,7 +1787,10 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <label className="field-label">Mitigation Action</label>
                                                     <textarea 
-                                                        className="field-input border-blue-200 focus:ring-blue-500/20" 
+                                                        className={clsx(
+                                                            "field-input",
+                                                            editingRisk?.proposed_metrics?.mitigation_action !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                        )}
                                                         rows={2}
                                                         value={riskFormData.mitigation_action}
                                                         onChange={e => setRiskFormData({...riskFormData, mitigation_action: e.target.value})}
@@ -1740,7 +1809,10 @@ const ProjectRiskSheet = () => {
                                                 <label className="field-label">Financial Impact (INR Crs)</label>
                                                 <input 
                                                     type="number" step="0.01" min="0"
-                                                    className="field-input font-bold" 
+                                                    className={clsx(
+                                                        "field-input font-bold",
+                                                        editingRisk?.proposed_metrics?.financial_impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                    )}
                                                     value={riskFormData.financial_impact}
                                                     onChange={e => setRiskFormData({...riskFormData, financial_impact: e.target.value})}
                                                     placeholder="e.g. 5.50"
@@ -1750,14 +1822,17 @@ const ProjectRiskSheet = () => {
                                                 <label className="field-label">Other Subjective Impact</label>
                                                 <input 
                                                     type="text"
-                                                    className="field-input" 
+                                                    className={clsx(
+                                                        "field-input",
+                                                        editingRisk?.proposed_metrics?.other_impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                    )}
                                                     value={riskFormData.other_impact}
                                                     onChange={e => setRiskFormData({...riskFormData, other_impact: e.target.value})}
                                                     placeholder="e.g. Reputation impact"
                                                 />
                                             </div>
                                         </div>
-                                    </div>
+                                    </div>    </div>
                                 </div>
 
                             {/* Sticky Footer */}
@@ -1831,12 +1906,14 @@ const ProjectRiskSheet = () => {
                                     {selectedApproval.risk_entry_details?.sub_risk_details?.name || selectedApproval.payload?.sub_risk_name || 'Risk Details'}
                                 </h2>
                             </div>
-                            <button 
-                                onClick={() => setSelectedApproval(null)} 
-                                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400"
-                            >
-                                <X size={18} />
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button 
+                                    onClick={() => setSelectedApproval(null)} 
+                                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
                         </div>
                         
                         <div className="p-6 overflow-y-auto space-y-6">
@@ -1931,32 +2008,108 @@ const ProjectRiskSheet = () => {
                                     {/* Description */}
                                     <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
                                         <span className="text-[10px] font-bold text-slate-400 block mb-1">Risk Description</span>
-                                        <p className="text-sm text-slate-700 dark:text-slate-350 bg-slate-50 dark:bg-slate-800/40 p-3 rounded leading-relaxed border border-slate-100 dark:border-slate-800">
-                                            {selectedApproval.payload.description || '-'}
-                                        </p>
+                                        {isEditingApproval ? (
+                                            <textarea
+                                                className="w-full text-xs p-2.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                rows={3}
+                                                value={approvalEditPayload.description || ''}
+                                                onChange={e => setApprovalEditPayload({ ...approvalEditPayload, description: e.target.value })}
+                                            />
+                                        ) : (
+                                            <p className="text-sm text-slate-700 dark:text-slate-350 bg-slate-50 dark:bg-slate-800/40 p-3 rounded leading-relaxed border border-slate-100 dark:border-slate-800">
+                                                {selectedApproval.payload.description || '-'}
+                                            </p>
+                                        )}
                                     </div>
 
                                     {/* Ownership */}
-                                    <div className="grid grid-cols-2 gap-4 border-t border-slate-100 dark:border-slate-800 pt-3">
+                                    <div className="grid grid-cols-1 gap-4 border-t border-slate-100 dark:border-slate-800 pt-3 md:grid-cols-2">
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block">Owner Department</span>
-                                            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded inline-block mt-1">
-                                                {getDeptName(selectedApproval.payload.owner)}
-                                            </span>
+                                            {isEditingApproval ? (
+                                                <select
+                                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1.5 text-xs text-slate-800 dark:text-slate-200 mt-1"
+                                                    value={approvalEditPayload.owner || ''}
+                                                    onChange={e => {
+                                                        const newOwner = e.target.value;
+                                                        const existingCross = (approvalEditPayload.cross_function_departments || []).map(String);
+                                                        setApprovalEditPayload({
+                                                            ...approvalEditPayload,
+                                                            owner: newOwner || null,
+                                                            cross_function_departments: existingCross.filter(id => id !== String(newOwner))
+                                                        });
+                                                    }}
+                                                >
+                                                    <option value="">-- Select Department --</option>
+                                                    {departments.map(d => (
+                                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                                    ))}
+                                                </select>
+                                            ) : (
+                                                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded inline-block mt-1">
+                                                    {getDeptName(selectedApproval.payload.owner)}
+                                                </span>
+                                            )}
                                         </div>
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block">Cross-Function Departments</span>
-                                            <div className="flex flex-wrap gap-1 mt-1">
-                                                {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
-                                                    <span className="text-xs text-slate-400 italic">None</span>
-                                                ) : (
-                                                    selectedApproval.payload.cross_function_departments.map(id => (
-                                                        <span key={id} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                                                            {getDeptName(id)}
-                                                        </span>
-                                                    ))
-                                                )}
-                                            </div>
+                                            {isEditingApproval ? (
+                                                <div className="mt-1">
+                                                    <select
+                                                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1.5 text-xs text-slate-800 dark:text-slate-200"
+                                                        value=""
+                                                        onChange={e => {
+                                                            const selected = e.target.value;
+                                                            if (!selected) return;
+                                                            const existing = (approvalEditPayload.cross_function_departments || []).map(String);
+                                                            if (existing.includes(selected)) return;
+                                                            setApprovalEditPayload({
+                                                                ...approvalEditPayload,
+                                                                cross_function_departments: [...existing, selected]
+                                                            });
+                                                        }}
+                                                    >
+                                                        <option value="">-- Add Department --</option>
+                                                        {departments
+                                                            .filter(d => String(d.id) !== String(approvalEditPayload.owner))
+                                                            .map(d => (
+                                                                <option key={d.id} value={d.id}>{d.name}</option>
+                                                            ))
+                                                        }
+                                                    </select>
+                                                    <div className="mt-2 flex flex-wrap gap-1">
+                                                        {(approvalEditPayload.cross_function_departments || []).map((deptId) => {
+                                                            const dept = departments.find(d => String(d.id) === String(deptId));
+                                                            return (
+                                                                <button
+                                                                    key={deptId}
+                                                                    type="button"
+                                                                    onClick={() => setApprovalEditPayload({
+                                                                        ...approvalEditPayload,
+                                                                        cross_function_departments: (approvalEditPayload.cross_function_departments || []).filter(id => String(id) !== String(deptId))
+                                                                    })}
+                                                                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                                    title="Remove department"
+                                                                >
+                                                                    {dept?.name || `Dept #${deptId}`} <span className="text-slate-400">×</span>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
+                                                        <span className="text-xs text-slate-400 italic">None</span>
+                                                    ) : (
+                                                        selectedApproval.payload.cross_function_departments.map(id => (
+                                                            <span key={id} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                                                {getDeptName(id)}
+                                                            </span>
+                                                        ))
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
 
@@ -1964,20 +2117,84 @@ const ProjectRiskSheet = () => {
                                     <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block mb-1">Justification</span>
-                                            <div className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
-                                                {selectedApproval.payload.justification || '-'}
-                                            </div>
+                                            {isEditingApproval ? (
+                                                <textarea
+                                                    className="w-full text-xs p-2.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                                                    rows={2}
+                                                    value={approvalEditPayload.justification || ''}
+                                                    onChange={e => setApprovalEditPayload({ ...approvalEditPayload, justification: e.target.value })}
+                                                />
+                                            ) : (
+                                                <div className="text-xs text-amber-800 dark:text-amber-300 font-bold bg-amber-50/40 dark:bg-amber-950/10 p-2.5 rounded leading-normal border border-amber-100/30">
+                                                    {selectedApproval.payload.justification || '-'}
+                                                </div>
+                                            )}
                                         </div>
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block mb-1">Existing Controls</span>
-                                            <div className="text-xs text-slate-600 dark:text-slate-455 bg-slate-50 dark:bg-slate-800/20 p-2.5 rounded leading-normal border border-slate-100/50 dark:border-slate-800">
-                                                {selectedApproval.payload.existing_control || '-'}
-                                            </div>
+                                            {isEditingApproval ? (
+                                                <textarea
+                                                    className="w-full text-xs p-2.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                                                    rows={2}
+                                                    value={approvalEditPayload.existing_control || ''}
+                                                    onChange={e => setApprovalEditPayload({ ...approvalEditPayload, existing_control: e.target.value })}
+                                                />
+                                            ) : (
+                                                <div className="text-xs text-amber-800 dark:text-amber-300 font-bold bg-amber-50/40 dark:bg-amber-950/10 p-2.5 rounded leading-normal border border-amber-100/30">
+                                                    {selectedApproval.payload.existing_control || '-'}
+                                                </div>
+                                            )}
                                         </div>
                                         <div>
                                             <span className="text-[10px] font-bold text-slate-400 block mb-1">Mitigation Action</span>
-                                            <div className="text-xs text-blue-800 dark:text-blue-300 font-bold bg-blue-50/40 dark:bg-blue-950/10 p-2.5 rounded leading-normal border border-blue-100/30">
-                                                {selectedApproval.payload.mitigation_action || '-'}
+                                            {isEditingApproval ? (
+                                                <textarea
+                                                    className="w-full text-xs p-2.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                                                    rows={2}
+                                                    value={approvalEditPayload.mitigation_action || ''}
+                                                    onChange={e => setApprovalEditPayload({ ...approvalEditPayload, mitigation_action: e.target.value })}
+                                                />
+                                            ) : (
+                                                <div className="text-xs text-amber-800 dark:text-amber-300 font-bold bg-amber-50/40 dark:bg-amber-950/10 p-2.5 rounded leading-normal border border-amber-100/30">
+                                                    {selectedApproval.payload.mitigation_action || '-'}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Quantification of Impact */}
+                                    <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                                        <span className="text-[10px] font-bold text-slate-400 block mb-2">Quantification of Impact</span>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-amber-50/20 dark:bg-amber-950/10 p-3 rounded-lg border border-amber-100/20 dark:border-amber-900/30">
+                                            <div>
+                                                <span className="text-[10px] font-bold text-slate-400 block mb-1">Financial Impact (INR Crs)</span>
+                                                {isEditingApproval ? (
+                                                    <input 
+                                                        type="number" step="0.01" min="0"
+                                                        className="w-full text-xs p-1.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500 font-bold" 
+                                                        value={approvalEditPayload.financial_impact !== undefined && approvalEditPayload.financial_impact !== null ? approvalEditPayload.financial_impact : ''}
+                                                        onChange={e => setApprovalEditPayload({...approvalEditPayload, financial_impact: e.target.value})}
+                                                    />
+                                                ) : (
+                                                    <span className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                                                        {selectedApproval.payload.financial_impact !== undefined && selectedApproval.payload.financial_impact !== null && selectedApproval.payload.financial_impact !== '' ? `INR ${selectedApproval.payload.financial_impact} Cr` : '-'}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] font-bold text-slate-400 block mb-1">Other Subjective Impact</span>
+                                                {isEditingApproval ? (
+                                                    <input 
+                                                        type="text"
+                                                        className="w-full text-xs p-1.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500" 
+                                                        value={approvalEditPayload.other_impact || ''}
+                                                        onChange={e => setApprovalEditPayload({...approvalEditPayload, other_impact: e.target.value})}
+                                                    />
+                                                ) : (
+                                                    <span className="text-xs font-bold text-amber-800 dark:text-amber-350 italic">
+                                                        {selectedApproval.payload.other_impact || '-'}
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -1990,20 +2207,28 @@ const ProjectRiskSheet = () => {
                                     </div>
 
                                     <div className="space-y-4">
-                                        {/* Description comparison */}
                                         {isFieldEdited('description') && (
-                                            <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
+                                            <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-400">
                                                     Risk Description
                                                 </div>
-                                                <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
+                                                <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 text-xs">
                                                     <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
                                                         <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.description || <span className="italic opacity-50">Empty</span>}</p>
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.description || <span className="italic opacity-50">Empty</span>}</p>
+                                                        {isEditingApproval ? (
+                                                            <textarea
+                                                                className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                                rows={2}
+                                                                value={approvalEditPayload.description || ''}
+                                                                onChange={e => setApprovalEditPayload({ ...approvalEditPayload, description: e.target.value })}
+                                                            />
+                                                        ) : (
+                                                            <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.description || <span className="italic opacity-50">Empty</span>}</p>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2022,7 +2247,28 @@ const ProjectRiskSheet = () => {
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{getDeptName(selectedApproval.payload.owner)}</p>
+                                                        {isEditingApproval ? (
+                                                            <select
+                                                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1 text-xs text-slate-800 dark:text-slate-200"
+                                                                value={approvalEditPayload.owner || ''}
+                                                                onChange={e => {
+                                                                    const newOwner = e.target.value;
+                                                                    const existingCross = (approvalEditPayload.cross_function_departments || []).map(String);
+                                                                    setApprovalEditPayload({
+                                                                        ...approvalEditPayload,
+                                                                        owner: newOwner || null,
+                                                                        cross_function_departments: existingCross.filter(id => id !== String(newOwner))
+                                                                    });
+                                                                }}
+                                                            >
+                                                                <option value="">-- Select Department --</option>
+                                                                {departments.map(d => (
+                                                                    <option key={d.id} value={d.id}>{d.name}</option>
+                                                                ))}
+                                                            </select>
+                                                        ) : (
+                                                            <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{getDeptName(selectedApproval.payload.owner)}</p>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2051,17 +2297,63 @@ const ProjectRiskSheet = () => {
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <div className="flex flex-wrap gap-1 mt-1">
-                                                            {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
-                                                                <span className="text-xs text-slate-400 italic">None</span>
-                                                            ) : (
-                                                                selectedApproval.payload.cross_function_departments.map(id => (
-                                                                    <span key={id} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                                                                        {getDeptName(id)}
-                                                                    </span>
-                                                                ))
-                                                            )}
-                                                        </div>
+                                                        {isEditingApproval ? (
+                                                            <div className="space-y-1.5">
+                                                                <select
+                                                                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1 text-xs text-slate-800 dark:text-slate-200"
+                                                                    value=""
+                                                                    onChange={e => {
+                                                                        const selected = e.target.value;
+                                                                        if (!selected) return;
+                                                                        const existing = (approvalEditPayload.cross_function_departments || []).map(String);
+                                                                        if (existing.includes(selected)) return;
+                                                                        setApprovalEditPayload({
+                                                                            ...approvalEditPayload,
+                                                                            cross_function_departments: [...existing, selected]
+                                                                        });
+                                                                    }}
+                                                                >
+                                                                    <option value="">-- Add Department --</option>
+                                                                    {departments
+                                                                        .filter(d => String(d.id) !== String(approvalEditPayload.owner))
+                                                                        .map(d => (
+                                                                            <option key={d.id} value={d.id}>{d.name}</option>
+                                                                        ))
+                                                                    }
+                                                                </select>
+                                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                                    {(approvalEditPayload.cross_function_departments || []).map((deptId) => {
+                                                                        const dept = departments.find(d => String(d.id) === String(deptId));
+                                                                        return (
+                                                                            <button
+                                                                                key={deptId}
+                                                                                type="button"
+                                                                                onClick={() => setApprovalEditPayload({
+                                                                                    ...approvalEditPayload,
+                                                                                    cross_function_departments: (approvalEditPayload.cross_function_departments || []).filter(id => String(id) !== String(deptId))
+                                                                                })}
+                                                                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[9px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                                                title="Remove department"
+                                                                            >
+                                                                                {dept?.name || `Dept #${deptId}`} <span className="text-slate-400">×</span>
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                                {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
+                                                                    <span className="text-xs text-slate-400 italic">None</span>
+                                                                ) : (
+                                                                    selectedApproval.payload.cross_function_departments.map(id => (
+                                                                        <span key={id} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                                                            {getDeptName(id)}
+                                                                        </span>
+                                                                    ))
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2080,7 +2372,16 @@ const ProjectRiskSheet = () => {
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.justification || <span className="italic opacity-50">Empty</span>}</div>
+                                                        {isEditingApproval ? (
+                                                            <textarea
+                                                                className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                                rows={2}
+                                                                value={approvalEditPayload.justification || ''}
+                                                                onChange={e => setApprovalEditPayload({ ...approvalEditPayload, justification: e.target.value })}
+                                                            />
+                                                        ) : (
+                                                            <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.justification || <span className="italic opacity-50">Empty</span>}</div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2099,7 +2400,16 @@ const ProjectRiskSheet = () => {
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.existing_control || <span className="italic opacity-50">Empty</span>}</div>
+                                                        {isEditingApproval ? (
+                                                            <textarea
+                                                                className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                                rows={2}
+                                                                value={approvalEditPayload.existing_control || ''}
+                                                                onChange={e => setApprovalEditPayload({ ...approvalEditPayload, existing_control: e.target.value })}
+                                                            />
+                                                        ) : (
+                                                            <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.existing_control || <span className="italic opacity-50">Empty</span>}</div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2118,7 +2428,16 @@ const ProjectRiskSheet = () => {
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</div>
+                                                        {isEditingApproval ? (
+                                                            <textarea
+                                                                className="w-full text-xs p-1.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                                                                rows={2}
+                                                                value={approvalEditPayload.mitigation_action || ''}
+                                                                onChange={e => setApprovalEditPayload({ ...approvalEditPayload, mitigation_action: e.target.value })}
+                                                            />
+                                                        ) : (
+                                                            <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2137,7 +2456,84 @@ const ProjectRiskSheet = () => {
                                                     </div>
                                                     <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
                                                         <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                                        <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.trend || 'new'}</div>
+                                                        {isEditingApproval ? (
+                                                            <select
+                                                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1 text-xs text-slate-800 dark:text-slate-200"
+                                                                value={approvalEditPayload.trend || 'new'}
+                                                                onChange={e => setApprovalEditPayload({ ...approvalEditPayload, trend: e.target.value })}
+                                                            >
+                                                                <option value="new">New</option>
+                                                                <option value="stable">Stable</option>
+                                                                <option value="improving">Improving</option>
+                                                                <option value="deteriorating">Deteriorating</option>
+                                                            </select>
+                                                        ) : (
+                                                            <div className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">{selectedApproval.payload.trend || 'new'}</div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Financial Impact comparison */}
+                                        {isFieldEdited('financial_impact') && (
+                                            <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
+                                                    Financial Impact (INR Crs)
+                                                </div>
+                                                <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
+                                                    <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
+                                                        <p className="text-slate-500 line-through leading-relaxed">
+                                                            {selectedApproval.risk_entry_details?.financial_impact !== undefined && selectedApproval.risk_entry_details?.financial_impact !== null && selectedApproval.risk_entry_details?.financial_impact !== '' ? `INR ${selectedApproval.risk_entry_details.financial_impact} Cr` : <span className="italic opacity-50">Empty</span>}
+                                                        </p>
+                                                    </div>
+                                                    <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
+                                                        {isEditingApproval ? (
+                                                            <input 
+                                                                type="number" step="0.01" min="0"
+                                                                className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold" 
+                                                                value={approvalEditPayload.financial_impact !== undefined && approvalEditPayload.financial_impact !== null ? approvalEditPayload.financial_impact : ''}
+                                                                onChange={e => setApprovalEditPayload({...approvalEditPayload, financial_impact: e.target.value})}
+                                                            />
+                                                        ) : (
+                                                            <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">
+                                                                {selectedApproval.payload.financial_impact !== undefined && selectedApproval.payload.financial_impact !== null && selectedApproval.payload.financial_impact !== '' ? `INR ${selectedApproval.payload.financial_impact} Cr` : <span className="italic opacity-50">Empty</span>}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Other Subjective Impact comparison */}
+                                        {isFieldEdited('other_impact') && (
+                                            <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
+                                                    Other Subjective Impact
+                                                </div>
+                                                <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
+                                                    <div className="p-3 bg-slate-50/50 dark:bg-slate-900/30">
+                                                        <span className="text-[9px] font-bold text-slate-400 block mb-1">Current</span>
+                                                        <p className="text-slate-500 line-through leading-relaxed">
+                                                            {selectedApproval.risk_entry_details?.other_impact || <span className="italic opacity-50">Empty</span>}
+                                                        </p>
+                                                    </div>
+                                                    <div className="p-3 bg-amber-50/20 dark:bg-amber-950/10">
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
+                                                        {isEditingApproval ? (
+                                                            <input 
+                                                                type="text"
+                                                                className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" 
+                                                                value={approvalEditPayload.other_impact || ''}
+                                                                onChange={e => setApprovalEditPayload({...approvalEditPayload, other_impact: e.target.value})}
+                                                            />
+                                                        ) : (
+                                                            <p className="text-slate-800 dark:text-slate-200 font-bold leading-relaxed">
+                                                                {selectedApproval.payload.other_impact || <span className="italic opacity-50">Empty</span>}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -2164,38 +2560,69 @@ const ProjectRiskSheet = () => {
                                             : 'System approval active. Approving this request will update all projects.'}
                                     </span>
                                 </div>
-                                <div className="flex gap-4">
-                                    <button 
-                                        type="button" 
-                                        onClick={async () => {
-                                            const ok = await handleApproval(selectedApproval.id, 'reject');
-                                            if (ok) setSelectedApproval(null);
-                                        }} 
-                                        className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
-                                    >
-                                        <X size={16} /> Reject Request
-                                    </button>
-                                    <button 
-                                        type="button" 
-                                        disabled={selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser}
-                                        onClick={async () => {
-                                            const ok = await handleApproval(selectedApproval.id, 'approve', {
-                                                likelihood: approvalForm.likelihood,
-                                                impact: approvalForm.impact,
-                                                weightage: approvalForm.weightage
-                                            });
-                                            if (ok) setSelectedApproval(null);
-                                        }} 
-                                        className={clsx(
-                                            "flex-1 inline-flex items-center justify-center gap-1 rounded-md py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none",
-                                            selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser
-                                                ? "bg-emerald-300 text-white/80 cursor-not-allowed"
-                                                : "bg-emerald-600 text-white hover:bg-emerald-700"
+                                {isEditingApproval ? (
+                                    <div className="flex gap-4">
+                                        <button 
+                                            type="button"
+                                            onClick={handleCancelApprovalEdit}
+                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
+                                        >
+                                            <X size={16} /> Cancel
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            onClick={handleSaveApprovalEdit}
+                                            disabled={saving}
+                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white py-3 text-sm font-bold shadow-md disabled:opacity-50"
+                                        >
+                                            <Save size={16} /> {saving ? 'Saving...' : 'Save Changes'}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="flex gap-4">
+                                        <button 
+                                            type="button" 
+                                            onClick={async () => {
+                                                const ok = await handleApproval(selectedApproval.id, 'reject');
+                                                if (ok) setSelectedApproval(null);
+                                            }} 
+                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-bold shadow-sm"
+                                        >
+                                            <X size={16} /> Reject Request
+                                        </button>
+                                        
+                                        {selectedApproval.status === 'PENDING' && (
+                                            <button 
+                                                type="button" 
+                                                onClick={handleStartApprovalEdit}
+                                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:border-indigo-800/50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 py-3 text-sm font-bold shadow-sm"
+                                            >
+                                                <Edit2 size={16} /> Edit Proposed
+                                            </button>
                                         )}
-                                    >
-                                        <Check size={16} /> Approve Request
-                                    </button>
-                                </div>
+                                        
+                                        <button 
+                                            type="button" 
+                                            disabled={selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser}
+                                            onClick={async () => {
+                                                const ok = await handleApproval(selectedApproval.id, 'approve', {
+                                                    likelihood: approvalForm.likelihood,
+                                                    impact: approvalForm.impact,
+                                                    weightage: approvalForm.weightage
+                                                });
+                                                if (ok) setSelectedApproval(null);
+                                            }} 
+                                            className={clsx(
+                                                "flex-1 inline-flex items-center justify-center gap-1 rounded-md py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none",
+                                                selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser
+                                                    ? "bg-emerald-300 text-white/80 cursor-not-allowed"
+                                                    : "bg-emerald-600 text-white hover:bg-emerald-700"
+                                            )}
+                                        >
+                                            <Check size={16} /> Approve Request
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>

@@ -12,7 +12,7 @@ sys.path.append(os.getcwd())
 
 django.setup()
 
-from risk.models import Project, RiskCategory, SubRisk, RiskEntry, Department, Role, UserProfile, AuditLog
+from risk.models import Project, RiskCategory, SubRisk, RiskEntry, RiskSnapshot, Department, Role, UserProfile, AuditLog
 from django.contrib.auth.models import User
 
 
@@ -47,7 +47,7 @@ def is_category_cell(cell):
     return rgb.endswith('006666')
 
 
-def seed_data(file_path, force=False):
+def seed_data(file_path, force=False, as_snapshot_date=None):
     """
     Seed risk data from the Excel register.
 
@@ -73,16 +73,19 @@ def seed_data(file_path, force=False):
     # detect that marker and exit immediately — no Excel values will ever
     # overwrite production edits.
     # Use --force to bypass the lock and re-run a full import.
-    already_seeded = AuditLog.objects.filter(
-        action="SEED_COMPLETE", module="System"
-    ).exists()
+    if not as_snapshot_date:
+        already_seeded = AuditLog.objects.filter(
+            action="SEED_COMPLETE", module="System"
+        ).exists()
 
-    if already_seeded and not force:
-        print("Seed lock detected (SEED_COMPLETE in AuditLog). Skipping — use --force to override.")
-        return
+        if already_seeded and not force:
+            print("Seed lock detected (SEED_COMPLETE in AuditLog). Skipping — use --force to override.")
+            return
 
     print(f"Starting data seeding from {file_path}...")
-    if force:
+    if as_snapshot_date:
+        print(f"  [Snapshot mode] Saving risks directly to RiskSnapshot for date {as_snapshot_date}.")
+    elif force:
         print("  [FORCE mode] Existing risk entries WILL be overwritten.")
     else:
         print("  [Safe mode]  Existing risk entries will NOT be overwritten.")
@@ -171,6 +174,28 @@ def seed_data(file_path, force=False):
                 if not sub_risk:
                     continue
 
+                if as_snapshot_date:
+                    likelihood = to_int(ws_p.cell(row=r_row, column=4).value)
+                    impact = to_int(ws_p.cell(row=r_row, column=5).value)
+                    weight = to_decimal(ws_p.cell(row=r_row, column=6).value)
+                    risk_score = (likelihood * impact * weight) / Decimal('5.0')
+
+                    snapshot, snap_created = RiskSnapshot.objects.update_or_create(
+                        project=project,
+                        sub_risk=sub_risk,
+                        snapshot_date=as_snapshot_date,
+                        defaults={
+                            'risk_score': risk_score,
+                            'justification': clean_val(ws_p.cell(row=r_row, column=9).value),
+                            'mitigation_action': clean_val(ws_p.cell(row=r_row, column=11).value),
+                        }
+                    )
+                    if snap_created:
+                        p_created += 1
+                    else:
+                        p_updated += 1
+                    continue
+
                 existing = RiskEntry.objects.filter(project=project, sub_risk=sub_risk).first()
 
                 # Resolve owner department from column 12
@@ -249,7 +274,7 @@ def seed_data(file_path, force=False):
 
     # Write the seed lock so subsequent deploys are a silent no-op.
     # In --force mode we refresh the lock timestamp but don't remove it.
-    if not force:
+    if not as_snapshot_date and not force:
         AuditLog.objects.create(
             user=admin_user,
             action="SEED_COMPLETE",
