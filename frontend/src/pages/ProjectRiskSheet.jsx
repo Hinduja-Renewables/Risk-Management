@@ -1849,7 +1849,7 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         </div>
                                                                         {!(isDeptLevel && !editingRisk) && (
-                                        <div className="grid grid-cols-3 gap-x-6 gap-y-1">
+                                        <div className="grid grid-cols-[1fr_1fr_1.8fr] gap-x-4 gap-y-1">
                                             <label className="field-label mb-0">Likelihood (1-5)</label>
                                             <label className="field-label mb-0">Impact (1-5)</label>
                                             <label className="field-label mb-0">Weightage</label>
