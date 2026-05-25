@@ -347,11 +347,25 @@ const ProjectRiskSheet = () => {
     const [selectedMonth, setSelectedMonth] = useState('');
 
     const handleSort = (key) => {
-        let direction = 'asc';
-        if (sortConfig.key === key && sortConfig.direction === 'asc') {
-            direction = 'desc';
+        const cycleKeys = ['likelihood', 'impact', 'weightage', 'score'];
+        if (cycleKeys.includes(key)) {
+            if (sortConfig.key !== key) {
+                // First click: Highest Risk on top (descending)
+                setSortConfig({ key, direction: 'desc' });
+            } else if (sortConfig.direction === 'desc') {
+                // Second click: Lowest Risk on top (ascending)
+                setSortConfig({ key, direction: 'asc' });
+            } else {
+                // Third click: Default serial wise (unsorted)
+                setSortConfig({ key: null, direction: 'asc' });
+            }
+        } else {
+            let direction = 'asc';
+            if (sortConfig.key === key && sortConfig.direction === 'asc') {
+                direction = 'desc';
+            }
+            setSortConfig({ key, direction });
         }
-        setSortConfig({ key, direction });
     };
 
     const sortedRisks = React.useMemo(() => {
@@ -1238,14 +1252,8 @@ const ProjectRiskSheet = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                     {(() => {
-                                        // Group sorted risks by category
-                                        const groupedRisks = {};
-                                        sortedRisks.forEach(risk => {
-                                            const catId = risk.sub_risk_details.category;
-                                            if (!groupedRisks[catId]) groupedRisks[catId] = [];
-                                            
-                                            // Apply filters (optional, since user asked to remove filter buttons, 
-                                            // we might want to keep the logic for future or remove it completely)
+                                        // 1. Filter all sorted risks using the search and filter criteria
+                                        const filteredRisks = sortedRisks.filter(risk => {
                                             const matchesCategory = filters.category === '' || risk.sub_risk_details.category_name?.toLowerCase().includes(filters.category.toLowerCase());
                                             const matchesL = filters.likelihood === '' || risk.likelihood.toString() === filters.likelihood;
                                             const matchesI = filters.impact === '' || risk.impact.toString() === filters.impact;
@@ -1267,19 +1275,35 @@ const ProjectRiskSheet = () => {
                                                 (risk.other_impact || '').toLowerCase().includes(searchQuery.toLowerCase())
                                             );
 
-                                            if (matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend && matchesSearch) {
-                                                groupedRisks[catId].push(risk);
-                                            }
+                                            return matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend && matchesSearch;
                                         });
 
+                                        // 2. Define groups based on whether a global sort is active
+                                        let groups = [];
+                                        if (sortConfig.key !== null) {
+                                            // Globally sorted: render all risks as one single flat group
+                                            groups = [{
+                                                id: 'all-sorted',
+                                                name: 'Sorted List',
+                                                risks: filteredRisks
+                                            }];
+                                        } else {
+                                            // Unsorted (default): group risks by category
+                                            groups = categories.map(cat => ({
+                                                id: cat.id,
+                                                name: cat.name,
+                                                risks: filteredRisks.filter(r => r.sub_risk_details.category === cat.id)
+                                            })).filter(g => g.risks.length > 0);
+                                        }
+
                                         let globalRowIdx = 0;
-                                        return categories.map(cat => {
-                                            const catRisks = groupedRisks[cat.id] || [];
-                                            if (catRisks.length === 0) return null;
+                                        return groups.map(group => {
+                                            const groupRisks = group.risks;
+                                            if (groupRisks.length === 0) return null;
 
                                             return (
-                                                <React.Fragment key={cat.id}>
-                                                    {catRisks.map((risk) => {
+                                                <React.Fragment key={group.id}>
+                                                    {groupRisks.map((risk) => {
                                                         const currentRowIdx = globalRowIdx++;
                                                         const hasPendingApproval =
                                                             (risk.pending_change_count || 0) > 0 ||
@@ -1292,7 +1316,7 @@ const ProjectRiskSheet = () => {
                                                                 : currentRowIdx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/40' : 'bg-white dark:bg-slate-900'
                                                         )}>
                                                             <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
-                                                                {cat.name}
+                                                                {risk.sub_risk_details?.category_name || group.name}
                                                             </td>
                                                             <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
                                                                 <div className="flex flex-col gap-1.5">
