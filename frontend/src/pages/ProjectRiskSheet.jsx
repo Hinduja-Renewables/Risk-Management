@@ -1849,51 +1849,46 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         </div>
                                                                         {!(isDeptLevel && !editingRisk) && (
-                                        <div className="grid grid-cols-3 gap-6">
-                                            <div>
-                                                <label className="field-label">Likelihood (1-5)</label>
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    max="5"
-                                                    className={clsx(
-                                                        "field-input text-center font-bold",
-                                                        editingRisk?.proposed_metrics?.likelihood !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    value={riskFormData.likelihood}
-                                                    onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="field-label">Impact (1-5)</label>
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    max="5"
-                                                    className={clsx(
-                                                        "field-input text-center font-bold",
-                                                        editingRisk?.proposed_metrics?.impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    value={riskFormData.impact}
-                                                    onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="field-label">Weightage</label>
-                                                <select 
-                                                    className={clsx(
-                                                        "field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
-                                                        editingRisk?.proposed_metrics?.weightage !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    value={riskFormData.weightage}
-                                                    onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
-                                                    disabled={false}
-                                                >
-                                                    <option value="0.75">0.75 (Low)</option>
-                                                    <option value="1">1.0 (Standard)</option>
-                                                    <option value="1.25">1.25 (High)</option>
-                                                </select>
-                                            </div>
+                                        <div className="grid grid-cols-3 gap-x-6 gap-y-1">
+                                            <label className="field-label mb-0">Likelihood (1-5)</label>
+                                            <label className="field-label mb-0">Impact (1-5)</label>
+                                            <label className="field-label mb-0">Weightage</label>
+
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max="5"
+                                                className={clsx(
+                                                    "field-input text-center font-bold",
+                                                    editingRisk?.proposed_metrics?.likelihood !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                )}
+                                                value={riskFormData.likelihood}
+                                                onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
+                                            />
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max="5"
+                                                className={clsx(
+                                                    "field-input text-center font-bold",
+                                                    editingRisk?.proposed_metrics?.impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                )}
+                                                value={riskFormData.impact}
+                                                onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
+                                            />
+                                            <select 
+                                                className={clsx(
+                                                    "field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                                                    editingRisk?.proposed_metrics?.weightage !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                )}
+                                                value={riskFormData.weightage}
+                                                onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
+                                                disabled={false}
+                                            >
+                                                <option value="0.75">0.75 (Low)</option>
+                                                <option value="1">1.0 (Standard)</option>
+                                                <option value="1.25">1.25 (High)</option>
+                                            </select>
                                         </div>
                                     )}
                                 </div>
