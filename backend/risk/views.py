@@ -365,6 +365,65 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = RiskSnapshotSerializer(snapshots.order_by('-snapshot_date'), many=True)
         return Response(serializer.data)
 
+    @action(detail=False, methods=['get'])
+    def export_portfolio(self, request):
+        user = request.user
+        
+        # 1. Check permissions (must be superuser, have system_approvals, or have project risk approvals)
+        has_system_approvals = user.is_superuser or (
+            hasattr(user, 'profile') and 
+            user.profile.role and 
+            user.profile.role.module_permissions.get('system_approvals')
+        )
+        
+        has_project_approvals = False
+        if hasattr(user, 'profile') and user.profile.role:
+            risk_app = user.profile.role.module_permissions.get('risk_approvals')
+            if isinstance(risk_app, bool):
+                has_project_approvals = risk_app
+            elif isinstance(risk_app, dict):
+                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
+            elif isinstance(risk_app, str):
+                has_project_approvals = risk_app in ('view', 'edit')
+
+        if not (has_system_approvals or has_project_approvals):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can export the risk portfolio.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        try:
+            import os
+            from django.http import HttpResponse
+            import tempfile
+            from .excel_export import export_risk_portfolio_to_excel
+            
+            wb = export_risk_portfolio_to_excel()
+            
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsm') as tmp:
+                wb.save(tmp.name)
+                tmp_path = tmp.name
+                
+            with open(tmp_path, 'rb') as f:
+                file_data = f.read()
+                
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+                
+            response = HttpResponse(
+                file_data, 
+                content_type='application/vnd.ms-excel.sheet.macroEnabled.12'
+            )
+            response['Content-Disposition'] = 'attachment; filename="HREPL_RiskRegister_Live.xlsm"'
+            return response
+            
+        except Exception as e:
+            return Response(
+                {'detail': f'Failed to export risk portfolio: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
     @action(detail=False, methods=['post'], parser_classes=[MultiPartParser])
     def import_snapshot(self, request):
         import os
@@ -1135,20 +1194,52 @@ class DashboardViewSet(viewsets.ViewSet):
 
     def list(self, request):
         user = request.user
+        import re
+        from collections import defaultdict
+
+        def extract_capacity(text):
+            if not text:
+                return 0
+            match = re.search(r'\d+', text)
+            return int(match.group()) if match else 0
+
+        # Pre-fetch all projects
+        projects_qs = Project.objects.all()
+        if not user.is_superuser:
+            projects_qs = projects_qs.filter(assigned_users__user=user)
+        projects = list(projects_qs)
+
+        # Pre-fetch all relevant risk entries in a single query
+        all_risks_qs = RiskEntry.objects.filter(likelihood__gt=2).select_related('project', 'sub_risk', 'owner')
+        if not user.is_superuser:
+            all_risks_qs = all_risks_qs.filter(project__assigned_users__user=user)
+        all_entries = list(all_risks_qs)
+
+        # Group entries by project, category, department in-memory
+        project_risks = defaultdict(list)
+        category_risks = defaultdict(list)
+        dept_risks = defaultdict(list)
+        entry_map = {}
+
+        for entry in all_entries:
+            project_risks[entry.project_id].append(entry)
+            if entry.sub_risk and entry.sub_risk.category_id:
+                category_risks[entry.sub_risk.category_id].append(entry)
+            if entry.owner_id:
+                dept_risks[entry.owner_id].append(entry)
+            entry_map[(entry.project_id, entry.sub_risk_id)] = entry
 
         # Portfolio Summary
-        projects = Project.objects.all()
-        if not user.is_superuser:
-            projects = projects.filter(assigned_users__user=user)
-        
         portfolio_summary = []
         for p in projects:
-            risks = p.risk_entries.all()
-            avg_score = risks.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
-            critical_count = risks.filter(risk_score__gte=3.5).count()
-            high_count = risks.filter(risk_score__gte=2.8, risk_score__lt=3.5).count()
-            med_count = risks.filter(risk_score__gte=2.0, risk_score__lt=2.8).count()
-            low_count = risks.filter(risk_score__lt=2.0).count()
+            risks = project_risks[p.id]
+            scores = [float(r.risk_score) for r in risks]
+            avg_score = sum(scores) / len(scores) if scores else 0
+            
+            critical_count = sum(1 for r in risks if r.risk_score >= 3.5)
+            high_count = sum(1 for r in risks if 2.8 <= r.risk_score < 3.5)
+            med_count = sum(1 for r in risks if 2.0 <= r.risk_score < 2.8)
+            low_count = sum(1 for r in risks if r.risk_score < 2.0)
             
             rating = 'Low'
             if avg_score >= 3.5: rating = 'Critical'
@@ -1172,17 +1263,18 @@ class DashboardViewSet(viewsets.ViewSet):
         categories = RiskCategory.objects.all()
         category_intensity = []
         for cat in categories:
-            entries = RiskEntry.objects.filter(sub_risk__category=cat)
-            if not user.is_superuser:
-                entries = entries.filter(project__assigned_users__user=user)
-            
-            avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
-            exposed_projects = entries.values('project').distinct().count()
+            entries = category_risks[cat.id]
+            scores = [float(e.risk_score) for e in entries]
+            avg_score = sum(scores) / len(scores) if scores else 0
+            exposed_projects = len(set(e.project_id for e in entries))
             
             intensity = 'Low'
             if avg_score >= 3.5: intensity = 'Critical'
             elif avg_score >= 2.8: intensity = 'High'
             elif avg_score >= 2.0: intensity = 'Medium'
+
+            if intensity == 'Low':
+                continue
 
             category_intensity.append({
                 'name': cat.name,
@@ -1195,17 +1287,15 @@ class DashboardViewSet(viewsets.ViewSet):
         depts = Department.objects.all()
         dept_stats = []
         for d in depts:
-            entries = RiskEntry.objects.filter(owner=d)
-            if not user.is_superuser:
-                entries = entries.filter(project__assigned_users__user=user)
-            
-            total = entries.count()
+            entries = dept_risks[d.id]
+            total = len(entries)
             if total == 0: continue
             
-            missing_just = entries.filter(Q(justification__isnull=True) | Q(justification='')).count()
-            missing_mit = entries.filter(Q(mitigation_action__isnull=True) | Q(mitigation_action='')).count()
-            unack_just = entries.filter(is_justification_acknowledged=False).count()
-            avg_score = entries.aggregate(Avg('risk_score'))['risk_score__avg'] or 0
+            missing_just = sum(1 for e in entries if not e.justification)
+            missing_mit = sum(1 for e in entries if not e.mitigation_action)
+            unack_just = sum(1 for e in entries if not e.is_justification_acknowledged)
+            scores = [float(e.risk_score) for e in entries]
+            avg_score = sum(scores) / len(scores) if scores else 0
             
             dept_stats.append({
                 'department': d.name,
@@ -1224,8 +1314,10 @@ class DashboardViewSet(viewsets.ViewSet):
 
         historical_raw = {}
         for s in snapshots:
-            entry = RiskEntry.objects.filter(project=s.project, sub_risk=s.sub_risk).first()
-            dept_name = entry.owner.name if entry and entry.owner else "Unassigned"
+            entry = entry_map.get((s.project_id, s.sub_risk_id))
+            if not entry:
+                continue
+            dept_name = entry.owner.name if entry.owner else "Unassigned"
             month = s.snapshot_date.strftime('%b %Y')
             
             if month not in historical_raw:
@@ -1258,19 +1350,67 @@ class DashboardViewSet(viewsets.ViewSet):
         critical_total = sum(p['critical_count'] for p in portfolio_summary)
         high_total = sum(p['high_count'] for p in portfolio_summary)
         med_total = sum(p['med_count'] for p in portfolio_summary)
-        low_total = sum(p['low_count'] for p in portfolio_summary)
 
         risk_distribution = [
             {'name': 'Critical', 'value': critical_total, 'color': '#ef4444'},
             {'name': 'High', 'value': high_total, 'color': '#f97316'},
             {'name': 'Medium', 'value': med_total, 'color': '#eab308'},
-            {'name': 'Low', 'value': low_total, 'color': '#10b981'},
         ]
+
+        # Project Stage Distribution
+        from django.db.models import Count
+        stage_counts = projects_qs.values('stage').annotate(count=Count('id'))
+        project_stages = []
+        stage_colors = {
+            'Pipeline': '#3b82f6',
+            'Under Construction': '#f97316',
+            'Operational': '#10b981'
+        }
+        for item in stage_counts:
+            name = item['stage'] or 'Unknown'
+            project_stages.append({
+                'name': name,
+                'value': item['count'],
+                'color': stage_colors.get(name, '#6366f1')
+            })
+
+        # Project Capacities
+        project_capacities = []
+        for p in projects:
+            cap = extract_capacity(p.name) or extract_capacity(p.code)
+            project_capacities.append({
+                'name': p.code,
+                'capacity': cap
+            })
+        project_capacities.sort(key=lambda x: x['capacity'], reverse=True)
+
+        # All Risks for details modal
+        all_risks = []
+        for entry in all_entries:
+            rating = 'Low'
+            score = float(entry.risk_score)
+            if score >= 3.5: rating = 'Critical'
+            elif score >= 2.8: rating = 'High'
+            elif score >= 2.0: rating = 'Medium'
+            
+            if rating == 'Low':
+                continue
+
+            all_risks.append({
+                'project_name': entry.project.name,
+                'project_code': entry.project.code,
+                'risk_name': entry.sub_risk.name,
+                'rating': rating,
+                'score': round(score, 1)
+            })
 
         return Response({
             'portfolio_summary': portfolio_summary,
             'category_intensity': category_intensity,
             'department_stats': dept_stats,
             'department_historical': department_historical,
-            'risk_distribution': risk_distribution
+            'risk_distribution': risk_distribution,
+            'project_stages': project_stages,
+            'project_capacities': project_capacities,
+            'all_risks': all_risks
         })

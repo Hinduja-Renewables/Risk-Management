@@ -5,7 +5,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity, Search } from 'lucide-react';
+import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity, Search, Download } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
@@ -13,10 +13,12 @@ import clsx from 'clsx';
 const ProjectListPage = () => {
     const auth = useAuth();
     const canSystemApprove = auth.canSystemApprove;
+    const canProjectApprove = auth.canProjectApprove;
     const [loading, setLoading] = useState(true);
     const [projects, setProjects] = useState([]);
     const [viewMode, setViewMode] = useState('grid');
     const [searchQuery, setSearchQuery] = useState('');
+    const [exporting, setExporting] = useState(false);
     const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
@@ -56,6 +58,32 @@ const ProjectListPage = () => {
         } catch (err) {
             console.error("Failed to fetch projects", err);
             setLoading(false);
+        }
+    };
+
+    const handleExport = async () => {
+        setExporting(true);
+        try {
+            const res = await axios.get('/api/projects/export_portfolio/', {
+                responseType: 'blob'
+            });
+            
+            const blob = new Blob([res.data], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', 'HREPL_RiskRegister_Live.xlsm');
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            
+            pushToast({ type: 'success', title: 'Export Complete', message: 'Risk portfolio workbook downloaded.' });
+        } catch (err) {
+            console.error("Export failed", err);
+            pushToast({ type: 'error', title: 'Export Failed', message: 'Unable to export portfolio. Please try again.' });
+        } finally {
+            setExporting(false);
         }
     };
 
@@ -282,6 +310,15 @@ const ProjectListPage = () => {
                                     <List size={18} />
                                 </button>
                             </div>
+                            {(canSystemApprove() || canProjectApprove()) && (
+                                <button 
+                                    onClick={handleExport} 
+                                    disabled={exporting}
+                                    className="btn-secondary flex items-center gap-2"
+                                >
+                                    <Download size={18} /> {exporting ? 'Exporting...' : 'Export Portfolio'}
+                                </button>
+                            )}
                             {canSystemApprove() && (
                                 <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">
                                     <Plus size={18} /> Add Project
@@ -462,6 +499,23 @@ const ProjectListPage = () => {
                     </SectionCard>
                 )}
             </div>
+            {exporting && (
+                <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col items-center max-w-sm w-full mx-4 text-center space-y-4">
+                        <div className="relative flex items-center justify-center">
+                            <div className="w-12 h-12 border-4 border-blue-100 dark:border-blue-900/30 rounded-full"></div>
+                            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin absolute"></div>
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-slate-800 dark:text-white">Generating Portfolio Report</h4>
+                            <p className="text-xs text-slate-400 mt-1">Populating workbook and calculating risk scores. Please wait...</p>
+                        </div>
+                        <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden relative">
+                            <div className="bg-blue-600 h-full rounded-full animate-loading-bar w-1/3 absolute left-0 top-0"></div>
+                        </div>
+                    </div>
+                </div>
+            )}
             {renderModal()}
         </div>
     );

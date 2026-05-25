@@ -192,8 +192,15 @@
 }
 
 /* Hide default Edge password reveal and clear buttons */
-input::-ms-reveal,
-input::-ms-clear {
-  display: none !important;
+
+/* Custom infinite sliding loading bar animation */
+@keyframes loadingBar {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(0%); }
+  100% { transform: translateX(100%); }
 }
+.animate-loading-bar {
+  animation: loadingBar 2s infinite ease-in-out;
+}
+
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
@@ -44,55 +45,53 @@ const ViewToggle = ({ view, onChange }) => {
 const PortfolioStackedBar = ({ data }) => {
     if (!data || data.length === 0) return null;
 
-    // Limit to top 12 most risky projects to avoid cramming
     const chartData = [...data]
         .sort((a, b) => b.avg_score - a.avg_score)
-        .slice(0, 12)
         .map(p => ({
             name: p.name.length > 15 ? p.name.substring(0, 12) + '...' : p.name,
             'Critical': p.critical_count,
             'High': p.high_count,
-            'Medium': p.med_count,
-            'Low': p.low_count
+            'Medium': p.med_count
         }));
 
     return (
-        <div className="flex-1 min-h-[400px] w-full px-2 py-4">
-            <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 20, right: 30, left: -20, bottom: 40 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis 
-                        dataKey="name" 
-                        tick={{ fill: '#475569', fontSize: 11, fontWeight: 700 }}
-                        tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
-                        interval={0}
-                        angle={-45}
-                        textAnchor="end"
-                        height={60}
-                    />
-                    <YAxis 
-                        tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
-                        tickLine={false}
-                        axisLine={false}
-                    />
-                    <Tooltip 
-                        contentStyle={{ 
-                            backgroundColor: '#ffffff', 
-                            border: '1px solid #e2e8f0', 
-                            borderRadius: '12px',
-                            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                            fontSize: '12px',
-                            fontWeight: 700
-                        }}
-                    />
-                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                    <Bar dataKey="Low" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} barSize={35} />
-                    <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={35} />
-                    <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={35} />
-                    <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={35} />
-                </BarChart>
-            </ResponsiveContainer>
+        <div className="flex-1 min-h-[400px] w-full px-2 py-4 overflow-x-auto scrollbar-thin scrollbar-thumb-slate-200">
+            <div className="min-w-[1200px] h-[360px]">
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 20, right: 30, left: -20, bottom: 40 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <XAxis 
+                            dataKey="name" 
+                            tick={{ fill: '#64748b', fontSize: 9, fontWeight: 700 }}
+                            tickLine={false}
+                            axisLine={{ stroke: '#e2e8f0' }}
+                            interval={0}
+                            angle={-45}
+                            textAnchor="end"
+                            height={60}
+                        />
+                        <YAxis 
+                            tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                            tickLine={false}
+                            axisLine={false}
+                        />
+                        <Tooltip 
+                            contentStyle={{ 
+                                backgroundColor: '#ffffff', 
+                                border: '1px solid #e2e8f0', 
+                                borderRadius: '12px',
+                                boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                                fontSize: '12px',
+                                fontWeight: 700
+                            }}
+                        />
+                        <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
+                        <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24} />
+                        <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={24} />
+                        <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24} />
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
         </div>
     );
 };
@@ -114,7 +113,6 @@ const PortfolioTable = ({ data }) => {
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-amber-500">Medium</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-emerald-500">Low</th>
                         <th className="py-3 px-4 text-right bg-white dark:bg-slate-900">Avg Score</th>
                     </tr>
                 </thead>
@@ -129,7 +127,6 @@ const PortfolioTable = ({ data }) => {
                             <td className="py-3 px-4 text-center font-bold text-rose-600">{proj.critical_count}</td>
                             <td className="py-3 px-4 text-center font-bold text-orange-500">{proj.high_count}</td>
                             <td className="py-3 px-4 text-center font-bold text-amber-500">{proj.med_count}</td>
-                            <td className="py-3 px-4 text-center font-bold text-emerald-500">{proj.low_count}</td>
                             <td className="py-3 px-4 text-right">
                                 <span className={clsx(
                                     "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[38px]",
@@ -149,7 +146,7 @@ const PortfolioTable = ({ data }) => {
     );
 };
 
-const RiskDonutChart = ({ data }) => {
+const RiskDonutChart = ({ data, onSliceClick }) => {
     if (!data || data.length === 0) return null;
 
     return (
@@ -168,7 +165,12 @@ const RiskDonutChart = ({ data }) => {
                         animationDuration={1500}
                     >
                         {data.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
+                            <Cell 
+                                key={`cell-${index}`} 
+                                fill={entry.color} 
+                                onClick={() => onSliceClick && onSliceClick(entry.name)}
+                                className="cursor-pointer hover:opacity-80 transition-opacity"
+                            />
                         ))}
                     </Pie>
                     <Tooltip 
@@ -184,7 +186,11 @@ const RiskDonutChart = ({ data }) => {
             </ResponsiveContainer>
             <div className="flex flex-wrap justify-center gap-8 mt-6">
                 {data.map((entry, index) => (
-                    <div key={index} className="flex items-center gap-3">
+                    <div 
+                        key={index} 
+                        className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={() => onSliceClick && onSliceClick(entry.name)}
+                    >
                         <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
                         <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">{entry.name}: {entry.value}</span>
                     </div>
@@ -389,6 +395,99 @@ const DeptHistoricalTable = ({ data }) => {
     );
 };
 
+const ProjectStageChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    return (
+        <div className="flex-1 min-h-[400px] w-full px-2 py-6 flex flex-col items-center justify-center">
+            <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                    <Pie
+                        data={data}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={80}
+                        outerRadius={115}
+                        paddingAngle={8}
+                        dataKey="value"
+                        animationBegin={0}
+                        animationDuration={1500}
+                    >
+                        {data.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                    </Pie>
+                    <Tooltip 
+                         contentStyle={{ 
+                            backgroundColor: '#ffffff', 
+                            border: '1px solid #f1f5f9', 
+                            borderRadius: '12px',
+                            fontSize: '12px',
+                            fontWeight: 700
+                        }}
+                    />
+                </PieChart>
+            </ResponsiveContainer>
+            <div className="flex flex-wrap justify-center gap-8 mt-6">
+                {data.map((entry, index) => (
+                    <div key={index} className="flex items-center gap-3">
+                        <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
+                        <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">{entry.name}: {entry.value}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+const ProjectCapacityChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    // Limit to top 15 projects for the bar chart
+    const chartData = [...data].slice(0, 15);
+
+    return (
+        <div className="flex-1 min-h-[400px] w-full px-2 py-4">
+            <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 20, right: 30, left: -10, bottom: 40 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis 
+                        dataKey="name" 
+                        tick={{ fill: '#475569', fontSize: 11, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#e2e8f0' }}
+                        interval={0}
+                        angle={-45}
+                        textAnchor="end"
+                        height={60}
+                    />
+                    <YAxis 
+                        tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={false}
+                    />
+                    <Tooltip 
+                        contentStyle={{ 
+                            backgroundColor: '#ffffff', 
+                            border: '1px solid #e2e8f0', 
+                            borderRadius: '12px',
+                            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                            fontSize: '12px',
+                            fontWeight: 700
+                        }}
+                    />
+                    <Bar dataKey="capacity" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={25}>
+                        {chartData.map((entry, index) => {
+                            const colors = ['#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a'];
+                            return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
+                        })}
+                    </Bar>
+                </BarChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
     const themes = {
       rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400' },
@@ -434,6 +533,7 @@ const RiskDashboard = () => {
     const [portfolioView, setPortfolioView] = useState('table');
     const [categoryView, setCategoryView] = useState('table');
     const [deptView, setDeptView] = useState('table');
+    const [activeModalRating, setActiveModalRating] = useState(null);
 
     useEffect(() => {
         axios.get('/api/dashboard/')
@@ -525,24 +625,36 @@ const RiskDashboard = () => {
                 />
             </div>
 
-            {/* Department Level Risks Curve */}
-            <div className="grid grid-cols-1 gap-8">
-                <SectionCard 
-                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[600px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
-                        </div>
-                    }
-                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
-                >
-                    {deptView === 'graph' ? (
-                        <DeptHistoricalChart data={data.department_historical} />
-                    ) : (
-                        <DeptHistoricalTable data={data.department_historical} />
-                    )}
-                </SectionCard>
+            {/* Projects & Capacity KPI Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard 
+                    label="Total Capacity" 
+                    value={`${data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)} MW`}
+                    sub="Cumulative Capacity"
+                    icon={Zap}
+                    theme="emerald"
+                />
+                <KpiCard 
+                    label="Pipeline Projects" 
+                    value={data.project_stages.find(s => s.name === 'Pipeline')?.value || 0}
+                    sub="In Development"
+                    icon={Layers}
+                    theme="blue"
+                />
+                <KpiCard 
+                    label="Under Construction" 
+                    value={data.project_stages.find(s => s.name === 'Under Construction')?.value || 0}
+                    sub="Actively being built"
+                    icon={TrendingUp}
+                    theme="amber"
+                />
+                <KpiCard 
+                    label="Operational Projects" 
+                    value={data.project_stages.find(s => s.name === 'Operational')?.value || 0}
+                    sub="Fully Commissioned"
+                    icon={ShieldAlert}
+                    theme="indigo"
+                />
             </div>
 
             {/* Portfolio Health & Distribution */}
@@ -552,7 +664,7 @@ const RiskDashboard = () => {
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Portfolio risk concentration</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">Top 12 active projects by risk score</p>
+                            <p className="text-xs font-bold text-slate-400 mt-1">All active projects by risk score</p>
                         </div>
                     }
                     rightNode={
@@ -580,7 +692,7 @@ const RiskDashboard = () => {
                         </div>
                     }
                 >
-                    <RiskDonutChart data={data.risk_distribution} />
+                    <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
                 </SectionCard>
             </div>
 
@@ -603,6 +715,75 @@ const RiskDashboard = () => {
                     )}
                 </SectionCard>
             </div>
+
+            {/* Department Level Risks Curve */}
+            <div className="grid grid-cols-1 gap-8">
+                <SectionCard 
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[600px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
+                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
+                        </div>
+                    }
+                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
+                >
+                    {deptView === 'graph' ? (
+                        <DeptHistoricalChart data={data.department_historical} />
+                    ) : (
+                        <DeptHistoricalTable data={data.department_historical} />
+                    )}
+                </SectionCard>
+            </div>
+
+            {/* Rating Category Popup Modal */}
+            {activeModalRating && createPortal(
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-8 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                        <div className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span className="h-3.5 w-3.5 rounded-full animate-pulse" style={{ backgroundColor: activeModalRating === 'Critical' ? '#ef4444' : activeModalRating === 'High' ? '#f97316' : '#eab308' }} />
+                                    {activeModalRating} Priority Risks
+                                </h3>
+                                <p className="text-xs font-bold text-slate-400 mt-1">Listing all active risks in this category</p>
+                            </div>
+                            <button 
+                                onClick={() => setActiveModalRating(null)}
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <div className="my-4 overflow-y-auto max-h-[60vh] pr-2 space-y-3">
+                            {data.all_risks && data.all_risks.filter(r => r.rating === activeModalRating).length > 0 ? (
+                                data.all_risks
+                                    .filter(r => r.rating === activeModalRating)
+                                    .map((risk, idx) => (
+                                        <div 
+                                            key={idx}
+                                            className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{risk.risk_name}</h4>
+                                                <p className="text-xs text-slate-400 font-bold mt-1 truncate">{risk.project_name} ({risk.project_code})</p>
+                                            </div>
+                                            <span className="text-sm font-black text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-3.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm min-w-[58px] text-center ml-4 shrink-0">
+                                                {risk.score}
+                                            </span>
+                                        </div>
+                                    ))
+                            ) : (
+                                <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found in this category.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
         </div>
     );
 };
