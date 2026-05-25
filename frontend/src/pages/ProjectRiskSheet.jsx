@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { Edit2, Trash2, X, ChevronRight, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter , ChevronDown, ChevronUp} from 'lucide-react';
+import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 
@@ -199,6 +199,127 @@ const RiskHeatmap = ({ risks }) => {
     );
 };
 
+const MonthPicker = ({ value, onChange, liveLabel = 'Current Live Risks' }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  const date = value ? new Date(value + '-01') : new Date();
+  const [currentYear, setCurrentYear] = useState(date.getFullYear());
+
+  useEffect(() => {
+    if (value) {
+      const parsedYear = new Date(value + '-01').getFullYear();
+      setCurrentYear(parsedYear);
+    }
+  }, [value]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const months = [
+    { label: 'Jan', value: '01' },
+    { label: 'Feb', value: '02' },
+    { label: 'Mar', value: '03' },
+    { label: 'Apr', value: '04' },
+    { label: 'May', value: '05' },
+    { label: 'Jun', value: '06' },
+    { label: 'Jul', value: '07' },
+    { label: 'Aug', value: '08' },
+    { label: 'Sep', value: '09' },
+    { label: 'Oct', value: '10' },
+    { label: 'Nov', value: '11' },
+    { label: 'Dec', value: '12' },
+  ];
+
+  const handleMonthSelect = (monthVal) => {
+    const formatted = `${currentYear}-${monthVal}`;
+    onChange(formatted);
+    setIsOpen(false);
+  };
+
+  const getDisplayLabel = () => {
+    if (!value) return liveLabel;
+    const [year, mIndex] = value.split('-');
+    const mName = months[parseInt(mIndex) - 1]?.label || '';
+    return `${mName} ${year}`;
+  };
+
+  const [selectedY, selectedM] = value ? value.split('-') : ['', ''];
+
+  return (
+    <div className="relative inline-block" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all text-xs font-bold text-slate-700 dark:text-slate-200 min-w-[150px]"
+      >
+        <span className="flex items-center gap-1.5">
+          <Calendar size={13} className="text-slate-400 dark:text-slate-500" />
+          <span>{getDisplayLabel()}</span>
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 mt-1.5 z-[999] w-60 p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl animate-fade-in">
+          {value && (
+            <button 
+              type="button" 
+              onClick={() => { onChange(''); setIsOpen(false); }}
+              className="w-full mb-3 py-1.5 text-[10px] font-black rounded-lg text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/20 hover:bg-blue-100/50 transition-all"
+            >
+              Show Active Live Risks
+            </button>
+          )}
+          <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setCurrentYear(prev => prev - 1)}
+              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
+            >
+              <ChevronLeft size={14} className="text-slate-600 dark:text-slate-400" />
+            </button>
+            <span className="text-xs font-black text-slate-800 dark:text-white">{currentYear}</span>
+            <button
+              type="button"
+              onClick={() => setCurrentYear(prev => prev + 1)}
+              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
+            >
+              <ChevronRight size={14} className="text-slate-600 dark:text-slate-400" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            {months.map((m) => {
+              const isSelected = selectedY === currentYear.toString() && selectedM === m.value;
+              return (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => handleMonthSelect(m.value)}
+                  className={`py-1.5 text-[10px] font-bold rounded-md transition-all duration-150 ${
+                    isSelected
+                      ? 'bg-blue-500 text-white shadow-md shadow-blue-500/10'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ProjectRiskSheet = () => {
     const { id } = useParams();
     const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, user } = useAuth();
@@ -223,6 +344,7 @@ const ProjectRiskSheet = () => {
     const [showAssessment, setShowAssessment] = useState(false);
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
     const [searchQuery, setSearchQuery] = useState('');
+    const [selectedMonth, setSelectedMonth] = useState('');
 
     const handleSort = (key) => {
         let direction = 'asc';
@@ -343,8 +465,8 @@ const ProjectRiskSheet = () => {
     const riskAccess = getRiskAccess();
     const isProjectApprovalOnly = canProjectApprove() && !canSystemApprove();
     const isDeptLevel = riskAccess === 'department' || isProjectApprovalOnly;
-    const canEditRisks = riskAccess === 'all' || riskAccess === 'department' || isProjectApprovalOnly;
-    const canEditRiskDetails = canEditApprovals();
+    const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || isProjectApprovalOnly);
+    const canEditRiskDetails = !selectedMonth && canEditApprovals();
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
 
@@ -363,28 +485,61 @@ const ProjectRiskSheet = () => {
     const fetchData = async (silent = false) => {
         if (!silent) setLoading(true);
         try {
+            // Build the risk retrieval promise based on whether a historical month is selected
+            const riskPromise = selectedMonth
+                ? axios.get(`/api/projects/history/?project=${id}&month=${selectedMonth}`)
+                : axios.get(`/api/risks/?project=${id}`);
+
             const [projRes, riskRes, catRes, deptRes, approvalsRes] = await Promise.all([
                 axios.get(`/api/projects/${id}/`),
-                axios.get(`/api/risks/?project=${id}`),
+                riskPromise,
                 axios.get('/api/risk-categories/'),
                 axios.get('/api/departments/'),
-                canViewApprovals()
+                canViewApprovals() && !selectedMonth // Don't fetch pending approvals for historical view
                     ? axios.get(`/api/risk-change-requests/?project=${id}&status=PENDING`)
                     : Promise.resolve({ data: [] })
             ]);
+
             setProject(projRes.data);
             setCategories(catRes.data);
             setDepartments(deptRes.data);
+            
             const pendingRequests = approvalsRes.data || [];
             const visiblePendingRequests = canSeeSystemApprovals
                 ? pendingRequests
                 : pendingRequests.filter((request) => request.request_type !== 'CREATE');
             setPendingApprovals(visiblePendingRequests);
-            const pendingCreateRisks = canSeeSystemApprovals ? pendingRequests
+            
+            const pendingCreateRisks = canSeeSystemApprovals && !selectedMonth ? pendingRequests
                 .filter((request) => request.request_type === 'CREATE')
                 .map(buildPendingCreateRisk)
                 .filter(Boolean) : [];
-            setRisks([...riskRes.data, ...pendingCreateRisks]);
+
+            if (selectedMonth) {
+                // Historical snapshots: map them to standard risk shape so they render seamlessly
+                const mappedRisks = riskRes.data.map(snap => ({
+                    id: snap.id,
+                    isSnapshot: true,
+                    project: snap.project,
+                    sub_risk: snap.sub_risk,
+                    sub_risk_details: snap.sub_risk_details,
+                    category_name: snap.category_name,
+                    description: snap.description || snap.sub_risk_details?.description || '-',
+                    likelihood: snap.likelihood ?? '-',
+                    impact: snap.impact ?? '-',
+                    weightage: snap.weightage ?? '-',
+                    risk_score: snap.risk_score,
+                    justification: snap.justification,
+                    mitigation_action: snap.mitigation_action,
+                    owner_name: snap.owner_name || '-',
+                    cross_function_department_names: snap.cross_function_department_names || [],
+                    trend: snap.trend || 'stable'
+                }));
+                setRisks(mappedRisks);
+            } else {
+                setRisks([...riskRes.data, ...pendingCreateRisks]);
+            }
+            
             if (!silent) setLoading(false);
         } catch (err) {
             console.error("Failed to fetch project data", err);
@@ -394,7 +549,7 @@ const ProjectRiskSheet = () => {
 
     useEffect(() => {
         fetchData();
-    }, [id]);
+    }, [id, selectedMonth]);
 
     const handleDeleteRisk = async (riskId) => {
         if (!window.confirm("Are you sure you want to delete this risk entry?")) return;
@@ -943,14 +1098,17 @@ const ProjectRiskSheet = () => {
                     title="Risk Matrix Data"
                     rightNode={
                         <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
+                            </div>
                             <input
                                 type="text"
                                 placeholder="Search risks..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50 w-44"
                             />
-                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md shrink-0">
                                 <button 
                                     onClick={() => setRiskView('table')}
                                     className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
@@ -966,7 +1124,7 @@ const ProjectRiskSheet = () => {
                             </div>
                         </div>
                     }
-                    className="border border-slate-200 shadow-sm rounded-md overflow-hidden"
+                    className="border border-slate-200 shadow-sm rounded-md !overflow-visible relative"
                 >
 
                     {riskView === 'viz' ? (
