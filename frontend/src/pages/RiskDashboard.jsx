@@ -7,7 +7,7 @@ import Skeleton from '../components/common/Skeleton';
 import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, AreaChart, Area, LineChart, Line, Legend, PieChart, Pie } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
 
 const ViewToggle = ({ view, onChange }) => {
     return (
@@ -335,7 +335,6 @@ const DeptHistoricalChart = ({ data }) => {
         return { name, avg: scores.reduce((a, b) => a + b, 0) / scores.length };
     }).sort((a, b) => b.avg - a.avg);
 
-    // Show all departments instead of top 7
     const topDepts = deptAverages.map(d => d.name);
     const colors = [
         '#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#6366f1', '#ec4899', '#8b5cf6',
@@ -343,51 +342,53 @@ const DeptHistoricalChart = ({ data }) => {
     ];
 
     return (
-        <div className="flex-1 min-h-[450px] w-full px-4 py-6">
-            <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data} margin={{ top: 20, right: 40, left: 0, bottom: 30 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis 
-                        dataKey="month" 
-                        tick={{ fill: '#475569', fontSize: 12, fontWeight: 700 }}
-                        tickLine={false}
-                        axisLine={{ stroke: '#f1f5f9' }}
-                    />
-                    <YAxis 
-                        tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 600 }}
-                        tickLine={false}
-                        axisLine={false}
-                    />
-                    <Tooltip 
-                        contentStyle={{ 
-                            backgroundColor: '#ffffff', 
-                            border: '1px solid #f1f5f9', 
-                            borderRadius: '12px',
-                            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                            fontSize: '13px',
-                            fontWeight: 700
-                        }}
-                    />
-                    <Legend 
-                        verticalAlign="bottom" 
-                        align="center" 
-                        iconType="circle"
-                        wrapperStyle={{ paddingTop: '30px', fontSize: '11px', fontWeight: 600 }}
-                    />
-                    {topDepts.map((name, idx) => (
-                        <Line 
-                            key={name}
-                            type="monotone" 
-                            dataKey={name} 
-                            stroke={colors[idx % colors.length]} 
-                            strokeWidth={4}
-                            dot={{ r: 5, strokeWidth: 2, fill: '#fff' }}
-                            activeDot={{ r: 8, strokeWidth: 0 }}
-                            animationDuration={2000}
+        <div className="flex-1 min-h-[450px] w-full px-4 py-6 overflow-x-auto scrollbar-thin scrollbar-thumb-slate-200">
+            <div style={{ minWidth: `${Math.max(900, data.length * topDepts.length * 20)}px`, height: '420px' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 50 }} barCategoryGap="20%" barGap={2}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <XAxis
+                            dataKey="month"
+                            tick={{ fill: '#475569', fontSize: 12, fontWeight: 700 }}
+                            tickLine={false}
+                            axisLine={{ stroke: '#e2e8f0' }}
                         />
-                    ))}
-                </LineChart>
-            </ResponsiveContainer>
+                        <YAxis
+                            tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 600 }}
+                            tickLine={false}
+                            axisLine={false}
+                            domain={[0, 'auto']}
+                        />
+                        <Tooltip
+                            contentStyle={{
+                                backgroundColor: '#ffffff',
+                                border: '1px solid #f1f5f9',
+                                borderRadius: '12px',
+                                boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                                fontSize: '12px',
+                                fontWeight: 700
+                            }}
+                            cursor={{ fill: 'rgba(148,163,184,0.08)' }}
+                        />
+                        <Legend
+                            verticalAlign="bottom"
+                            align="center"
+                            iconType="square"
+                            wrapperStyle={{ paddingTop: '24px', fontSize: '11px', fontWeight: 600 }}
+                        />
+                        {topDepts.map((name, idx) => (
+                            <Bar
+                                key={name}
+                                dataKey={name}
+                                fill={colors[idx % colors.length]}
+                                radius={[3, 3, 0, 0]}
+                                maxBarSize={22}
+                                animationDuration={1200}
+                            />
+                        ))}
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
         </div>
     );
 };
