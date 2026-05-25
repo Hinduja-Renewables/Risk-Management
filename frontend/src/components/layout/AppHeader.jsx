@@ -141,7 +141,7 @@ const AppHeader = () => {
       <div className="flex h-full w-full items-center justify-between gap-4 px-5">
         <div className="flex h-full min-w-0 items-center">
           <div className="flex min-w-0 flex-col justify-center gap-1">
-            <span className="block truncate text-[14px] font-black leading-none tracking-normal text-slate-900 dark:text-white">
+            <span className="block truncate text-[14px] font-black leading-normal tracking-normal text-slate-900 dark:text-white">
               Portfolio Risk Register
             </span>
             <span className="hidden text-[9px] font-black leading-none text-slate-400 sm:block">
