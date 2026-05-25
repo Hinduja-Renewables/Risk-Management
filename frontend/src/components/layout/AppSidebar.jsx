@@ -47,24 +47,6 @@ const AppSidebar = () => {
         sidebarCollapsed ? "w-20" : "w-64",
       )}
     >
-      <div className={clsx(
-        "flex h-16 items-center gap-4 border-b border-slate-100 dark:border-slate-800",
-        sidebarCollapsed ? "justify-center px-0" : "justify-start px-6"
-      )}>
-        <button
-          onClick={toggleSidebar}
-          className="p-2 hover:bg-slate-100 dark:hover:bg-white/10 rounded-sm text-slate-500 dark:text-slate-400 transition shrink-0"
-        >
-          <MenuIcon size={20} />
-        </button>
-        {!sidebarCollapsed && (
-          <img
-            src={darkMode ? CompanyLogoDark : CompanyLogoLight}
-            alt="HR"
-            className="h-6 object-contain"
-          />
-        )}
-      </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         <div className="space-y-1">

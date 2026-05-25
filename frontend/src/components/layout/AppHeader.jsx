@@ -1,4 +1,4 @@
-import { Bell, X, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info } from 'lucide-react';
+import { Bell, X, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info, Menu as MenuIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -9,6 +9,8 @@ import { useToast } from '../../contexts/ToastContext';
 import ProfileSettingsModal from './ProfileSettingsModal';
 import clsx from 'clsx';
 import { ROUTES } from '../../constants/routes';
+import CompanyLogoLight from "../../utils/images/companylogo.svg";
+import CompanyLogoDark from "../../utils/images/company_logo_dark.png";
 
 const initialsFromName = (name = '') =>
   name
@@ -52,7 +54,7 @@ const isRejectionNotification = (item) => {
 
 const AppHeader = () => {
   const { user } = useAuth();
-  const { darkMode, toggleDarkMode } = useUi();
+  const { darkMode, toggleDarkMode, sidebarCollapsed, toggleSidebar } = useUi();
   const { pushToast } = useToast();
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -139,7 +141,19 @@ const AppHeader = () => {
   return (
     <header className="sticky top-0 z-20 h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
       <div className="flex h-full w-full items-center justify-between gap-4 px-5">
-        <div className="flex h-full min-w-0 items-center">
+        <div className="flex h-full min-w-0 items-center gap-3">
+          <button
+            onClick={toggleSidebar}
+            className="p-2 hover:bg-slate-100 dark:hover:bg-white/10 rounded-sm text-slate-500 dark:text-slate-400 transition shrink-0 lg:inline-flex hidden items-center justify-center"
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <MenuIcon size={20} />
+          </button>
+          <img
+            src={darkMode ? CompanyLogoDark : CompanyLogoLight}
+            alt="HR"
+            className="h-6 object-contain shrink-0 lg:block hidden mr-2"
+          />
           <div className="flex min-w-0 flex-col justify-center gap-1">
             <span className="block truncate text-[14px] font-black leading-normal tracking-normal text-slate-900 dark:text-white">
               Portfolio Risk Register
