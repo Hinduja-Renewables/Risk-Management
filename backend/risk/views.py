@@ -1255,6 +1255,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 'name': p.name,
                 'code': p.code,
                 'stage': p.stage,
+                'technology': p.technology,
                 'avg_score': round(float(avg_score), 1),
                 'rating': rating,
                 'critical_count': critical_count,

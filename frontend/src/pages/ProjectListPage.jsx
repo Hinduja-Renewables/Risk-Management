@@ -579,7 +579,16 @@ const ProjectListPage = () => {
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-bold text-slate-400 mb-0.5">Technology</p>
-                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.technology || 'N/A'}</p>
+                                        <div className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">
+                                            {project.technology && project.technology.toLowerCase().includes('hybrid') ? (
+                                                <div className="flex flex-col leading-none">
+                                                    <span className="font-bold text-slate-800 dark:text-slate-200">Hybrid</span>
+                                                    <span className="text-[9px] text-slate-400 font-semibold mt-0.5">Solar + Wind</span>
+                                                </div>
+                                            ) : (
+                                                project.technology || 'N/A'
+                                            )}
+                                        </div>
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-bold text-slate-400 mb-0.5">Assessment date</p>
@@ -666,7 +675,16 @@ const ProjectListPage = () => {
                                                 </span>
                                             </td>
                                             <td className="py-1.5 px-3 text-slate-500 font-medium">{project.location}</td>
-                                            <td className="py-1.5 px-3 text-slate-500 font-medium">{project.technology}</td>
+                                            <td className="py-1.5 px-3 text-slate-500 font-medium">
+                                                {project.technology && project.technology.toLowerCase().includes('hybrid') ? (
+                                                    <div className="flex flex-col leading-tight">
+                                                        <span className="font-bold text-slate-800 dark:text-slate-200">Hybrid</span>
+                                                        <span className="text-[9px] text-slate-400 font-semibold">Solar + Wind</span>
+                                                    </div>
+                                                ) : (
+                                                    project.technology || '-'
+                                                )}
+                                            </td>
                                             <td className="py-1.5 px-3 text-right pr-5">
                                                 <div className="flex justify-end gap-2">
                                                     {getRiskAccess() !== 'none' && (

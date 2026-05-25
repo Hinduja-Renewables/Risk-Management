@@ -110,6 +110,7 @@ const PortfolioTable = ({ data }) => {
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Project Name</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Code</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Stage</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Technology</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-amber-500">Medium</th>
@@ -124,6 +125,16 @@ const PortfolioTable = ({ data }) => {
                             </td>
                             <td className="py-3 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{proj.code}</td>
                             <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{proj.stage}</td>
+                            <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">
+                                {proj.technology && proj.technology.toLowerCase().includes('hybrid') ? (
+                                    <div className="flex flex-col items-center justify-center leading-tight">
+                                        <span className="font-semibold text-slate-850 dark:text-slate-200">Hybrid</span>
+                                        <span className="text-[9px] text-slate-400 font-semibold">Solar + Wind</span>
+                                    </div>
+                                ) : (
+                                    proj.technology || '-'
+                                )}
+                            </td>
                             <td className="py-3 px-4 text-center font-bold text-rose-600">{proj.critical_count}</td>
                             <td className="py-3 px-4 text-center font-bold text-orange-500">{proj.high_count}</td>
                             <td className="py-3 px-4 text-center font-bold text-amber-500">{proj.med_count}</td>
@@ -146,15 +157,41 @@ const PortfolioTable = ({ data }) => {
     );
 };
 
+const RiskDonutChartTooltip = ({ active, payload }) => {
+    if (active && payload && payload.length) {
+        const item = payload[0];
+        const total = item.payload.total;
+        const pct = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
+        return (
+            <div style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #f1f5f9',
+                borderRadius: '12px',
+                padding: '8px 14px',
+                fontSize: '12px',
+                fontWeight: 700,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+            }}>
+                <span style={{ color: item.payload.color }}>■ </span>
+                {item.name}: {item.value} <span style={{ color: '#64748b' }}>({pct}%)</span>
+            </div>
+        );
+    }
+    return null;
+};
+
 const RiskDonutChart = ({ data, onSliceClick }) => {
     if (!data || data.length === 0) return null;
+
+    const total = data.reduce((sum, d) => sum + d.value, 0);
+    const enrichedData = data.map(d => ({ ...d, total }));
 
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-6 flex flex-col items-center justify-center">
             <ResponsiveContainer width="100%" height={280}>
                 <PieChart>
                     <Pie
-                        data={data}
+                        data={enrichedData}
                         cx="50%"
                         cy="50%"
                         innerRadius={80}
@@ -164,7 +201,7 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
                         animationBegin={0}
                         animationDuration={1500}
                     >
-                        {data.map((entry, index) => (
+                        {enrichedData.map((entry, index) => (
                             <Cell 
                                 key={`cell-${index}`} 
                                 fill={entry.color} 
@@ -173,28 +210,25 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
                             />
                         ))}
                     </Pie>
-                    <Tooltip 
-                         contentStyle={{ 
-                            backgroundColor: '#ffffff', 
-                            border: '1px solid #f1f5f9', 
-                            borderRadius: '12px',
-                            fontSize: '12px',
-                            fontWeight: 700
-                        }}
-                    />
+                    <Tooltip content={<RiskDonutChartTooltip />} />
                 </PieChart>
             </ResponsiveContainer>
             <div className="flex flex-wrap justify-center gap-8 mt-6">
-                {data.map((entry, index) => (
-                    <div 
-                        key={index} 
-                        className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={() => onSliceClick && onSliceClick(entry.name)}
-                    >
-                        <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
-                        <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">{entry.name}: {entry.value}</span>
-                    </div>
-                ))}
+                {enrichedData.map((entry, index) => {
+                    const pct = total > 0 ? ((entry.value / total) * 100).toFixed(1) : 0;
+                    return (
+                        <div 
+                            key={index} 
+                            className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+                            onClick={() => onSliceClick && onSliceClick(entry.name)}
+                        >
+                            <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
+                            <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">
+                                {entry.name}: {entry.value} <span className="text-slate-400 font-medium">({pct}%)</span>
+                            </span>
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );
@@ -395,15 +429,41 @@ const DeptHistoricalTable = ({ data }) => {
     );
 };
 
+const ProjectStageChartTooltip = ({ active, payload }) => {
+    if (active && payload && payload.length) {
+        const item = payload[0];
+        const total = item.payload.total;
+        const pct = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
+        return (
+            <div style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #f1f5f9',
+                borderRadius: '12px',
+                padding: '8px 14px',
+                fontSize: '12px',
+                fontWeight: 700,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
+            }}>
+                <span style={{ color: item.payload.color }}>■ </span>
+                {item.name}: {item.value} <span style={{ color: '#64748b' }}>({pct}%)</span>
+            </div>
+        );
+    }
+    return null;
+};
+
 const ProjectStageChart = ({ data }) => {
     if (!data || data.length === 0) return null;
+
+    const total = data.reduce((sum, d) => sum + d.value, 0);
+    const enrichedData = data.map(d => ({ ...d, total }));
 
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-6 flex flex-col items-center justify-center">
             <ResponsiveContainer width="100%" height={280}>
                 <PieChart>
                     <Pie
-                        data={data}
+                        data={enrichedData}
                         cx="50%"
                         cy="50%"
                         innerRadius={80}
@@ -413,28 +473,25 @@ const ProjectStageChart = ({ data }) => {
                         animationBegin={0}
                         animationDuration={1500}
                     >
-                        {data.map((entry, index) => (
+                        {enrichedData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                     </Pie>
-                    <Tooltip 
-                         contentStyle={{ 
-                            backgroundColor: '#ffffff', 
-                            border: '1px solid #f1f5f9', 
-                            borderRadius: '12px',
-                            fontSize: '12px',
-                            fontWeight: 700
-                        }}
-                    />
+                    <Tooltip content={<ProjectStageChartTooltip />} />
                 </PieChart>
             </ResponsiveContainer>
             <div className="flex flex-wrap justify-center gap-8 mt-6">
-                {data.map((entry, index) => (
-                    <div key={index} className="flex items-center gap-3">
-                        <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
-                        <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">{entry.name}: {entry.value}</span>
-                    </div>
-                ))}
+                {enrichedData.map((entry, index) => {
+                    const pct = total > 0 ? ((entry.value / total) * 100).toFixed(1) : 0;
+                    return (
+                        <div key={index} className="flex items-center gap-3">
+                            <div className="w-4 h-4 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
+                            <span className="text-[12px] font-bold text-slate-700 dark:text-slate-300">
+                                {entry.name}: {entry.value} <span className="text-slate-400 font-medium">({pct}%)</span>
+                            </span>
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );

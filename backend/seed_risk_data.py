@@ -153,6 +153,24 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
 
         ws_p = wb[proj_code]
         project = Project.objects.get(code=proj_code)
+        
+        # Sync project metadata from the sheet
+        proj_name = clean_val(ws_p.cell(row=2, column=2).value)
+        proj_stage = clean_val(ws_p.cell(row=2, column=4).value)
+        proj_location = clean_val(ws_p.cell(row=3, column=2).value)
+        proj_technology = clean_val(ws_p.cell(row=3, column=4).value)
+        
+        if proj_name:
+            project.name = proj_name
+        if proj_stage:
+            project.stage = proj_stage
+        if proj_location:
+            project.location = proj_location
+        if proj_technology:
+            project.technology = proj_technology
+            
+        project.save()
+        
         current_cat = None
 
         print(f"  Processing {proj_code}...", end=" ")

@@ -154,12 +154,10 @@ const AppHeader = () => {
             alt="HR"
             className="h-6 object-contain shrink-0 lg:block hidden mr-2"
           />
-          <div className="flex min-w-0 flex-col justify-center gap-1">
-            <span className="block truncate text-[14px] font-black leading-normal tracking-normal text-slate-900 dark:text-white">
+          <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-800 lg:block mx-3" />
+          <div className="flex min-w-0 flex-col justify-center">
+            <span className="block truncate text-[16px] font-bold tracking-tight text-slate-900 dark:text-white">
               Portfolio Risk Register
-            </span>
-            <span className="hidden text-[9px] font-black leading-none text-slate-400 sm:block">
-              Enterprise Risk Management
             </span>
           </div>
         </div>
