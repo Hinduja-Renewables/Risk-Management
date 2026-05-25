@@ -23,7 +23,7 @@ const AdminRoles = () => {
         { id: 'dashboard', label: 'Dashboard', noEdit: true },
         { id: 'projects', label: 'Projects' },
         { id: 'system_settings', label: 'System Settings' },
-        { id: 'audit_logs', label: 'Audit Logs' },
+        { id: 'audit_logs', label: 'Audit Logs', noEdit: true },
     ];
 
     useEffect(() => {
@@ -82,14 +82,23 @@ const AdminRoles = () => {
 
     const togglePermission = (module, type) => {
         const current = formData.permissions[module] || { view: false, edit: false };
+        const newTypeVal = !current[type];
+        
+        let newPerms = {
+            ...current,
+            [type]: newTypeVal
+        };
+
+        // If edit is being enabled, automatically enable view
+        if (type === 'edit' && newTypeVal === true) {
+            newPerms.view = true;
+        }
+
         setFormData({
             ...formData,
             permissions: {
                 ...formData.permissions,
-                [module]: {
-                    ...current,
-                    [type]: !current[type]
-                }
+                [module]: newPerms
             }
         });
     };
