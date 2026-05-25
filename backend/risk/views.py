@@ -398,7 +398,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             import tempfile
             from .excel_export import export_risk_portfolio_to_excel
             
-            wb = export_risk_portfolio_to_excel()
+            month_str = request.query_params.get('month')
+            projects_str = request.query_params.get('projects')
+            selected_project_codes = [p.strip() for p in projects_str.split(',')] if projects_str else None
+            
+            wb = export_risk_portfolio_to_excel(month_str=month_str, selected_project_codes=selected_project_codes)
             
             with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsm') as tmp:
                 wb.save(tmp.name)

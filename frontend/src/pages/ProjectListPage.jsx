@@ -22,6 +22,10 @@ const ProjectListPage = () => {
     const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
+    const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+    const [exportMonth, setExportMonth] = useState('live');
+    const [exportSelectedProjects, setExportSelectedProjects] = useState([]);
+    const [availableSnapshotMonths, setAvailableSnapshotMonths] = useState([]);
     const [formData, setFormData] = useState({ 
         name: '', 
         code: '', 
@@ -48,6 +52,28 @@ const ProjectListPage = () => {
 
     useEffect(() => {
         fetchProjects();
+        // Load available historical snapshot months
+        axios.get('/api/projects/history/')
+            .then(res => {
+                const dates = Array.from(new Set(res.data.map(item => item.snapshot_date.substring(0, 7)))).sort().reverse();
+                setAvailableSnapshotMonths(dates.map(d => {
+                    const [yr, mn] = d.split('-');
+                    const dateObj = new Date(parseInt(yr), parseInt(mn) - 1, 1);
+                    return {
+                        value: d,
+                        label: dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                    };
+                }));
+            })
+            .catch(err => {
+                console.error("Failed to load snapshot months", err);
+                // Fallback months
+                setAvailableSnapshotMonths([
+                    { value: '2026-05', label: 'May 2026' },
+                    { value: '2026-04', label: 'April 2026' },
+                    { value: '2026-03', label: 'March 2026' }
+                ]);
+            });
     }, []);
 
     const fetchProjects = async () => {
@@ -61,10 +87,18 @@ const ProjectListPage = () => {
         }
     };
 
-    const handleExport = async () => {
+    const openExportModal = () => {
+        setExportSelectedProjects(projects.map(p => p.code));
+        setExportMonth('live');
+        setIsExportModalOpen(true);
+    };
+
+    const handleExport = async (month, selectedProjects) => {
+        setIsExportModalOpen(false);
         setExporting(true);
         try {
-            const res = await axios.get('/api/projects/export_portfolio/', {
+            const projectsParam = selectedProjects.join(',');
+            const res = await axios.get(`/api/projects/export_portfolio/?month=${month}&projects=${projectsParam}`, {
                 responseType: 'blob'
             });
             
@@ -72,7 +106,7 @@ const ProjectListPage = () => {
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', 'HREPL_RiskRegister_Live.xlsm');
+            link.setAttribute('download', month === 'live' ? 'HREPL_RiskRegister_Live.xlsm' : `HREPL_RiskRegister_Snapshot_${month}.xlsm`);
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -270,6 +304,165 @@ const ProjectListPage = () => {
         return createPortal(modalContent, document.body);
     };
 
+    const renderExportModal = () => {
+        if (!isExportModalOpen) return null;
+        
+        const modalContent = (
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
+                <div 
+                    className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-slide-in flex flex-col border border-slate-100 dark:border-slate-800"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ maxHeight: '85vh' }}
+                >
+                    <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div>
+                            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Configure Portfolio Export</h2>
+                            <p className="text-xs text-slate-400 mt-1">Select timeframe and custom projects to include in the workbook.</p>
+                        </div>
+                        <button onClick={() => setIsExportModalOpen(false)} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-350 transition"><X size={16} /></button>
+                    </div>
+                    
+                    <div className="p-6 space-y-6 overflow-y-auto flex-1 text-slate-700 dark:text-slate-300">
+                        <div className="space-y-3">
+                            <label className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Choose Data Timeframe</label>
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className={clsx(
+                                    "flex flex-col p-4 rounded-xl border-2 cursor-pointer transition-all",
+                                    exportMonth === 'live' 
+                                        ? "border-blue-500 bg-blue-50/20 dark:bg-blue-900/10 text-blue-600 dark:text-blue-400" 
+                                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                                )}>
+                                    <div className="flex items-center gap-2 font-bold text-sm">
+                                        <input 
+                                            type="radio" 
+                                            name="exportMonthRadio" 
+                                            checked={exportMonth === 'live'}
+                                            onChange={() => setExportMonth('live')}
+                                            className="accent-blue-600"
+                                        />
+                                        Live / Current
+                                    </div>
+                                    <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium">Real-time risk portfolio</span>
+                                </label>
+                                
+                                <label className={clsx(
+                                    "flex flex-col p-4 rounded-xl border-2 cursor-pointer transition-all",
+                                    exportMonth !== 'live' 
+                                        ? "border-blue-500 bg-blue-50/20 dark:bg-blue-900/10 text-blue-600 dark:text-blue-400" 
+                                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                                )}>
+                                    <div className="flex items-center gap-2 font-bold text-sm">
+                                        <input 
+                                            type="radio" 
+                                            name="exportMonthRadio" 
+                                            checked={exportMonth !== 'live'}
+                                            onChange={() => {
+                                                if (availableSnapshotMonths.length > 0) {
+                                                    setExportMonth(availableSnapshotMonths[0].value);
+                                                } else {
+                                                    setExportMonth('2026-05');
+                                                }
+                                            }}
+                                            className="accent-blue-600"
+                                        />
+                                        Snapshot History
+                                    </div>
+                                    <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 font-medium">Historical monthly snapshot</span>
+                                </label>
+                            </div>
+                            
+                            {exportMonth !== 'live' && (
+                                <div className="mt-3 animate-fade-in">
+                                    <label className="field-label">Select Month</label>
+                                    <select 
+                                        className="field-input"
+                                        value={exportMonth}
+                                        onChange={(e) => setExportMonth(e.target.value)}
+                                    >
+                                        {availableSnapshotMonths.map(m => (
+                                            <option key={m.value} value={m.value}>{m.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                                <label className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Include Projects ({exportSelectedProjects.length})</label>
+                                <div className="flex gap-2">
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setExportSelectedProjects(projects.map(p => p.code))}
+                                        className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                    >
+                                        Select All
+                                    </button>
+                                    <span className="text-slate-300">|</span>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setExportSelectedProjects([])}
+                                        className="text-[11px] font-bold text-slate-400 hover:underline"
+                                    >
+                                        Deselect All
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/50 dark:bg-slate-900/50">
+                                <div className="max-h-[220px] overflow-y-auto p-4 space-y-2.5 divide-y divide-slate-100 dark:divide-slate-800">
+                                    {projects.map((proj) => {
+                                        const isChecked = exportSelectedProjects.includes(proj.code);
+                                        return (
+                                            <label key={proj.id} className="flex items-center gap-3 cursor-pointer pt-2 first:pt-0">
+                                                <input 
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    onChange={(e) => {
+                                                        if (e.target.checked) {
+                                                            setExportSelectedProjects([...exportSelectedProjects, proj.code]);
+                                                        } else {
+                                                            setExportSelectedProjects(exportSelectedProjects.filter(code => code !== proj.code));
+                                                        }
+                                                    }}
+                                                    className="rounded border-slate-350 text-blue-600 focus:ring-blue-500 h-4 w-4"
+                                                />
+                                                <div className="flex flex-col">
+                                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-200">{proj.name}</span>
+                                                    <span className="text-[10px] text-slate-400 font-semibold">{proj.code} • {proj.stage}</span>
+                                                </div>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+                        <button 
+                            type="button" 
+                            onClick={() => setIsExportModalOpen(false)} 
+                            className="btn-secondary flex-1 py-3"
+                        >
+                            Cancel
+                        </button>
+                        <button 
+                            type="button" 
+                            onClick={() => handleExport(exportMonth, exportSelectedProjects)} 
+                            disabled={exportSelectedProjects.length === 0}
+                            className="btn-primary flex-1 py-3 shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            Generate & Export
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+        
+        return createPortal(modalContent, document.body);
+    };
+
     return (
         <div className="space-y-8">
             <div className="animate-slide-in space-y-8">
@@ -312,7 +505,7 @@ const ProjectListPage = () => {
                             </div>
                             {(canSystemApprove() || canProjectApprove()) && (
                                 <button 
-                                    onClick={handleExport} 
+                                    onClick={openExportModal} 
                                     disabled={exporting}
                                     className="btn-secondary flex items-center gap-2"
                                 >
@@ -517,6 +710,7 @@ const ProjectListPage = () => {
                 </div>
             )}
             {renderModal()}
+            {renderExportModal()}
         </div>
     );
 };

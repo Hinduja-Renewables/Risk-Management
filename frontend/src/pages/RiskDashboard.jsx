@@ -760,8 +760,9 @@ const RiskDashboard = () => {
                         
                         <div className="my-4 overflow-y-auto max-h-[60vh] pr-2 space-y-3">
                             {data.all_risks && data.all_risks.filter(r => r.rating === activeModalRating).length > 0 ? (
-                                data.all_risks
+                                [...data.all_risks]
                                     .filter(r => r.rating === activeModalRating)
+                                    .sort((a, b) => (b.score || 0) - (a.score || 0))
                                     .map((risk, idx) => (
                                         <div 
                                             key={idx}
