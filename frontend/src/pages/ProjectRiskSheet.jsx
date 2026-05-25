@@ -1109,7 +1109,14 @@ const ProjectRiskSheet = () => {
 
                 <SectionCard 
                     noPadding={true}
-                    title="Risk Matrix Data"
+                    title={
+                        <span className="flex items-center gap-2">
+                            Risk Matrix Data
+                            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 leading-none">
+                                {risks.length} {risks.length === 1 ? 'risk' : 'risks'}
+                            </span>
+                        </span>
+                    }
                     rightNode={
                         <div className="flex items-center gap-3">
                             <div className="flex items-center gap-1.5 shrink-0">
