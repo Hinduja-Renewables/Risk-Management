@@ -52,7 +52,22 @@ const ProjectListPage = () => {
 
     useEffect(() => {
         fetchProjects();
-        // Load available historical snapshot months
+    }, []);
+
+    const fetchProjects = async () => {
+        try {
+            const res = await axios.get('/api/projects/');
+            setProjects(res.data);
+            setLoading(false);
+        } catch (err) {
+            console.error("Failed to fetch projects", err);
+            setLoading(false);
+        }
+    };
+
+    const fetchSnapshotMonths = () => {
+        // Only fetch if not already loaded
+        if (availableSnapshotMonths.length > 0) return;
         axios.get('/api/projects/history/')
             .then(res => {
                 const dates = Array.from(new Set(res.data.map(item => item.snapshot_date.substring(0, 7)))).sort().reverse();
@@ -74,22 +89,12 @@ const ProjectListPage = () => {
                     { value: '2026-03', label: 'March 2026' }
                 ]);
             });
-    }, []);
-
-    const fetchProjects = async () => {
-        try {
-            const res = await axios.get('/api/projects/');
-            setProjects(res.data);
-            setLoading(false);
-        } catch (err) {
-            console.error("Failed to fetch projects", err);
-            setLoading(false);
-        }
     };
 
     const openExportModal = () => {
         setExportSelectedProjects(projects.map(p => p.code));
         setExportMonth('live');
+        fetchSnapshotMonths();
         setIsExportModalOpen(true);
     };
 

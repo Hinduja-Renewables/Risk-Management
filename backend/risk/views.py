@@ -2,7 +2,9 @@ from rest_framework import viewsets, permissions, status, views, serializers as 
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField
+from django.db.models.functions import Coalesce
+from django.db.models import Prefetch
 from django.db import transaction
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -320,9 +322,19 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        pending_exists = Exists(
+            RiskChangeRequest.objects.filter(
+                project=OuterRef('pk'),
+                status='PENDING'
+            )
+        )
         if user.is_superuser:
-            return Project.objects.all().prefetch_related('attachments')
-        return Project.objects.filter(assigned_users__user=user).prefetch_related('attachments')
+            return Project.objects.all().annotate(
+                _has_pending_approvals=pending_exists
+            ).prefetch_related('attachments')
+        return Project.objects.filter(assigned_users__user=user).annotate(
+            _has_pending_approvals=pending_exists
+        ).prefetch_related('attachments')
 
     @action(detail=True, methods=['post'])
     def snapshot(self, request, pk=None):
@@ -552,7 +564,26 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         return Response({'status': 'justification acknowledged'})
 
     def get_queryset(self):
-        qs = RiskEntry.objects.select_related('owner', 'sub_risk__category').prefetch_related('cross_function_departments').all()
+        # Subquery: latest snapshot justification & mitigation per (project, sub_risk)
+        latest_snapshot_qs = RiskSnapshot.objects.filter(
+            project=OuterRef('project'),
+            sub_risk=OuterRef('sub_risk')
+        ).order_by('-snapshot_date')
+
+        qs = RiskEntry.objects.select_related(
+            'owner', 'sub_risk__category'
+        ).prefetch_related(
+            'cross_function_departments',
+            Prefetch(
+                'change_requests',
+                queryset=RiskChangeRequest.objects.filter(status='PENDING'),
+                to_attr='_pending_changes'
+            )
+        ).annotate(
+            _prev_justification=Subquery(latest_snapshot_qs.values('justification')[:1]),
+            _prev_mitigation=Subquery(latest_snapshot_qs.values('mitigation_action')[:1]),
+        ).all()
+
         # Base queryset filters by user's department access
         # Ensure 'department' access users only see entries owned by their department
         access_level = get_risk_access_level(self.request.user)
@@ -751,7 +782,15 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        notify_overdue_assessments(self.request.user)
+        # Only run the expensive overdue scan once per day per user
+        today = timezone.now().date()
+        already_checked = InAppNotification.objects.filter(
+            user=self.request.user,
+            title='Assessment overdue',
+            created_at__date=today,
+        ).exists()
+        if not already_checked:
+            notify_overdue_assessments(self.request.user)
         return InAppNotification.objects.filter(user=self.request.user)
 
     @action(detail=True, methods=['post'])

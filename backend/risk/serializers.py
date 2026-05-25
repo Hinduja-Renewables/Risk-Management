@@ -66,6 +66,10 @@ class ProjectSerializer(serializers.ModelSerializer):
         return False
 
     def get_has_pending_approvals(self, obj):
+        # Read from annotation set by ProjectViewSet.get_queryset()
+        if hasattr(obj, '_has_pending_approvals'):
+            return obj._has_pending_approvals
+        # Fallback for contexts without annotation (e.g. nested serializer)
         return obj.risk_change_requests.filter(status='PENDING').exists()
     
     class Meta:
@@ -178,6 +182,60 @@ class RiskCategorySerializer(serializers.ModelSerializer):
         model = RiskCategory
         fields = '__all__'
 
+
+def _get_pending_changes(obj):
+    """Return the prefetched pending changes list, or fall back to a query."""
+    if hasattr(obj, '_pending_changes'):
+        return obj._pending_changes
+    if hasattr(obj, 'change_requests'):
+        return list(obj.change_requests.filter(status='PENDING'))
+    return []
+
+
+def _build_proposed_metrics(obj):
+    """Shared logic for building proposed_metrics from pending change requests."""
+    pending_changes = _get_pending_changes(obj)
+    pending_cr = next((cr for cr in pending_changes if cr.request_type == 'UPDATE'), None)
+    if not pending_cr:
+        return None
+
+    payload = pending_cr.payload
+    l = payload.get('likelihood')
+    i = payload.get('impact')
+    w = payload.get('weightage')
+    fin = payload.get('financial_impact')
+    oth = payload.get('other_impact')
+    just = payload.get('justification')
+    ext_ctrl = payload.get('existing_control')
+    mit_act = payload.get('mitigation_action')
+
+    res = {}
+    if l is not None:
+        res['likelihood'] = int(l)
+    if i is not None:
+        res['impact'] = int(i)
+    if w is not None:
+        res['weightage'] = float(w)
+    if fin is not None:
+        res['financial_impact'] = float(fin) if fin != '' else None
+    if oth is not None:
+        res['other_impact'] = oth
+    if just is not None:
+        res['justification'] = just
+    if ext_ctrl is not None:
+        res['existing_control'] = ext_ctrl
+    if mit_act is not None:
+        res['mitigation_action'] = mit_act
+
+    if l is not None or i is not None or w is not None:
+        final_l = int(l) if l is not None else int(obj.likelihood)
+        final_i = int(i) if i is not None else int(obj.impact)
+        final_w = float(w) if w is not None else float(obj.weightage)
+        res['risk_score'] = (final_l * final_i * final_w) / 5.0
+
+    return res if res else None
+
+
 class RiskEntrySerializer(serializers.ModelSerializer):
     sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
@@ -190,6 +248,10 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     proposed_metrics = serializers.SerializerMethodField()
     
     def get_previous_justification(self, obj):
+        # Read from annotation set by RiskEntryViewSet.get_queryset()
+        if hasattr(obj, '_prev_justification'):
+            return obj._prev_justification or ""
+        # Fallback for contexts without annotation
         project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
         sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
         if not project or not sub_risk:
@@ -201,6 +263,10 @@ class RiskEntrySerializer(serializers.ModelSerializer):
         return last_snapshot.justification if last_snapshot else ""
 
     def get_previous_mitigation(self, obj):
+        # Read from annotation set by RiskEntryViewSet.get_queryset()
+        if hasattr(obj, '_prev_mitigation'):
+            return obj._prev_mitigation or ""
+        # Fallback for contexts without annotation
         project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
         sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
         if not project or not sub_risk:
@@ -220,51 +286,10 @@ class RiskEntrySerializer(serializers.ModelSerializer):
         return []
 
     def get_pending_change_count(self, obj):
-        if hasattr(obj, 'change_requests'):
-            return obj.change_requests.filter(status='PENDING').count()
-        return 0
+        return len(_get_pending_changes(obj))
 
     def get_proposed_metrics(self, obj):
-        if hasattr(obj, 'change_requests'):
-            pending_cr = obj.change_requests.filter(status='PENDING', request_type='UPDATE').first()
-            if pending_cr:
-                payload = pending_cr.payload
-                l = payload.get('likelihood')
-                i = payload.get('impact')
-                w = payload.get('weightage')
-                fin = payload.get('financial_impact')
-                oth = payload.get('other_impact')
-                just = payload.get('justification')
-                ext_ctrl = payload.get('existing_control')
-                mit_act = payload.get('mitigation_action')
-                
-                res = {}
-                if l is not None:
-                    res['likelihood'] = int(l)
-                if i is not None:
-                    res['impact'] = int(i)
-                if w is not None:
-                    res['weightage'] = float(w)
-                if fin is not None:
-                    res['financial_impact'] = float(fin) if fin != '' else None
-                if oth is not None:
-                    res['other_impact'] = oth
-                if just is not None:
-                    res['justification'] = just
-                if ext_ctrl is not None:
-                    res['existing_control'] = ext_ctrl
-                if mit_act is not None:
-                    res['mitigation_action'] = mit_act
-                
-                if l is not None or i is not None or w is not None:
-                    final_l = int(l) if l is not None else int(obj.likelihood)
-                    final_i = int(i) if i is not None else int(obj.impact)
-                    final_w = float(w) if w is not None else float(obj.weightage)
-                    res['risk_score'] = (final_l * final_i * final_w) / 5.0
-                
-                if res:
-                    return res
-        return None
+        return _build_proposed_metrics(obj)
 
     class Meta:
         model = RiskEntry
@@ -285,6 +310,8 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
     proposed_metrics = serializers.SerializerMethodField()
 
     def get_previous_justification(self, obj):
+        if hasattr(obj, '_prev_justification'):
+            return obj._prev_justification or ""
         project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
         sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
         if not project or not sub_risk:
@@ -296,6 +323,8 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
         return last_snapshot.justification if last_snapshot else ""
 
     def get_previous_mitigation(self, obj):
+        if hasattr(obj, '_prev_mitigation'):
+            return obj._prev_mitigation or ""
         project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
         sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
         if not project or not sub_risk:
@@ -315,51 +344,10 @@ class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
         return []
 
     def get_pending_change_count(self, obj):
-        if hasattr(obj, 'change_requests'):
-            return obj.change_requests.filter(status='PENDING').count()
-        return 0
+        return len(_get_pending_changes(obj))
 
     def get_proposed_metrics(self, obj):
-        if hasattr(obj, 'change_requests'):
-            pending_cr = obj.change_requests.filter(status='PENDING', request_type='UPDATE').first()
-            if pending_cr:
-                payload = pending_cr.payload
-                l = payload.get('likelihood')
-                i = payload.get('impact')
-                w = payload.get('weightage')
-                fin = payload.get('financial_impact')
-                oth = payload.get('other_impact')
-                just = payload.get('justification')
-                ext_ctrl = payload.get('existing_control')
-                mit_act = payload.get('mitigation_action')
-                
-                res = {}
-                if l is not None:
-                    res['likelihood'] = int(l)
-                if i is not None:
-                    res['impact'] = int(i)
-                if w is not None:
-                    res['weightage'] = float(w)
-                if fin is not None:
-                    res['financial_impact'] = float(fin) if fin != '' else None
-                if oth is not None:
-                    res['other_impact'] = oth
-                if just is not None:
-                    res['justification'] = just
-                if ext_ctrl is not None:
-                    res['existing_control'] = ext_ctrl
-                if mit_act is not None:
-                    res['mitigation_action'] = mit_act
-                
-                if l is not None or i is not None or w is not None:
-                    final_l = int(l) if l is not None else int(obj.likelihood)
-                    final_i = int(i) if i is not None else int(obj.impact)
-                    final_w = float(w) if w is not None else float(obj.weightage)
-                    res['risk_score'] = (final_l * final_i * final_w) / 5.0
-                
-                if res:
-                    return res
-        return None
+        return _build_proposed_metrics(obj)
     
     class Meta:
         model = RiskEntry

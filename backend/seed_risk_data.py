@@ -187,7 +187,9 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
 
             if current_cat and c2.value:
                 sub_name = clean_val(c2.value)
-                sub_risk = SubRisk.objects.filter(category=current_cat, name=sub_name).first()
+                # Normalize spelling mismatches (e.g. correct 'Evacuation' to 'Evactuation' to match DB taxonomy typo)
+                normalized_name = sub_name.replace('Evacuation', 'Evactuation')
+                sub_risk = SubRisk.objects.filter(category=current_cat, name=normalized_name).first()
 
                 if not sub_risk:
                     continue
