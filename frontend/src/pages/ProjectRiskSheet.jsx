@@ -1155,6 +1155,7 @@ const ProjectRiskSheet = () => {
                             <table className="w-full text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
+                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-3 text-center font-bold text-[11px] w-10">#</th>
                                         <th 
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('category')}
@@ -1322,6 +1323,9 @@ const ProjectRiskSheet = () => {
                                                                 ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)] transition-all'
                                                                 : currentRowIdx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/40' : 'bg-white dark:bg-slate-900'
                                                         )}>
+                                                            <td className="py-3 px-3 text-center font-bold text-[10px] text-slate-400 dark:text-slate-500 align-top w-10">
+                                                                {currentRowIdx + 1}
+                                                            </td>
                                                             <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
                                                                 {risk.sub_risk_details?.category_name || group.name}
                                                             </td>

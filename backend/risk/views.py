@@ -1402,6 +1402,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 continue
 
             all_risks.append({
+                'project_id': entry.project.id,
                 'project_name': entry.project.name,
                 'project_code': entry.project.code,
                 'risk_name': entry.sub_risk.name,

@@ -121,7 +121,12 @@ const PortfolioTable = ({ data }) => {
                     {sortedData.map((proj) => (
                         <tr key={proj.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                             <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate" title={proj.name}>
-                                {proj.name}
+                                <Link 
+                                    to={`/projects/${proj.id}/risks`}
+                                    className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                                >
+                                    {proj.name}
+                                </Link>
                             </td>
                             <td className="py-3 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{proj.code}</td>
                             <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{proj.stage}</td>
@@ -821,18 +826,20 @@ const RiskDashboard = () => {
                                     .filter(r => r.rating === activeModalRating)
                                     .sort((a, b) => (b.score || 0) - (a.score || 0))
                                     .map((risk, idx) => (
-                                        <div 
+                                        <Link 
                                             key={idx}
-                                            className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200"
+                                            to={`/projects/${risk.project_id}/risks`}
+                                            onClick={() => setActiveModalRating(null)}
+                                            className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
                                         >
                                             <div className="min-w-0 flex-1">
-                                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{risk.risk_name}</h4>
+                                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate group-hover/risk:text-blue-600 dark:group-hover/risk:text-blue-400 transition-colors">{risk.risk_name}</h4>
                                                 <p className="text-xs text-slate-400 font-bold mt-1 truncate">{risk.project_name} ({risk.project_code})</p>
                                             </div>
                                             <span className="text-sm font-black text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-3.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm min-w-[58px] text-center ml-4 shrink-0">
                                                 {risk.score}
                                             </span>
-                                        </div>
+                                        </Link>
                                     ))
                             ) : (
                                 <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found in this category.</p>
