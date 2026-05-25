@@ -47,7 +47,7 @@ def is_category_cell(cell):
     return rgb.endswith('006666')
 
 
-def seed_data(file_path, force=False, as_snapshot_date=None):
+def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
     """
     Seed risk data from the Excel register.
 
@@ -259,7 +259,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None):
         skipped_count += p_skipped
 
     # ── 5. Audit log ─────────────────────────────────────────────────────────
-    admin_user = User.objects.filter(is_superuser=True).first()
+    admin_user = user or User.objects.filter(is_superuser=True).first()
     mode_label = "FORCE" if force else "INITIAL"
     AuditLog.objects.create(
         user=admin_user,
@@ -288,6 +288,11 @@ def seed_data(file_path, force=False, as_snapshot_date=None):
         f"\nDone! Created={created_count}, Updated={updated_count}, "
         f"Skipped/preserved={skipped_count}"
     )
+    return {
+        'created': created_count,
+        'updated': updated_count,
+        'skipped': skipped_count
+    }
 
 
 if __name__ == "__main__":

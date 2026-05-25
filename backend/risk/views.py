@@ -1,5 +1,6 @@
 from rest_framework import viewsets, permissions, status, views, serializers as drf_serializers
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from django.db.models import Avg, Count, Q
 from django.db import transaction
@@ -363,6 +364,72 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         serializer = RiskSnapshotSerializer(snapshots.order_by('-snapshot_date'), many=True)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['post'], parser_classes=[MultiPartParser])
+    def import_snapshot(self, request):
+        import os
+        import calendar
+        import tempfile
+        
+        # 1. Check permissions (must be a superuser or have system_approvals)
+        user = request.user
+        has_system_approvals = user.is_superuser or (
+            hasattr(user, 'profile') and 
+            user.profile.role and 
+            user.profile.role.module_permissions.get('system_approvals')
+        )
+        if not has_system_approvals:
+            return Response(
+                {'detail': 'Only system approvers can import monthly snapshots.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        # Retrieve parsed data and files directly from DRF's standard parsed request
+        month_str = request.data.get('month')  # expected format: "YYYY-MM"
+        excel_file = request.FILES.get('file')
+
+        if not month_str:
+            return Response({'detail': 'Month is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not excel_file:
+            return Response({'detail': 'Excel file is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 3. Parse month to last day of that month
+        try:
+            date_parsed = datetime.strptime(month_str, '%Y-%m').date()
+            last_day = calendar.monthrange(date_parsed.year, date_parsed.month)[1]
+            snapshot_date = date_parsed.replace(day=last_day)
+        except ValueError:
+            return Response({'detail': 'Invalid month format. Use YYYY-MM.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 4. Save uploaded workbook into a temporary file
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsm') as tmp:
+                for chunk in excel_file.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+        except Exception as e:
+            return Response({'detail': f'Failed to write uploaded file: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        # 5. Execute import
+        try:
+            from seed_risk_data import seed_data
+            
+            # Run the seed in snapshot mode for the specified date
+            stats = seed_data(tmp_path, force=True, as_snapshot_date=snapshot_date, user=request.user)
+            
+            # Clean up
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+                
+            return Response({
+                'status': 'success',
+                'message': f'Monthly snapshot for {month_str} imported successfully as of {snapshot_date}.',
+                'details': stats
+            })
+        except Exception as e:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            return Response({'detail': f'Error importing excel data: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
 
 class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
