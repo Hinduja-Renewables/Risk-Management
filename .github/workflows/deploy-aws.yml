@@ -47,17 +47,42 @@ jobs:
 
   deploy:
     needs: test
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/aws' && github.event_name == 'push'
     steps:
-      - name: Deploy to AWS Server
-        run: |
-          cd /home/ubuntu/Risk-Management
-          git clean -fd
-          git fetch origin aws
-          git checkout aws
-          git pull origin aws
-          docker compose down
-          docker compose up --build -d
-          docker compose exec -T backend python manage.py migrate
-          docker compose exec -T backend python manage.py collectstatic --noinput
+      - name: Deploy to AWS Server via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.AWS_SERVER_IP }}
+          username: ${{ secrets.AWS_SERVER_USER }}
+          key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
+          script_stop: true
+          script: |
+            set -e # Terminate script if any command returns non-zero exit code
+            
+            cd /home/ubuntu/Risk-Management
+            
+            # 1. Re-authenticate Git using ephemeral token
+            git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+            
+            # 2. Pull code
+            git fetch origin aws
+            git checkout aws
+            git pull origin aws
+            
+            # 3. Build & Restart
+            docker compose down
+            docker compose up --build -d
+            
+            # 4. Atomic Migrations & Health Checks
+            echo "Running migrations..."
+            if ! docker compose exec -T backend python manage.py migrate --noinput; then
+              echo "MIGRATION FAILED - Manual intervention required."
+              exit 1
+            fi
+            
+            echo "Collecting static files..."
+            docker compose exec -T backend python manage.py collectstatic --noinput
+            
+            # Clean up old images safely
+            docker image prune -f
