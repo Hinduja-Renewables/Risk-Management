@@ -57,7 +57,7 @@ jobs:
           username: ${{ secrets.AWS_SERVER_USER }}
           key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
           script: |
-            /home/ubuntu/Risk-Management
+            cd /home/ubuntu/Risk-Management
             git clean -fd
             git fetch origin aws
             git checkout aws
