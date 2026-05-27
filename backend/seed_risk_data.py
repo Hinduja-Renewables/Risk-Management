@@ -40,6 +40,18 @@ def to_decimal(val, default=Decimal('1.0')):
         return default
 
 
+def to_decimal_or_none(val):
+    try:
+        if val is None or val == '':
+            return None
+        cleaned = str(val).replace(',', '').replace('MWp', '').replace('MW', '').strip()
+        if cleaned == '':
+            return None
+        return Decimal(cleaned)
+    except Exception:
+        return None
+
+
 def is_category_cell(cell):
     if not (cell.value and cell.fill and cell.fill.fgColor):
         return False
@@ -120,16 +132,21 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
     project_codes = []
     for row in range(6, 40):
         name_cell = ws_dash.cell(row=row, column=1)
+        capacity_cell = ws_dash.cell(row=row, column=8)  # Col H in May 2026 register
         if not name_cell.value or 'Instructions' in str(name_cell.value):
             continue
 
         proj_code = clean_val(name_cell.value)
+        capacity_mw = to_decimal_or_none(capacity_cell.value)
         # Only set stage on creation; never overwrite a stage that was manually
         # updated in production.
         project, proj_created = Project.objects.get_or_create(
             code=proj_code,
-            defaults={'name': proj_code, 'stage': 'Pipeline'}
+            defaults={'name': proj_code, 'stage': 'Pipeline', 'capacity_mw': capacity_mw}
         )
+        if not proj_created:
+            project.capacity_mw = capacity_mw
+            project.save(update_fields=['capacity_mw', 'updated_at'])
         if proj_created:
             print(f"  Created project: {proj_code}")
         project_codes.append(proj_code)

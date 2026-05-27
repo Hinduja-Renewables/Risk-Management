@@ -1421,7 +1421,7 @@ class DashboardViewSet(viewsets.ViewSet):
         # Project Capacities
         project_capacities = []
         for p in projects:
-            cap = extract_capacity(p.name) or extract_capacity(p.code)
+            cap = float(p.capacity_mw) if p.capacity_mw is not None else (extract_capacity(p.name) or extract_capacity(p.code))
             project_capacities.append({
                 'name': p.code,
                 'capacity': cap

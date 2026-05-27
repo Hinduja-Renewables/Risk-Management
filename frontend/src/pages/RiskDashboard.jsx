@@ -692,7 +692,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard 
                     label="Total Capacity" 
-                    value={`${data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)} MW`}
+                    value={`${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
                     sub="Cumulative Capacity"
                     icon={Zap}
                     theme="emerald"
