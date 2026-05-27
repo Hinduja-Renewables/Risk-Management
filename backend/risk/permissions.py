@@ -43,6 +43,9 @@ class HasModuleAccess(permissions.BasePermission):
             if module_name.endswith('_approvals') and system_approvals:
                 return True
 
+            if module_name == 'projects' and request.method not in permissions.SAFE_METHODS:
+                return system_approvals
+
             perms = permissions_map.get(module_name, {})
 
             # Handle the risks module special format.

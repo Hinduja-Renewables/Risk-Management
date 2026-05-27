@@ -618,7 +618,7 @@ const ProjectListPage = () => {
                                         <span className="text-[11px] font-bold text-slate-400">Restricted</span>
                                     )}
                                     <div className="flex gap-2">
-                                        {canEdit('projects') && (
+                                        {canSystemApprove() && (
                                             <button 
                                                 onClick={(e) => { e.stopPropagation(); openEditModal(project); }}
                                                 className="p-1 text-slate-300 hover:text-blue-600 transition"
@@ -700,7 +700,7 @@ const ProjectListPage = () => {
                                                             Open Dashboard
                                                         </Link>
                                                     )}
-                                                    {canEdit('projects') && (
+                                                    {canSystemApprove() && (
                                                         <button onClick={(e) => { e.stopPropagation(); openEditModal(project); }} className="p-1 text-slate-300 hover:text-blue-600 transition">
                                                             <Edit2 size={14} />
                                                         </button>
