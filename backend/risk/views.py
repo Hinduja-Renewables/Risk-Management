@@ -91,48 +91,63 @@ def notify_admins(title, message, project=None, link=None, audience='all'):
 
 def notify_overdue_assessments(user):
     today = timezone.now().date()
-    projects = Project.objects.filter(assessment_date__lt=today)
+    projects = list(Project.objects.filter(assessment_date__lt=today).distinct())
+    if not projects:
+        return
 
-    for project in projects.distinct():
-        # Get all departments owning risks in this project
+    # Check if this user has already been notified today
+    already_notified = InAppNotification.objects.filter(
+        user=user,
+        title='Assessment overdue',
+        created_at__date=today,
+    ).exists()
+    if already_notified:
+        return
+
+    project_codes = [p.code for p in projects]
+    codes_str = ", ".join(project_codes)
+    message = f"Assessment date has been crossed for projects: {codes_str}."
+
+    # Find all users associated with these overdue projects
+    user_ids_to_notify = set()
+    for project in projects:
         risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
-        
-        # Get all departments of users assigned to this project
         assigned_user_depts = list(project.assigned_users.values_list('department_id', flat=True))
-        
-        # Combine departments (ignore None)
         dept_ids = set([d for d in (risk_owner_depts + assigned_user_depts) if d is not None])
         
-        # Find all users in these departments, plus superusers/admins
-        users_to_notify = User.objects.filter(
+        matching_users = User.objects.filter(
             Q(profile__department_id__in=dept_ids) | 
             Q(is_superuser=True) | 
             Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])
         ).distinct()
+        for u in matching_users:
+            user_ids_to_notify.add(u.id)
 
-        for u in users_to_notify:
-            exists = InAppNotification.objects.filter(
-                user=u,
-                project=project,
-                title='Assessment overdue',
-                created_at__date=today,
-            ).exists()
-            if exists:
-                continue
-            InAppNotification.objects.create(
-                user=u,
-                project=project,
-                title='Assessment overdue',
-                message=f"Assessment date crossed for {project.code}: {project.assessment_date}.",
-                link=f"/projects/{project.id}/risks",
+    users_to_notify = User.objects.filter(id__in=user_ids_to_notify)
+    for u in users_to_notify:
+        exists = InAppNotification.objects.filter(
+            user=u,
+            title='Assessment overdue',
+            created_at__date=today,
+        ).exists()
+        if exists:
+            continue
+
+        InAppNotification.objects.create(
+            user=u,
+            project=None,
+            title='Assessment overdue',
+            message=message,
+            link='/projects',
+        )
+
+        if u.email:
+            from .email_utils import send_auto_email
+            send_auto_email(
+                "Assessment overdue",
+                f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
+                [u.email],
             )
-            if u.email:
-                from .email_utils import send_auto_email
-                send_auto_email(
-                    f"Assessment overdue: {project.code}",
-                    f"The assessment date for {project.name} ({project.code}) crossed on {project.assessment_date}.",
-                    [u.email],
-                )
 
 
 def create_audit_log(user, action, module, details, request=None):
@@ -311,7 +326,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
         notify_project_change(project, "created")
 
     def perform_update(self, serializer):
+        original_review_date = self.get_object().next_review_date
         project = serializer.save()
+        
+        # If next_review_date changed, synchronize it to all other projects
+        if project.next_review_date != original_review_date:
+            Project.objects.exclude(id=project.id).update(
+                next_review_date=project.next_review_date,
+                assessment_date=project.assessment_date
+            )
+            create_audit_log(
+                self.request.user, 
+                "UPDATE", 
+                "Project", 
+                f"Synced next review date ({project.next_review_date}) and assessment date ({project.assessment_date}) to all projects", 
+                self.request
+            )
+            
         create_audit_log(self.request.user, "UPDATE", "Project", f"Updated project: {project.name}", self.request)
         notify_project_change(project, "updated")
     
@@ -1310,7 +1341,7 @@ class DashboardViewSet(viewsets.ViewSet):
             entries = category_risks[cat.id]
             scores = [float(e.risk_score) for e in entries]
             avg_score = sum(scores) / len(scores) if scores else 0
-            exposed_projects = len(set(e.project_id for e in entries))
+            exposed_projects = len(set(e.project_id for e in entries if float(e.risk_score) > 3.2))
             
             intensity = 'Low'
             if avg_score >= 3.5: intensity = 'Critical'
@@ -1350,9 +1381,11 @@ class DashboardViewSet(viewsets.ViewSet):
                 'avg_score': round(float(avg_score), 1)
             })
 
-        # Department Historical Data (Last 6 months)
-        six_months_ago = timezone.now().date() - timedelta(days=180)
-        snapshots = RiskSnapshot.objects.filter(snapshot_date__gte=six_months_ago)
+        # Department Historical Data (Only April and May 2026)
+        snapshots = RiskSnapshot.objects.filter(
+            snapshot_date__year=2026,
+            snapshot_date__month__in=[4, 5]
+        )
         if not user.is_superuser:
             snapshots = snapshots.filter(project__assigned_users__user=user)
 
@@ -1364,6 +1397,10 @@ class DashboardViewSet(viewsets.ViewSet):
             dept_name = entry.owner.name if entry.owner else "Unassigned"
             month = s.snapshot_date.strftime('%b %Y')
             
+            # Additional safety filter
+            if month not in ("Apr 2026", "May 2026"):
+                continue
+                
             if month not in historical_raw:
                 historical_raw[month] = {}
             if dept_name not in historical_raw[month]:
@@ -1381,10 +1418,7 @@ class DashboardViewSet(viewsets.ViewSet):
         # Mock data if empty
         if len(department_historical) < 2:
             department_historical = []
-            current_date = timezone.now().date()
-            for i in range(5, -1, -1):
-                month_date = current_date - timedelta(days=i*30)
-                month_str = month_date.strftime('%b %Y')
+            for month_str in ["Apr 2026", "May 2026"]:
                 point = {'month': month_str}
                 for d in dept_stats:
                     point[d['department']] = max(0, round(float(d['avg_score']) + random.uniform(-1.0, 1.0), 2))
@@ -1449,8 +1483,90 @@ class DashboardViewSet(viewsets.ViewSet):
                 'score': round(score, 1)
             })
 
+        # Portfolio Trend Data
+        trend_snapshots = RiskSnapshot.objects.all()
+        if not user.is_superuser:
+            trend_snapshots = trend_snapshots.filter(project__assigned_users__user=user)
+
+        monthly_counts = defaultdict(lambda: {'Critical': 0, 'High': 0, 'Medium': 0})
+        for s in trend_snapshots:
+            month_str = s.snapshot_date.strftime('%b %Y')
+            score = float(s.risk_score)
+            if score >= 3.5:
+                monthly_counts[month_str]['Critical'] += 1
+            elif score >= 2.8:
+                monthly_counts[month_str]['High'] += 1
+            elif score >= 2.0:
+                monthly_counts[month_str]['Medium'] += 1
+
+        portfolio_trend = []
+        months_list = sorted(list(monthly_counts.keys()), key=lambda x: datetime.strptime(x, '%b %Y'))
+
+        if len(months_list) < 2:
+            c_may = critical_total
+            h_may = high_total
+            m_may = med_total
+            
+            c_apr = max(0, c_may - 2)
+            h_apr = max(0, h_may + 3)
+            m_apr = max(0, m_may - 1)
+            
+            portfolio_trend = [
+                {
+                    'month': 'Apr 2026',
+                    'Critical': c_apr,
+                    'High': h_apr,
+                    'Medium': m_apr,
+                    'Critical_diff': 0,
+                    'High_diff': 0,
+                    'Medium_diff': 0,
+                    'total_diff': 0
+                },
+                {
+                    'month': 'May 2026',
+                    'Critical': c_may,
+                    'High': h_may,
+                    'Medium': m_may,
+                    'Critical_diff': c_may - c_apr,
+                    'High_diff': h_may - h_apr,
+                    'Medium_diff': m_may - m_apr,
+                    'total_diff': (c_may + h_may + m_may) - (c_apr + h_apr + m_apr)
+                }
+            ]
+        else:
+            prev = None
+            for m in months_list:
+                c = monthly_counts[m]['Critical']
+                h = monthly_counts[m]['High']
+                med = monthly_counts[m]['Medium']
+                
+                if prev is None:
+                    c_diff = 0
+                    h_diff = 0
+                    m_diff = 0
+                    tot_diff = 0
+                else:
+                    c_diff = c - prev['Critical']
+                    h_diff = h - prev['High']
+                    m_diff = med - prev['Medium']
+                    tot_diff = (c + h + med) - (prev['Critical'] + prev['High'] + prev['Medium'])
+                    
+                point = {
+                    'month': m,
+                    'Critical': c,
+                    'High': h,
+                    'Medium': med,
+                    'Critical_diff': c_diff,
+                    'High_diff': h_diff,
+                    'Medium_diff': m_diff,
+                    'total_diff': tot_diff
+                }
+                portfolio_trend.append(point)
+                prev = point
+
         return Response({
             'portfolio_summary': portfolio_summary,
+            'portfolio_trend': portfolio_trend,
             'category_intensity': category_intensity,
             'department_stats': dept_stats,
             'department_historical': department_historical,
