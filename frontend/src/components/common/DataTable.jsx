@@ -209,9 +209,9 @@ const DataTable = ({
   return (
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       {/* Table Header Controls */}
-      <div className="flex items-center justify-between px-1 shrink-0">
-        <div className="relative w-64">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={14} />
+      <div className="flex items-center justify-between px-3 py-2 bg-slate-50/50 dark:bg-slate-800/20 border border-slate-100 dark:border-slate-850 rounded-xl mb-1 shrink-0 gap-4">
+        <div className="relative w-64 flex items-center">
+          <Search className="absolute left-2.5 text-slate-400 dark:text-slate-500" size={14} />
           <input
             type="text"
             placeholder="Search all columns..."
@@ -220,7 +220,7 @@ const DataTable = ({
             onChange={(e) => setGlobalSearch(e.target.value)}
           />
         </div>
-        <div className="text-[12px] text-enterprise-muted">
+        <div className="text-[12px] text-enterprise-muted font-bold">
           Showing {filteredRows.length} of {rows.length} records
         </div>
       </div>

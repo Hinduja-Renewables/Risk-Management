@@ -28,6 +28,7 @@
   --text-main: #000000;
   --text-muted: #64748b;
   --border-light: #e2e8f0;
+  --graph-text: #64748b;
   
   /* Sidebar */
   --sidebar-bg: #1e293b;
@@ -50,6 +51,17 @@
   --tax-header: #020617;
   --tax-category: #0f172a;
   --tax-zebra: #020617;
+  --graph-text: #cbd5e1;
+}
+
+/* Global SVG tick override for Recharts elements across dark/light mode */
+.recharts-cartesian-axis-tick text {
+  fill: var(--graph-text) !important;
+}
+
+/* Global Recharts legend text dynamic color override */
+.recharts-legend-item-text {
+  color: var(--graph-text) !important;
 }
 
 @layer base {
@@ -128,7 +140,7 @@
   }
   
   .panel-heading {
-    @apply px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-transparent;
+    @apply px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-transparent;
   }
 
   .field-label {
