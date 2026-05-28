@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project, 
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification, RiskChangeRequest
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -406,3 +406,9 @@ class RiskChangeRequestSerializer(serializers.ModelSerializer):
         model = RiskChangeRequest
         fields = '__all__'
         read_only_fields = ['status', 'requested_by', 'reviewed_by', 'reviewed_at']
+
+class EnterpriseRiskSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EnterpriseRisk
+        fields = '__all__'
+

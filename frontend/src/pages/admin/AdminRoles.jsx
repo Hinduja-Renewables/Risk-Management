@@ -22,6 +22,7 @@ const AdminRoles = () => {
     const standardModules = [
         { id: 'dashboard', label: 'Dashboard', noEdit: true },
         { id: 'projects', label: 'Projects' },
+        { id: 'enterprise_risk', label: 'Enterprise Risks' },
         { id: 'system_settings', label: 'System Settings' },
         { id: 'audit_logs', label: 'Audit Logs', noEdit: true },
     ];

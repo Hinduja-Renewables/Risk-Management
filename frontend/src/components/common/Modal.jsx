@@ -28,7 +28,7 @@ const Modal = ({ isOpen, onClose, title, children, widthClass = 'max-w-2xl' }) =
             <X size={16} />
           </button>
         </div>
-        <div className="max-h-[72vh] overflow-auto px-4 py-3 text-slate-700 dark:text-slate-300">{children}</div>
+        <div className="max-h-[85vh] overflow-auto px-4 py-3 text-slate-700 dark:text-slate-300">{children}</div>
       </div>
     </div>
   );

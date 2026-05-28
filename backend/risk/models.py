@@ -316,3 +316,32 @@ class InAppNotification(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.title}"
+
+class EnterpriseRisk(models.Model):
+    s_no = models.FloatField(null=True, blank=True)
+    risk_code = models.CharField(max_length=50, blank=True, null=True)
+    risk_title = models.CharField(max_length=255, blank=True, null=True)
+    risk_description = models.TextField(blank=True, null=True)
+    risk_category = models.CharField(max_length=255, blank=True, null=True)
+    risk_sub_category = models.CharField(max_length=255, blank=True, null=True)
+    criticality = models.CharField(max_length=50, blank=True, null=True)
+    risk_owner = models.CharField(max_length=255, blank=True, null=True)
+    impact_area = models.CharField(max_length=255, blank=True, null=True)
+    existing_controls = models.TextField(blank=True, null=True)
+    mitigation_measures = models.TextField(blank=True, null=True)
+    timeline = models.CharField(max_length=255, blank=True, null=True)
+    target_risk_rating = models.CharField(max_length=50, blank=True, null=True)
+    action_plan_status = models.CharField(max_length=50, blank=True, null=True)
+    remarks = models.TextField(blank=True, null=True)
+    review_date = models.DateField(null=True, blank=True)
+    next_review_date = models.DateField(null=True, blank=True)
+    quarterly_risk_rating = models.CharField(max_length=100, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['s_no', 'id']
+
+    def __str__(self):
+        return f"{self.risk_code or 'N/A'} - {self.risk_title or 'N/A'}"
+
