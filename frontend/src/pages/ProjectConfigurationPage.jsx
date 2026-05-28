@@ -170,6 +170,10 @@ const ProjectConfigurationPage = () => {
         e.preventDefault();
         try {
             const payload = { ...formData };
+            if (payload.capacity_mw === '') payload.capacity_mw = null;
+            if (payload.next_review_date === '') payload.next_review_date = null;
+            if (payload.assessment_date === '') payload.assessment_date = null;
+
             if (editingProject) {
                 await axios.patch(`/api/projects/${editingProject.id}/`, payload);
                 pushToast({ type: 'success', title: 'Updated', message: 'Project configuration saved.' });
@@ -734,22 +738,24 @@ const ProjectConfigurationPage = () => {
                                             </div>
                                         </td>
                                         <td className="p-4 text-right pr-6">
-                                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button 
-                                                    onClick={() => openEditModal(project)} 
-                                                    className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-all"
-                                                    title="Edit Project"
-                                                >
-                                                    <Edit2 size={16} />
-                                                </button>
-                                                <button 
-                                                    onClick={() => handleDelete(project.id)} 
-                                                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-all"
-                                                    title="Delete Project"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
+                                            {canSystemApprove() && (
+                                                <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button 
+                                                        onClick={() => openEditModal(project)} 
+                                                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-all"
+                                                        title="Edit Project"
+                                                    >
+                                                        <Edit2 size={16} />
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleDelete(project.id)} 
+                                                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-all"
+                                                        title="Delete Project"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            )}
                                         </td>
                                     </tr>
                                 ))}

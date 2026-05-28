@@ -72,6 +72,13 @@ class ProjectSerializer(serializers.ModelSerializer):
         # Fallback for contexts without annotation (e.g. nested serializer)
         return obj.risk_change_requests.filter(status='PENDING').exists()
     
+    def to_internal_value(self, data):
+        data = data.copy() if hasattr(data, 'copy') else dict(data)
+        for field in ['capacity_mw', 'next_review_date', 'assessment_date']:
+            if field in data and data[field] == '':
+                data[field] = None
+        return super().to_internal_value(data)
+    
     class Meta:
         model = Project
         fields = '__all__'

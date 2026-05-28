@@ -1082,7 +1082,7 @@ const ProjectRiskSheet = () => {
                             sub="5 business days prior"
                             icon={AlertCircle}
                             theme="indigo"
-                            editable
+                            editable={canSystemApprove()}
                             inputType="date"
                             onSave={async (val) => {
                                 await axios.patch(`/api/projects/${id}/`, { assessment_date: val || null });
@@ -1096,7 +1096,7 @@ const ProjectRiskSheet = () => {
                             sub="Upcoming oversight"
                             icon={ChevronRight}
                             theme="emerald"
-                            editable
+                            editable={canSystemApprove()}
                             inputType="date"
                             onSave={async (val) => {
                                 await axios.patch(`/api/projects/${id}/`, { next_review_date: val || null });

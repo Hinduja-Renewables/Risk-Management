@@ -7,9 +7,9 @@ import Skeleton from '../components/common/Skeleton';
 import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
+import { BarChart, Bar, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
 
-const ViewToggle = ({ view, onChange }) => {
+const ViewToggle = ({ view, onChange, showTrend = false }) => {
     return (
         <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200/50 dark:border-slate-700/50 shrink-0">
             <button
@@ -38,6 +38,21 @@ const ViewToggle = ({ view, onChange }) => {
             >
                 <LayoutGrid size={14} strokeWidth={2.5} />
             </button>
+            {showTrend && (
+                <button
+                    type="button"
+                    onClick={() => onChange('trend')}
+                    className={clsx(
+                        "p-1.5 rounded-md transition-all duration-200",
+                        view === 'trend'
+                            ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
+                            : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                    )}
+                    title="Trend View"
+                >
+                    <TrendingUp size={14} strokeWidth={2.5} />
+                </button>
+            )}
         </div>
     );
 };
@@ -156,6 +171,86 @@ const PortfolioTable = ({ data }) => {
                             </td>
                         </tr>
                     ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
+const PortfolioTrendChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    // Enrich data by calculating Total for each point
+    const enrichedData = data.map(point => ({
+        ...point,
+        Total: point.Critical + point.High + point.Medium
+    }));
+
+    return (
+        <div className="flex-1 min-h-[400px] w-full px-2 py-4">
+            <ResponsiveContainer width="100%" height={360}>
+                <LineChart data={enrichedData} margin={{ top: 20, right: 30, left: -10, bottom: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis 
+                        dataKey="month" 
+                        tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#e2e8f0' }}
+                    />
+                    <YAxis 
+                        tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={false}
+                    />
+                    <Tooltip 
+                        contentStyle={{ 
+                            backgroundColor: '#ffffff', 
+                            border: '1px solid #e2e8f0', 
+                            borderRadius: '12px',
+                            boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                            fontSize: '12px',
+                            fontWeight: 700
+                        }}
+                    />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
+                    <Line type="monotone" dataKey="Critical" name="Critical" stroke="#ef4444" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                    <Line type="monotone" dataKey="High" name="High" stroke="#f97316" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                    <Line type="monotone" dataKey="Medium" name="Medium" stroke="#eab308" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                    <Line type="monotone" dataKey="Total" name="Total" stroke="#3b82f6" strokeWidth={4} dot={{ r: 5 }} activeDot={{ r: 7 }} />
+                </LineChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
+const PortfolioTrendTable = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    return (
+        <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Month</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-amber-500">Medium</th>
+                        <th className="py-3 px-4 text-right bg-white dark:bg-slate-900 text-blue-600 font-bold">Total</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
+                    {data.map((row, idx) => {
+                        const total = row.Critical + row.High + row.Medium;
+                        return (
+                            <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                                <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">{row.month}</td>
+                                <td className="py-3.5 px-4 text-center font-bold text-rose-600 dark:text-rose-450">{row.Critical}</td>
+                                <td className="py-3.5 px-4 text-center font-bold text-orange-500 dark:text-orange-450">{row.High}</td>
+                                <td className="py-3.5 px-4 text-center font-bold text-amber-500 dark:text-amber-450">{row.Medium}</td>
+                                <td className="py-3.5 px-4 text-right font-black text-blue-600 dark:text-blue-400">{total}</td>
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </table>
         </div>
@@ -735,12 +830,17 @@ const RiskDashboard = () => {
                             <Link to="/projects" className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:gap-2 transition-all mr-1 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-full shadow-sm border border-slate-200/40 dark:border-slate-700/50">
                                 View all <ArrowRight size={14} />
                             </Link>
-                            <ViewToggle view={portfolioView} onChange={setPortfolioView} />
+                            <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} />
                         </div>
                     }
                 >
                     {portfolioView === 'graph' ? (
                         <PortfolioStackedBar data={data.portfolio_summary} />
+                    ) : portfolioView === 'trend' ? (
+                        <div className="flex flex-col gap-6 w-full">
+                            <PortfolioTrendChart data={data.portfolio_trend} />
+                            <PortfolioTrendTable data={data.portfolio_trend} />
+                        </div>
                     ) : (
                         <PortfolioTable data={data.portfolio_summary} />
                     )}
