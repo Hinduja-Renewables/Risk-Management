@@ -106,11 +106,6 @@ const AdminNotifications = () => {
         <>
             <div className="flex-1 animate-slide-in flex flex-col pb-2 min-h-0">
                 <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 shadow-sm rounded-xl overflow-hidden min-h-0">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/30 dark:bg-slate-800/20 shrink-0">
-                        <div>
-                            <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">Email Notification Rules</h3>
-                        </div>
-                    </div>
                     <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>

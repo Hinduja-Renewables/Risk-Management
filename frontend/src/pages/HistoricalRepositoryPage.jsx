@@ -173,9 +173,9 @@ const HistoricalRepositoryPage = () => {
   }, [snapshots]);
 
   return (
-    <div className="space-y-4 animate-slide-in">
-      <PageTitleBar title="Historical Repository" subtitle="Monthly archived risk snapshots" />
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+    <div className="space-y-4 animate-slide-in h-full flex flex-col pb-4 min-h-0">
+      <PageTitleBar title="Historical Repository"/>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 shrink-0">
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <p className="text-[11px] font-bold text-slate-400">Projects</p>
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{summary.projects}</p>
@@ -189,13 +189,11 @@ const HistoricalRepositoryPage = () => {
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{summary.avg}</p>
         </div>
       </div>
-
+ 
       <SectionCard
-        title="Monthly Data"
-        rightNode={<Archive size={16} className="text-slate-400" />}
-        className="border border-slate-200 shadow-sm rounded-md !overflow-visible min-h-[350px]"
+        className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden flex-1 flex flex-col min-h-0"
       >
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end shrink-0">
           <div>
             <label className="field-label">Month</label>
             <MonthPicker value={month} onChange={setMonth} />
@@ -213,18 +211,18 @@ const HistoricalRepositoryPage = () => {
             <Filter size={14} /> {month || 'All months'}
           </div>
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-[12px]">
+ 
+        <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0 border border-slate-100 dark:border-slate-800 rounded-md">
+          <table className="w-full text-[12px] border-separate border-spacing-0">
             <thead>
               <tr className="bg-slate-900 text-white">
-                <th className="px-4 py-2 text-left">Date</th>
-                <th className="px-4 py-2 text-left">Project</th>
-                <th className="px-4 py-2 text-left">Category</th>
-                <th className="px-4 py-2 text-left">Sub-risk</th>
-                <th className="px-4 py-2 text-right">Score</th>
-                <th className="px-4 py-2 text-left">Justification</th>
-                <th className="px-4 py-2 text-left">Mitigation</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Date</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Project</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Category</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Sub-risk</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-right">Score</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Justification</th>
+                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Mitigation</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -234,13 +232,13 @@ const HistoricalRepositoryPage = () => {
                 <tr><td colSpan="7" className="px-4 py-8 text-center font-bold text-slate-400">No snapshots for this filter.</td></tr>
               ) : snapshots.map((snapshot) => (
                 <tr key={snapshot.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3 font-bold text-slate-500">{snapshot.snapshot_date}</td>
-                  <td className="px-4 py-3 font-black text-slate-800 dark:text-slate-100">{snapshot.project_details?.code}</td>
-                  <td className="px-4 py-3 text-slate-500">{snapshot.category_name}</td>
-                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{snapshot.sub_risk_details?.name}</td>
-                  <td className="px-4 py-3 text-right font-black text-blue-600">{Number(snapshot.risk_score).toFixed(1)}</td>
-                  <td className="px-4 py-3 text-slate-500 max-w-xs">{snapshot.justification || '-'}</td>
-                  <td className="px-4 py-3 text-slate-500 max-w-xs">{snapshot.mitigation_action || '-'}</td>
+                  <td className="px-4 py-3 font-bold text-slate-500 border-b border-slate-100 dark:border-slate-800">{snapshot.snapshot_date}</td>
+                  <td className="px-4 py-3 font-black text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800">{snapshot.project_details?.code}</td>
+                  <td className="px-4 py-3 text-slate-500 border-b border-slate-100 dark:border-slate-800">{snapshot.category_name}</td>
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">{snapshot.sub_risk_details?.name}</td>
+                  <td className="px-4 py-3 text-right font-black text-blue-600 border-b border-slate-100 dark:border-slate-800">{Number(snapshot.risk_score).toFixed(1)}</td>
+                  <td className="px-4 py-3 text-slate-500 max-w-xs border-b border-slate-100 dark:border-slate-800">{snapshot.justification || '-'}</td>
+                  <td className="px-4 py-3 text-slate-500 max-w-xs border-b border-slate-100 dark:border-slate-800">{snapshot.mitigation_action || '-'}</td>
                 </tr>
               ))}
             </tbody>

@@ -3,9 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { useUi } from '../contexts/UiContext';
 import { getAzureAuthUrl } from '../services/authService';
-import { Lock, User, ArrowRight, ArrowLeft, Moon, SunMedium, KeyRound, Sparkles, Eye, EyeOff } from 'lucide-react';
+import { User, ArrowRight, ArrowLeft, Sparkles, Eye, EyeOff } from 'lucide-react';
 
 import CompanyLogoLight from '../utils/images/companylogo.svg';
 
@@ -19,7 +18,6 @@ const LoginPage = () => {
   const [loading, setLoading] = useState(false);
   const { login, setInitialPassword, loginWithTokens } = useAuth();
   const { pushToast } = useToast();
-  const { darkMode, toggleDarkMode } = useUi();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -116,7 +114,7 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-white dark:bg-slate-950 font-sans transition-colors duration-500">
+    <div className="flex h-full w-full overflow-hidden bg-white font-sans transition-colors duration-500">
       {/* Left Branding Section */}
       <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-16 text-white overflow-hidden bg-[#003465]">
         {/* Abstract Background Effect */}
@@ -142,7 +140,7 @@ const LoginPage = () => {
             <span className="text-[#15bba1]">nature.</span>
           </h1>
           <p className="text-xl text-blue-100/70 leading-relaxed max-w-lg font-light">
-            Portfolio Risk Register is the unified enterprise platform to record, assess, and tracks organizational risks and mitigation actions across Hinduja Renewables.
+            Portfolio Risk Register is a unified enterprise platform to record, assess, and tracks organizational risks.
           </p>
         </div>
 
@@ -154,19 +152,11 @@ const LoginPage = () => {
       </div>
 
       {/* Right Authentication Section */}
-      <div className="w-full lg:w-[45%] flex flex-col justify-center items-center p-8 lg:p-20 relative bg-white dark:bg-slate-950">
-        {/* Dark Mode Toggle */}
-        <button
-          onClick={toggleDarkMode}
-          className="absolute top-8 right-8 p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:shadow-lg transition-all duration-300"
-        >
-          {darkMode ? <SunMedium size={20} /> : <Moon size={20} />}
-        </button>
-
+      <div className="w-full lg:w-[45%] flex flex-col justify-center items-center p-8 lg:p-20 relative bg-white">
         <div className="w-full max-w-[400px] animate-slide-in">
           <div className="mb-12">
-            <h2 className="text-4xl font-bold text-slate-900 dark:text-white mb-3 font-outfit">Welcome back</h2>
-            <p className="text-slate-500 dark:text-slate-400 font-light">Sign in to your HREPL account</p>
+            <h2 className="text-4xl font-bold text-slate-900 mb-3 font-outfit">Welcome back!</h2>
+            <p className="text-slate-500 font-light">Sign in to your account</p>
           </div>
 
           {step !== 'email' && (
@@ -178,7 +168,7 @@ const LoginPage = () => {
               }}
               className="mb-8 flex items-center gap-2 text-[11px] font-bold text-slate-400 hover:text-[#15bba1] transition-colors"
             >
-              <ArrowLeft size={14} /> Back to identity
+              <ArrowLeft size={14} /> Back
             </button>
           )}
 
@@ -186,11 +176,11 @@ const LoginPage = () => {
             <div className="space-y-6">
               {step === 'email' ? (
                 <div className="space-y-3 group">
-                  <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">Email address</label>
+                  <label className="block text-[11px] font-bold text-slate-400 ml-1">Email address</label>
                   <div className="relative">
                     <input
                       type="text"
-                      className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white placeholder:text-slate-400"
+                      className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400"
                       placeholder="email@hindujarenewables.com"
                       value={identifier}
                       onChange={e => setIdentifier(e.target.value)}
@@ -204,24 +194,24 @@ const LoginPage = () => {
                 </div>
               ) : (
                 <>
-                  <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-center gap-4 animate-fade-in">
-                    <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-[#15bba1]">
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-4 animate-fade-in">
+                    <div className="h-10 w-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-[#15bba1]">
                       <User size={18} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] font-bold text-slate-400 mb-0.5">Authenticating as</p>
-                      <p className="text-base font-semibold text-slate-700 dark:text-white truncate">{identifier}</p>
+                      <p className="text-base font-semibold text-slate-700 truncate">{identifier}</p>
                     </div>
                   </div>
 
                   <div className="space-y-3">
-                    <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">
+                    <label className="block text-[11px] font-bold text-slate-400 ml-1">
                       {step === 'password' ? 'Password' : 'Create New Password'}
                     </label>
                     <div className="relative group">
                       <input
                         type={showPassword ? "text" : "password"}
-                        className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white"
+                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium"
                         placeholder="••••••••"
                         value={password}
                         onChange={e => setPassword(e.target.value)}
@@ -240,11 +230,11 @@ const LoginPage = () => {
 
                   {step === 'create-password' && (
                     <div className="space-y-3 animate-fade-in" style={{ animationDelay: '0.1s' }}>
-                      <label className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 ml-1">Confirm password</label>
+                      <label className="block text-[11px] font-bold text-slate-400 ml-1">Confirm password</label>
                       <div className="relative group">
                         <input
                           type={showConfirmPassword ? "text" : "password"}
-                          className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-900/50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium dark:text-white"
+                          className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium"
                           placeholder="••••••••"
                           value={confirmPassword}
                           onChange={e => setConfirmPassword(e.target.value)}
@@ -267,7 +257,7 @@ const LoginPage = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#f0fdfa] dark:bg-[#15bba1]/10 text-[#15bba1] hover:bg-[#ccfbf1] dark:hover:bg-[#15bba1]/20 font-bold py-5 rounded-2xl transition-all duration-300 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 group shadow-sm"
+              className="w-full bg-[#f0fdfa] text-[#15bba1] hover:bg-[#ccfbf1] font-bold py-5 rounded-2xl transition-all duration-300 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 group shadow-sm"
             >
               <span className="text-base">
                 {loading ? 'Processing...' : (
@@ -282,12 +272,12 @@ const LoginPage = () => {
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 cursor-pointer group">
                 <div className="relative flex items-center justify-center">
-                  <input type="checkbox" className="peer appearance-none w-5 h-5 border-2 border-slate-100 dark:border-slate-800 rounded-md checked:bg-[#15bba1] checked:border-[#15bba1] transition-all" />
+                  <input type="checkbox" className="peer appearance-none w-5 h-5 border-2 border-slate-100 rounded-md checked:bg-[#15bba1] checked:border-[#15bba1] transition-all" />
                   <svg className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="4">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <span className="text-base text-slate-500 dark:text-slate-400 font-medium">Keep me signed in</span>
+                <span className="text-base text-slate-500 font-medium">Keep me signed in</span>
               </label>
               <button type="button" className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors">
                 Forgot password?
@@ -299,17 +289,17 @@ const LoginPage = () => {
             <div className="mt-10 animate-fade-in" style={{ animationDelay: '0.2s' }}>
               <div className="relative mb-10">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-100 dark:border-slate-800"></div>
+                  <div className="w-full border-t border-slate-100"></div>
                 </div>
                 <div className="relative flex justify-center text-[11px] font-bold">
-                  <span className="bg-white dark:bg-slate-950 px-4 text-slate-300 dark:text-slate-600">or</span>
+                  <span className="bg-white px-4 text-slate-300">or</span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleMicrosoftLogin}
-                className="w-full bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold py-4 rounded-2xl border border-slate-100 dark:border-slate-800 transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-4 shadow-sm"
+                className="w-full bg-white hover:bg-slate-50 text-slate-700 font-semibold py-4 rounded-2xl border border-slate-100 transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-4 shadow-sm"
               >
                 <svg width="20" height="20" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
                   <path d="M0 0H10V10H0V0Z" fill="#f25022" />

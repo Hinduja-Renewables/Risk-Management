@@ -39,26 +39,21 @@ const AuditLogsPage = () => {
 
     return (
         <div className="space-y-6 animate-slide-in h-full flex flex-col">
-            <PageTitleBar title="Audit Logs" subtitle="Track all critical system operations and changes" />
+            <PageTitleBar title="Audit Logs" />
 
             <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden flex-1 flex flex-col">
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
-                    <div>
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Operational audit trail</h3>
-                        <p className="text-xs font-medium text-slate-500 mt-0.5">System-wide event monitoring</p>
-                    </div>
-                </div>
+
 
                 <div className="flex-1 overflow-y-auto overflow-x-auto min-h-[400px] h-[calc(100vh-280px)]">
                     <table className="w-full text-left border-separate border-spacing-0">
                         <thead>
-                            <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-xs font-bold tracking-tight">
-                                <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500 pl-5">Timestamp</th>
-                                <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500">User</th>
-                                <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500">Action</th>
-                                <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500">Module</th>
-                                <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500">Details</th>
-                                <th className="p-3 border-b border-slate-100 dark:border-slate-800 text-slate-500 pr-5">IP address</th>
+                            <tr className="text-xs font-bold tracking-tight text-slate-500">
+                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-5">Timestamp</th>
+                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">User</th>
+                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Action</th>
+                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Module</th>
+                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Details</th>
+                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pr-5">IP Address</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 dark:divide-slate-800">

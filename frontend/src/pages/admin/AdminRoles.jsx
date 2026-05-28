@@ -166,12 +166,6 @@ const AdminRoles = () => {
         <>
             <div className="flex-1 animate-slide-in flex flex-col min-h-0">
                 <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 shadow-sm rounded-md overflow-hidden min-h-0">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
-                        <div>
-                            <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">System access directory</h3>
-                            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1">Manage user provisioning and roles</p>
-                        </div>
-                    </div>
                     <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>
@@ -187,7 +181,7 @@ const AdminRoles = () => {
                                         "hover:bg-blue-50/50 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
                                         idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
                                     )}>
-                                        <td className="py-2 px-3 pl-5 font-bold text-slate-900 dark:text-slate-100">
+                                        <td className="py-2 px-3 pl-5 font-normal text-slate-700 dark:text-slate-200">
                                             <div className="flex items-center gap-2">
                                                 <div className="p-1.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md">
                                                     <Shield size={14} />

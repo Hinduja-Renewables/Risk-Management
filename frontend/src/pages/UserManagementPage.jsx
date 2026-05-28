@@ -144,27 +144,6 @@ const UserManagementPage = () => {
         <>
             <div className="flex-1 animate-slide-in flex flex-col min-h-0">
                 <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden min-h-0">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
-                        <div>
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System access directory</h3>
-                            <p className="text-sm font-medium text-slate-500 mt-1">Manage user provisioning and roles</p>
-                        </div>
-                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
-                            <button 
-                                onClick={() => setUsersView('table')}
-                                className={clsx("px-4 py-1.5 rounded-md transition-all text-xs font-bold", usersView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                            >
-                                Table
-                            </button>
-                            <button 
-                                onClick={() => setUsersView('viz')}
-                                className={clsx("px-4 py-1.5 rounded-md transition-all text-xs font-bold", usersView === 'viz' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
-                            >
-                                Chart
-                            </button>
-                        </div>
-                    </div>
-
                     {usersView === 'viz' ? (
                         <div className="flex-1 min-h-0 overflow-y-auto">
                             <UserDeptChart users={users} />
@@ -174,7 +153,8 @@ const UserManagementPage = () => {
                             <table className="w-full text-left text-base border-separate border-spacing-0">
                                  <thead>
                                     <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold text-xs tracking-tight">
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-4">User identity</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-4">Username</th>
+                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Email</th>
                                         <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Department</th>
                                         <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">System role</th>
                                         <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Projects</th>
@@ -189,16 +169,17 @@ const UserManagementPage = () => {
                                                     <div className="h-9 w-9 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold text-base shrink-0">
                                                         {profile.user?.username?.[0]?.toUpperCase()}
                                                     </div>
-                                                    <div className="space-y-0.5">
-                                                        <p className="font-bold text-slate-900 dark:text-slate-100 text-base capitalize leading-none">{profile.user?.username}</p>
-                                                        <p className="text-slate-400 font-medium flex items-center gap-1 text-sm mt-0.5">
-                                                            <Mail size={12} /> {profile.user?.email}
-                                                        </p>
-                                                    </div>
+                                                    <p className="font-bold text-slate-900 dark:text-slate-100 text-sm capitalize leading-none">{profile.user?.username}</p>
+                                                </div>
+                                            </td>
+                                            <td className="py-2 px-3 text-slate-700 dark:text-slate-300 font-normal text-sm">
+                                                <div className="flex items-center gap-1.5">
+                                                    <Mail size={12} className="text-slate-400 shrink-0" />
+                                                    {profile.user?.email}
                                                 </div>
                                             </td>
                                             <td className="py-2 px-3">
-                                                <div className="flex items-center gap-2 text-slate-600 font-bold text-sm">
+                                                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-normal text-sm">
                                                     <Briefcase size={12} className="text-slate-300" />
                                                     {profile.department_details?.name || 'N/A'}
                                                 </div>
@@ -264,14 +245,11 @@ const UserManagementPage = () => {
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
                     <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
-                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
+                        <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                                    {editingUser ? 'Update profile' : 'New user account'}
+                                    {editingUser ? 'Edit User' : 'Add User'}
                                 </h2>
-                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">
-                                    Configure system access and organizational mapping
-                                </p>
                             </div>
                             <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400"><X size={18} /></button>
                         </div>
@@ -351,7 +329,7 @@ const UserManagementPage = () => {
                             </div>
                             <div className="flex gap-3 pt-2">
                                 <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 shadow-blue-600/20">{editingUser ? 'Update access' : 'Provision user'}</button>
+                                <button type="submit" className="btn-primary flex-1 shadow-blue-600/20">{editingUser ? 'Edit User' : 'Add User'}</button>
                             </div>
                         </form>
                     </div>

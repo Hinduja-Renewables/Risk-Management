@@ -2,6 +2,7 @@ export const ROUTES = {
   LOGIN: '/login',
   DASHBOARD: '/dashboard',
   PROJECTS: '/projects',
+  ENTERPRISE_RISKS: '/enterprise-risks',
   PROJECT_CONFIG: '/admin/project-config',
   ADMIN_SETTINGS: '/admin/settings',
   MASTER_DATA: '/admin/master-data',
@@ -13,6 +14,7 @@ export const ROUTES = {
 export const APP_MENU = [
   { label: 'Dashboard', path: ROUTES.DASHBOARD, module: 'dashboard', icon: 'layout-dashboard' },
   { label: 'Projects', path: ROUTES.PROJECTS, module: 'projects', icon: 'zap' },
+  { label: 'Enterprise Risks', path: ROUTES.ENTERPRISE_RISKS, module: 'projects', icon: 'shield' },
   { label: 'Historical Repository', path: ROUTES.HISTORICAL_REPOSITORY, module: 'projects', icon: 'archive' },
   { label: 'Audit Logs', path: ROUTES.AUDIT_LOGS, module: 'audit_logs', icon: 'history' },
 ];

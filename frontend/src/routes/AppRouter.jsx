@@ -14,6 +14,7 @@ import MasterDataPage from "../pages/admin/MasterDataPage";
 import AuditLogsPage from "../pages/AuditLogsPage";
 import HistoricalRepositoryPage from "../pages/HistoricalRepositoryPage";
 import NotificationsPage from "../pages/NotificationsPage";
+import EnterpriseRisksPage from "../pages/EnterpriseRisksPage";
 
 const AppRouter = () => {
   const { isAuthenticated, canView } = useAuth();
@@ -31,6 +32,7 @@ const AppRouter = () => {
       >
         <Route path={ROUTES.DASHBOARD} element={<RiskDashboard />} />
         <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
+        <Route path={ROUTES.ENTERPRISE_RISKS} element={<EnterpriseRisksPage />} />
         <Route path={ROUTES.PROJECT_CONFIG} element={<ProjectConfigurationPage />} />
         <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
         <Route path={ROUTES.HISTORICAL_REPOSITORY} element={<HistoricalRepositoryPage />} />

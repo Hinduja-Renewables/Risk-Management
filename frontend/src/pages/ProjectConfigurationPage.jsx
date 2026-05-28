@@ -302,13 +302,11 @@ const ProjectConfigurationPage = () => {
                     className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-slide-in border border-slate-200 dark:border-slate-800"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {/* Modal Header */}
-                    <div className="px-8 py-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
+                    <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
                         <div>
                             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                                {editingProject ? 'Edit Project Configuration' : 'Add New Project Asset'}
+                                {editingProject ? 'Edit Project' : 'Add New Project'}
                             </h2>
-                            <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Asset metadata & oversight parameters</p>
                         </div>
                         <button 
                             onClick={() => setIsModalOpen(false)} 
@@ -520,13 +518,11 @@ const ProjectConfigurationPage = () => {
                     className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-visible animate-slide-in border border-slate-200 dark:border-slate-800"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {/* Modal Header */}
-                    <div className="px-8 py-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
+                    <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
                         <div>
                             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                                 Import Monthly Snapshot
                             </h2>
-                            <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Upload Excel workbook to import past records</p>
                         </div>
                         <button 
                             onClick={() => setIsImportModalOpen(false)} 
@@ -632,7 +628,6 @@ const ProjectConfigurationPage = () => {
             <div className="animate-slide-in space-y-6">
                 <PageTitleBar 
                     title="Project Configuration" 
-                    subtitle="Master data management for assets, operational status, and oversight schedules"
                     rightNode={
                         canSystemApprove() && (
                             <div className="flex gap-3">
@@ -647,7 +642,7 @@ const ProjectConfigurationPage = () => {
                     }
                 />
 
-                <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
+                <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none !overflow-visible">
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row gap-4 justify-between items-center bg-slate-50/30 dark:bg-slate-900/30">
                         <div className="relative w-full md:w-96">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -666,31 +661,31 @@ const ProjectConfigurationPage = () => {
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div className="w-full">
                         <table className="w-full text-left text-sm border-collapse">
                             <thead>
-                                <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-500 font-bold text-[11px]">
-                                    <th className="p-4 border-b border-slate-100 dark:border-slate-800 pl-6">Project details</th>
-                                    <th className="p-4 border-b border-slate-100 dark:border-slate-800">Current stage</th>
-                                    <th className="p-4 border-b border-slate-100 dark:border-slate-800">Op. status</th>
-                                    <th className="p-4 border-b border-slate-100 dark:border-slate-800">Tech & type</th>
-                                    <th className="p-4 border-b border-slate-100 dark:border-slate-800">Oversight dates</th>
-                                    <th className="p-4 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
+                                <tr className="text-slate-500 font-bold text-[11px]">
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800 pl-6">Project Details</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Current Stage</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Op. Status</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Tech & Type</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Oversight Dates</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
                                 </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                {filteredProjects.map((project, idx) => (
-                                    <tr 
-                                        key={project.id} 
-                                        className="hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors even:bg-slate-50/50 dark:even:bg-slate-800/20 group"
-                                    >
-                                        <td className="p-4 pl-6">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-100 dark:border-emerald-500/20 font-bold">
-                                                    {project.code.substring(0, 2)}
-                                                </div>
-                                                <div>
-                                                    <p className="font-bold text-slate-900 dark:text-slate-100">{project.name}</p>
+                             </thead>
+                             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
+                                 {filteredProjects.map((project, idx) => (
+                                     <tr 
+                                         key={project.id} 
+                                         className="hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors even:bg-slate-50/50 dark:even:bg-slate-800/20 group"
+                                     >
+                                         <td className="p-4 pl-6">
+                                             <div className="flex items-center gap-3">
+                                                 <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-100 dark:border-emerald-500/20 font-bold">
+                                                     {project.code.substring(0, 2)}
+                                                 </div>
+                                                 <div>
+                                                     <p className="font-bold !text-black dark:!text-white !mb-0">{project.name}</p>
                                                     <p className="text-[11px] font-mono text-slate-500 mt-0.5">{project.code} • {project.location || 'No Location'}</p>
                                                 </div>
                                             </div>

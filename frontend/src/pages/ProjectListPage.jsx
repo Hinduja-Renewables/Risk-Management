@@ -192,10 +192,9 @@ const ProjectListPage = () => {
                     className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                    <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                         <div>
-                            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Refine Project' : 'Initiate Project'}</h2>
-                            <p className="text-sm text-slate-500 mt-1">Configure asset details and tracking parameters</p>
+                            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Edit Project' : 'Add Project'}</h2>
                         </div>
                         <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
                     </div>
@@ -319,10 +318,9 @@ const ProjectListPage = () => {
                     onClick={(e) => e.stopPropagation()}
                     style={{ maxHeight: '85vh' }}
                 >
-                    <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                    <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                         <div>
                             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Configure Portfolio Export</h2>
-                            <p className="text-xs text-slate-400 mt-1">Select timeframe and custom projects to include in the workbook.</p>
                         </div>
                         <button onClick={() => setIsExportModalOpen(false)} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-350 transition"><X size={16} /></button>
                     </div>
@@ -473,7 +471,7 @@ const ProjectListPage = () => {
             <div className="animate-slide-in space-y-8">
                 <PageTitleBar 
                     title="Project Portfolio" 
-                    subtitle="Manage and monitor risk profiles across the entire asset portfolio"
+                    sticky
                     rightNode={
                         <div className="flex items-center gap-4">
                             <div className="relative w-64">

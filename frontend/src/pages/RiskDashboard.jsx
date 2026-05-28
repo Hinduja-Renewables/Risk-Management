@@ -4,10 +4,10 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { BarChart, Bar, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
+import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
 
 const ViewToggle = ({ view, onChange, showTrend = false }) => {
     return (
@@ -77,7 +77,7 @@ const PortfolioStackedBar = ({ data }) => {
                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                         <XAxis 
                             dataKey="name" 
-                            tick={{ fill: '#64748b', fontSize: 9, fontWeight: 700 }}
+                            tick={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }}
                             tickLine={false}
                             axisLine={{ stroke: '#e2e8f0' }}
                             interval={0}
@@ -86,7 +86,7 @@ const PortfolioStackedBar = ({ data }) => {
                             height={60}
                         />
                         <YAxis 
-                            tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                            tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
                             tickLine={false}
                             axisLine={false}
                         />
@@ -101,9 +101,15 @@ const PortfolioStackedBar = ({ data }) => {
                             }}
                         />
                         <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                        <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24} />
-                        <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={24} />
-                        <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24} />
+                        <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24}>
+                            <LabelList dataKey="Medium" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        </Bar>
+                        <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={24}>
+                            <LabelList dataKey="High" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        </Bar>
+                        <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24}>
+                            <LabelList dataKey="Critical" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        </Bar>
                     </BarChart>
                 </ResponsiveContainer>
             </div>
@@ -121,9 +127,9 @@ const PortfolioTable = ({ data }) => {
         <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Project Name</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Code</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Stage</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Technology</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
@@ -134,7 +140,7 @@ const PortfolioTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {sortedData.map((proj) => (
-                        <tr key={proj.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={proj.id} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                             <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate" title={proj.name}>
                                 <Link 
                                     to={`/projects/${proj.id}/risks`}
@@ -143,7 +149,26 @@ const PortfolioTable = ({ data }) => {
                                     {proj.name}
                                 </Link>
                             </td>
-                            <td className="py-3 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{proj.code}</td>
+                            <td className="py-3 px-4 text-center">
+                                <div className="inline-flex items-center justify-center">
+                                    {proj.trend === 'down' ? (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+                                            <TrendingDown size={12} strokeWidth={3} />
+                                            Decreasing
+                                        </span>
+                                    ) : proj.trend === 'up' ? (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 text-[11px] font-bold">
+                                            <TrendingUp size={12} strokeWidth={3} />
+                                            Increasing
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+                                            <Minus size={12} strokeWidth={3} />
+                                            No Change
+                                        </span>
+                                    )}
+                                </div>
+                            </td>
                             <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{proj.stage}</td>
                             <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">
                                 {proj.technology && proj.technology.toLowerCase().includes('hybrid') ? (
@@ -189,16 +214,16 @@ const PortfolioTrendChart = ({ data }) => {
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height={360}>
-                <LineChart data={enrichedData} margin={{ top: 20, right: 30, left: -10, bottom: 20 }}>
+                <ComposedChart data={enrichedData} margin={{ top: 30, right: 30, left: -10, bottom: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                     <XAxis 
                         dataKey="month" 
-                        tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
+                        tick={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }}
                         tickLine={false}
                         axisLine={{ stroke: '#e2e8f0' }}
                     />
                     <YAxis 
-                        tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
                         tickLine={false}
                         axisLine={false}
                     />
@@ -213,11 +238,31 @@ const PortfolioTrendChart = ({ data }) => {
                         }}
                     />
                     <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                    <Line type="monotone" dataKey="Critical" name="Critical" stroke="#ef4444" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                    <Line type="monotone" dataKey="High" name="High" stroke="#f97316" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                    <Line type="monotone" dataKey="Medium" name="Medium" stroke="#eab308" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                    <Line type="monotone" dataKey="Total" name="Total" stroke="#3b82f6" strokeWidth={4} dot={{ r: 5 }} activeDot={{ r: 7 }} />
-                </LineChart>
+                    
+                    {/* Stacked Bars for Medium, High, Critical */}
+                    <Bar dataKey="Medium" name="Medium" stackId="riskStack" fill="#eab308" maxBarSize={32}>
+                        <LabelList dataKey="Medium" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                    </Bar>
+                    <Bar dataKey="High" name="High" stackId="riskStack" fill="#f97316" maxBarSize={32}>
+                        <LabelList dataKey="High" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                    </Bar>
+                    <Bar dataKey="Critical" name="Critical" stackId="riskStack" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={32}>
+                        <LabelList dataKey="Critical" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                    </Bar>
+
+                    {/* Total Line on top of Stacked Bars */}
+                    <Line 
+                        type="monotone" 
+                        dataKey="Total" 
+                        name="Total" 
+                        stroke="#3b82f6" 
+                        strokeWidth={4} 
+                        dot={{ r: 6, fill: '#fff', stroke: '#3b82f6', strokeWidth: 3 }} 
+                        activeDot={{ r: 8 }}
+                    >
+                        <LabelList dataKey="Total" position="top" offset={12} style={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 800 }} />
+                    </Line>
+                </ComposedChart>
             </ResponsiveContainer>
         </div>
     );
@@ -230,7 +275,7 @@ const PortfolioTrendTable = ({ data }) => {
         <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Month</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
@@ -242,7 +287,7 @@ const PortfolioTrendTable = ({ data }) => {
                     {data.map((row, idx) => {
                         const total = row.Critical + row.High + row.Medium;
                         return (
-                            <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                            <tr key={idx} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                                 <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">{row.month}</td>
                                 <td className="py-3.5 px-4 text-center font-bold text-rose-600 dark:text-rose-450">{row.Critical}</td>
                                 <td className="py-3.5 px-4 text-center font-bold text-orange-500 dark:text-orange-450">{row.High}</td>
@@ -280,6 +325,28 @@ const RiskDonutChartTooltip = ({ active, payload }) => {
     return null;
 };
 
+const renderCustomizedPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, value }) => {
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+    if (value === 0) return null;
+
+    return (
+        <text 
+            x={x} 
+            y={y} 
+            fill="#ffffff" 
+            textAnchor="middle" 
+            dominantBaseline="central"
+            style={{ fontSize: '12px', fontWeight: 900 }}
+        >
+            {value}
+        </text>
+    );
+};
+
 const RiskDonutChart = ({ data, onSliceClick }) => {
     if (!data || data.length === 0) return null;
 
@@ -298,6 +365,8 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
                         outerRadius={115}
                         paddingAngle={8}
                         dataKey="value"
+                        label={renderCustomizedPieLabel}
+                        labelLine={false}
                         animationBegin={0}
                         animationDuration={1500}
                     >
@@ -350,7 +419,7 @@ const CategoryIntensityChart = ({ data }) => {
                     <YAxis 
                         dataKey="name" 
                         type="category" 
-                        tick={{ fill: '#475569', fontSize: 11, fontWeight: 700 }}
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 700 }}
                         tickLine={false}
                         axisLine={false}
                         width={140}
@@ -365,6 +434,7 @@ const CategoryIntensityChart = ({ data }) => {
                         }}
                     />
                     <Bar dataKey="Score" radius={[0, 6, 6, 0]} maxBarSize={28}>
+                        <LabelList dataKey="Score" position="right" offset={8} formatter={(v) => v.toFixed(1)} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
                         {chartData.map((entry, index) => {
                             const val = entry.Score;
                             let color = '#10b981'; // Green (< 2.0)
@@ -387,7 +457,7 @@ const CategoryIntensityTable = ({ data }) => {
         <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Intensity Level</th>
@@ -396,7 +466,7 @@ const CategoryIntensityTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {data.map((cat, index) => (
-                        <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                             <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat.name}</td>
                             <td className="py-4 px-4 text-center text-slate-600 dark:text-slate-400 font-bold">{cat.exposed_projects}</td>
                             <td className="py-4 px-4 text-center font-bold">
@@ -424,66 +494,326 @@ const CategoryIntensityTable = ({ data }) => {
 const DeptHistoricalChart = ({ data }) => {
     if (!data || data.length === 0) return null;
 
-    const allDepts = Object.keys(data[0]).filter(k => k !== 'month');
-    const deptAverages = allDepts.map(name => {
-        const scores = data.map(point => point[name]).filter(s => s !== undefined);
-        return { name, avg: scores.reduce((a, b) => a + b, 0) / scores.length };
-    }).sort((a, b) => b.avg - a.avg);
+    // Extract all unique departments (all keys except 'month' from all data objects)
+    const allDepts = Array.from(new Set(
+        data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
+    )).sort();
 
-    const topDepts = deptAverages.map(d => d.name);
-    const colors = [
-        '#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#6366f1', '#ec4899', '#8b5cf6',
-        '#14b8a6', '#f43f5e', '#a855f7', '#06b6d4', '#eab308', '#0d9488', '#ea580c'
-    ];
+    // Get the list of all months
+    const allMonths = data.map(point => point.month); // e.g. ["Apr 2026", "May 2026"]
+
+    // Transform data to group by department
+    const transformedData = allDepts.map(dept => {
+        const row = { department: dept };
+        allMonths.forEach(m => {
+            const monthPoint = data.find(p => p.month === m);
+            row[m] = monthPoint ? monthPoint[dept] : 0;
+        });
+        return row;
+    });
+
+    const monthColors = {
+        "Apr 2026": "url(#colorApr)", // Premium purple-to-indigo gradient
+        "May 2026": "url(#colorMay)", // Warm sunset orange-to-red gradient
+    };
+    
+    const lineColors = {
+        "Apr 2026": "#8b5cf6", // Indigo/Purple line
+        "May 2026": "#f97316", // Warm Orange/Red line
+    };
+
+    const fallbackColors = ["#3b82f6", "#ef4444", "#f59e0b", "#10b981"];
 
     return (
-        <div className="flex-1 min-h-[450px] w-full px-4 py-6 overflow-x-auto scrollbar-thin scrollbar-thumb-slate-200">
-            <div style={{ minWidth: `${Math.max(900, data.length * topDepts.length * 20)}px`, height: '420px' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 50 }} barCategoryGap="20%" barGap={2}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                        <XAxis
-                            dataKey="month"
-                            tick={{ fill: '#475569', fontSize: 12, fontWeight: 700 }}
-                            tickLine={false}
-                            axisLine={{ stroke: '#e2e8f0' }}
+        <div className="flex-1 min-h-[450px] w-full px-4 py-6">
+            <ResponsiveContainer width="100%" height={380}>
+                <ComposedChart data={transformedData} margin={{ top: 20, right: 30, left: -10, bottom: 20 }} barCategoryGap="25%" barGap={6}>
+                    <defs>
+                        <linearGradient id="colorApr" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#a855f7" stopOpacity={0.95}/>
+                            <stop offset="100%" stopColor="#6366f1" stopOpacity={0.65}/>
+                        </linearGradient>
+                        <linearGradient id="colorMay" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95}/>
+                            <stop offset="100%" stopColor="#ef4444" stopOpacity={0.85}/>
+                        </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis
+                        dataKey="department"
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#e2e8f0' }}
+                    />
+                    <YAxis
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={false}
+                        domain={[0, 'auto']}
+                    />
+                    <Tooltip
+                        contentStyle={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.98)',
+                            border: 'none',
+                            borderRadius: '16px',
+                            boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            padding: '12px 16px',
+                        }}
+                        cursor={{ fill: 'rgba(99, 102, 241, 0.03)' }}
+                    />
+                    <Legend
+                        verticalAlign="top"
+                        align="right"
+                        wrapperStyle={{ paddingBottom: '25px' }}
+                        content={(props) => {
+                            const { payload } = props;
+                            if (!payload) return null;
+                            const uniquePayload = payload.filter(
+                                (entry, index, self) =>
+                                    index === self.findIndex((t) => t.value === entry.value)
+                            );
+                            const displayColors = {
+                                "Apr 2026": "#8b5cf6",
+                                "May 2026": "#f97316"
+                            };
+                            return (
+                                <div className="flex justify-end gap-6 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                    {uniquePayload.map((entry, index) => (
+                                        <div key={index} className="flex items-center gap-2">
+                                            <span 
+                                                className="w-3 h-3 rounded-full inline-block" 
+                                                style={{ 
+                                                    backgroundColor: displayColors[entry.value] || entry.color 
+                                                }} 
+                                            />
+                                            <span>{entry.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        }}
+                    />
+                    {allMonths.map((month, idx) => (
+                        <Bar
+                            key={`bar-${month}`}
+                            dataKey={month}
+                            fill={monthColors[month] || fallbackColors[idx % fallbackColors.length]}
+                            radius={[6, 6, 0, 0]}
+                            maxBarSize={28}
+                            animationDuration={1500}
+                        >
+                            <LabelList dataKey={month} position="top" offset={6} formatter={(v) => v > 0 ? v.toFixed(1) : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />
+                        </Bar>
+                    ))}
+                    {allMonths.map((month, idx) => (
+                        <Line
+                            key={`line-${month}`}
+                            type="monotone"
+                            dataKey={month}
+                            stroke={lineColors[month] || fallbackColors[idx % fallbackColors.length]}
+                            strokeWidth={3}
+                            dot={{ r: 4, fill: '#fff', stroke: lineColors[month] || fallbackColors[idx % fallbackColors.length], strokeWidth: 2 }}
+                            activeDot={{ r: 6 }}
+                            legendType="none"
+                            animationDuration={1500}
                         />
-                        <YAxis
-                            tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 600 }}
-                            tickLine={false}
-                            axisLine={false}
-                            domain={[0, 'auto']}
+                    ))}
+                </ComposedChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
+const CategoryHistoricalChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    // Extract all unique categories (all keys except 'month' from all data objects)
+    const allCats = Array.from(new Set(
+        data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
+    )).sort();
+
+    // Get the list of all months
+    const allMonths = data.map(point => point.month); // e.g. ["Apr 2026", "May 2026"]
+
+    // Transform data to group by category
+    const transformedData = allCats.map(cat => {
+        const row = { category: cat };
+        allMonths.forEach(m => {
+            const monthPoint = data.find(p => p.month === m);
+            row[m] = monthPoint ? monthPoint[cat] : 0;
+        });
+        return row;
+    });
+
+    const monthColors = {
+        "Apr 2026": "url(#colorAprCat)", // Premium purple-to-indigo gradient
+        "May 2026": "url(#colorMayCat)", // Warm sunset orange-to-red gradient
+    };
+    
+    const lineColors = {
+        "Apr 2026": "#8b5cf6", // Indigo/Purple line
+        "May 2026": "#f97316", // Warm Orange/Red line
+    };
+
+    const fallbackColors = ["#3b82f6", "#ef4444", "#f59e0b", "#10b981"];
+
+    return (
+        <div className="flex-1 min-h-[450px] w-full px-4 py-6">
+            <ResponsiveContainer width="100%" height={380}>
+                <ComposedChart data={transformedData} margin={{ top: 20, right: 30, left: -10, bottom: 20 }} barCategoryGap="25%" barGap={6}>
+                    <defs>
+                        <linearGradient id="colorAprCat" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#a855f7" stopOpacity={0.95}/>
+                            <stop offset="100%" stopColor="#6366f1" stopOpacity={0.65}/>
+                        </linearGradient>
+                        <linearGradient id="colorMayCat" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95}/>
+                            <stop offset="100%" stopColor="#ef4444" stopOpacity={0.85}/>
+                        </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis
+                        dataKey="category"
+                        tick={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={{ stroke: '#e2e8f0' }}
+                    />
+                    <YAxis
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
+                        tickLine={false}
+                        axisLine={false}
+                        domain={[0, 'auto']}
+                    />
+                    <Tooltip
+                        contentStyle={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.98)',
+                            border: 'none',
+                            borderRadius: '16px',
+                            boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            padding: '12px 16px',
+                        }}
+                        cursor={{ fill: 'rgba(99, 102, 241, 0.03)' }}
+                    />
+                    <Legend
+                        verticalAlign="top"
+                        align="right"
+                        wrapperStyle={{ paddingBottom: '25px' }}
+                        content={(props) => {
+                            const { payload } = props;
+                            if (!payload) return null;
+                            const uniquePayload = payload.filter(
+                                (entry, index, self) =>
+                                    index === self.findIndex((t) => t.value === entry.value)
+                            );
+                            const displayColors = {
+                                "Apr 2026": "#8b5cf6",
+                                "May 2026": "#f97316"
+                            };
+                            return (
+                                <div className="flex justify-end gap-6 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                    {uniquePayload.map((entry, index) => (
+                                        <div key={index} className="flex items-center gap-2">
+                                            <span 
+                                                className="w-3 h-3 rounded-full inline-block" 
+                                                style={{ 
+                                                    backgroundColor: displayColors[entry.value] || entry.color 
+                                                }} 
+                                            />
+                                            <span>{entry.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        }}
+                    />
+                    {allMonths.map((month, idx) => (
+                        <Bar
+                            key={`bar-${month}`}
+                            dataKey={month}
+                            fill={monthColors[month] || fallbackColors[idx % fallbackColors.length]}
+                            radius={[6, 6, 0, 0]}
+                            maxBarSize={28}
+                            animationDuration={1500}
+                        >
+                            <LabelList dataKey={month} position="top" offset={6} formatter={(v) => v > 0 ? v.toFixed(1) : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />
+                        </Bar>
+                    ))}
+                    {allMonths.map((month, idx) => (
+                        <Line
+                            key={`line-${month}`}
+                            type="monotone"
+                            dataKey={month}
+                            stroke={lineColors[month] || fallbackColors[idx % fallbackColors.length]}
+                            strokeWidth={3}
+                            dot={{ r: 4, fill: '#fff', stroke: lineColors[month] || fallbackColors[idx % fallbackColors.length], strokeWidth: 2 }}
+                            activeDot={{ r: 6 }}
+                            legendType="none"
+                            animationDuration={1500}
                         />
-                        <Tooltip
-                            contentStyle={{
-                                backgroundColor: '#ffffff',
-                                border: '1px solid #f1f5f9',
-                                borderRadius: '12px',
-                                boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                                fontSize: '12px',
-                                fontWeight: 700
-                            }}
-                            cursor={{ fill: 'rgba(148,163,184,0.08)' }}
-                        />
-                        <Legend
-                            verticalAlign="bottom"
-                            align="center"
-                            iconType="square"
-                            wrapperStyle={{ paddingTop: '24px', fontSize: '11px', fontWeight: 600 }}
-                        />
-                        {topDepts.map((name, idx) => (
-                            <Bar
-                                key={name}
-                                dataKey={name}
-                                fill={colors[idx % colors.length]}
-                                radius={[3, 3, 0, 0]}
-                                maxBarSize={22}
-                                animationDuration={1200}
-                            />
-                        ))}
-                    </BarChart>
-                </ResponsiveContainer>
-            </div>
+                    ))}
+                </ComposedChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
+const CategoryTrendTable = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    // Extract all category names (all keys except 'month')
+    const allCats = Array.from(new Set(
+        data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
+    )).sort();
+
+    const aprData = data.find(p => p.month === 'Apr 2026') || {};
+    const mayData = data.find(p => p.month === 'May 2026') || {};
+
+    return (
+        <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Apr 2026</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">May 2026</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
+                    {allCats.map((cat, index) => {
+                        const aprScore = aprData[cat] || 0;
+                        const mayScore = mayData[cat] || 0;
+                        const diff = mayScore - aprScore;
+                        
+                        let trendLabel = 'Stable';
+                        let trendColor = 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400';
+                        if (diff > 0.05) {
+                            trendLabel = 'Increasing';
+                            trendColor = 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-450';
+                        } else if (diff < -0.05) {
+                            trendLabel = 'Decreasing';
+                            trendColor = 'border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400';
+                        }
+
+                        return (
+                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
+                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat}</td>
+                                <td className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{aprScore > 0 ? aprScore.toFixed(2) : '-'}</td>
+                                <td className="py-4 px-4 text-center font-black text-slate-800 dark:text-slate-200">{mayScore > 0 ? mayScore.toFixed(2) : '-'}</td>
+                                <td className="py-4 px-4 text-center">
+                                    <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColor)}>
+                                        {trendLabel}
+                                    </span>
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
         </div>
     );
 };
@@ -500,10 +830,10 @@ const DeptHistoricalTable = ({ data }) => {
     )).sort();
 
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
+        <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 dark:text-slate-500 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
                         {months.map(m => (
                             <th key={m} className="py-3 px-4 text-right bg-white dark:bg-slate-900">{m}</th>
@@ -512,7 +842,7 @@ const DeptHistoricalTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {allDepts.map((dept, index) => (
-                        <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                             <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
                             {months.map(m => {
                                 const score = data.find(p => p.month === m)?.[dept];
@@ -571,6 +901,8 @@ const ProjectStageChart = ({ data }) => {
                         outerRadius={115}
                         paddingAngle={8}
                         dataKey="value"
+                        label={renderCustomizedPieLabel}
+                        labelLine={false}
                         animationBegin={0}
                         animationDuration={1500}
                     >
@@ -611,7 +943,7 @@ const ProjectCapacityChart = ({ data }) => {
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                     <XAxis 
                         dataKey="name" 
-                        tick={{ fill: '#475569', fontSize: 11, fontWeight: 700 }}
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 700 }}
                         tickLine={false}
                         axisLine={{ stroke: '#e2e8f0' }}
                         interval={0}
@@ -620,7 +952,7 @@ const ProjectCapacityChart = ({ data }) => {
                         height={60}
                     />
                     <YAxis 
-                        tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                        tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
                         tickLine={false}
                         axisLine={false}
                     />
@@ -635,6 +967,7 @@ const ProjectCapacityChart = ({ data }) => {
                         }}
                     />
                     <Bar dataKey="capacity" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={25}>
+                        <LabelList dataKey="capacity" position="top" offset={6} formatter={(v) => v > 0 ? v : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />
                         {chartData.map((entry, index) => {
                             const colors = ['#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a'];
                             return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
@@ -646,22 +979,47 @@ const ProjectCapacityChart = ({ data }) => {
     );
 };
 
-const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) => {
+    const [showTooltip, setShowTooltip] = useState(false);
+    const [isDark, setIsDark] = useState(false);
+
+    useEffect(() => {
+        const checkDarkMode = () => {
+            setIsDark(document.documentElement.classList.contains('dark'));
+        };
+        checkDarkMode();
+        const observer = new MutationObserver(checkDarkMode);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
+
     const themes = {
-      rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400' },
-      emerald: { bg: 'bg-[#f0fdf4] dark:bg-emerald-500/10', icon: 'text-[#10b981] dark:text-emerald-400' },
-      blue: { bg: 'bg-[#eff6ff] dark:bg-blue-500/10', icon: 'text-[#3b82f6] dark:text-blue-400' },
-      amber: { bg: 'bg-[#fffbeb] dark:bg-amber-500/10', icon: 'text-[#f59e0b] dark:text-amber-400' },
-      indigo: { bg: 'bg-[#eef2ff] dark:bg-indigo-500/10', icon: 'text-[#6366f1] dark:text-indigo-400' },
+      rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400', border: 'border-rose-100 dark:border-rose-950/30' },
+      emerald: { bg: 'bg-[#f0fdf4] dark:bg-emerald-500/10', icon: 'text-[#10b981] dark:text-emerald-400', border: 'border-emerald-100 dark:border-emerald-950/30' },
+      blue: { bg: 'bg-[#eff6ff] dark:bg-blue-500/10', icon: 'text-[#3b82f6] dark:text-blue-400', border: 'border-blue-100 dark:border-blue-950/30' },
+      amber: { bg: 'bg-[#fffbeb] dark:bg-amber-500/10', icon: 'text-[#f59e0b] dark:text-amber-400', border: 'border-amber-100 dark:border-amber-950/30' },
+      indigo: { bg: 'bg-[#eef2ff] dark:bg-indigo-500/10', icon: 'text-[#6366f1] dark:text-indigo-400', border: 'border-indigo-100 dark:border-indigo-950/30' },
     };
     const style = themes[theme] || themes.rose;
   
     return (
-      <div className="bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[120px] relative transition-all duration-300 hover:shadow-md">
+      <div 
+        className="bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[120px] relative transition-all duration-300 hover:shadow-md overflow-hidden"
+      >
         <div className="flex justify-between items-start mb-1">
-          <h4 className="text-[13px] font-bold text-[#64748b] pt-1">
-            {label}
-          </h4>
+          <div className="flex items-center gap-1.5 pt-1">
+            <h4 className="text-[13px] font-bold text-[#64748b]">
+              {label}
+            </h4>
+            <span 
+              onMouseEnter={() => setShowTooltip(true)}
+              onMouseLeave={() => setShowTooltip(false)}
+              className="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-help"
+              title="Hover for source provenance details"
+            >
+              i
+            </span>
+          </div>
           {Icon && (
             <div className={clsx("p-2.5 rounded-[12px]", style.bg, style.icon)}>
               <Icon size={18} strokeWidth={2.5} />
@@ -670,7 +1028,10 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
         </div>
         
         <div className="mt-auto">
-          <p className="text-[32px] font-bold text-[#1e293b] dark:text-white leading-none mb-1">
+          <p className={clsx(
+            "font-bold text-[#1e293b] dark:text-white leading-none mb-1",
+            typeof value === 'string' && value.length > 8 ? "text-[22px]" : "text-[32px]"
+          )}>
             {value}
           </p>
           {sub && (
@@ -679,9 +1040,90 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose' }) => {
             </p>
           )}
         </div>
+
+        {/* Hover Provenance Overlay Tooltip */}
+        {showTooltip && dataSource && (
+          <div 
+            className="absolute inset-0 rounded-[20px] p-4 z-20 flex flex-col justify-center animate-fade-in backdrop-blur-[1px] border shadow-xl pointer-events-none"
+            style={{ 
+              backgroundColor: isDark ? '#1e293b' : '#ffffff',
+              borderColor: isDark ? '#334155' : '#f1f5f9'
+            }}
+          >
+            <h5 
+              className="text-[10px] font-extrabold tracking-wider uppercase mb-1 flex items-center gap-1"
+              style={{ color: isDark ? '#94a3b8' : '#64748b' }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-ping" />
+              Source Details
+            </h5>
+            <p 
+              className="text-[11px] font-bold leading-normal"
+              style={{ color: isDark ? '#f8fafc' : '#1e293b' }}
+            >
+              {dataSource}
+            </p>
+          </div>
+        )}
       </div>
     );
-  };
+};
+
+const DeptTrendTable = ({ data }) => {
+    if (!data || data.length === 0) return null;
+
+    const allDepts = Array.from(new Set(
+        data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
+    )).sort();
+
+    const aprData = data.find(p => p.month === 'Apr 2026') || {};
+    const mayData = data.find(p => p.month === 'May 2026') || {};
+
+    return (
+        <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
+                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Apr 2026</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">May 2026</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
+                    {allDepts.map((dept, index) => {
+                        const aprScore = aprData[dept] || 0;
+                        const mayScore = mayData[dept] || 0;
+                        const diff = mayScore - aprScore;
+                        
+                        let trendLabel = 'Stable';
+                        let trendColor = 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400';
+                        if (diff > 0.05) {
+                            trendLabel = 'Increasing';
+                            trendColor = 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-450';
+                        } else if (diff < -0.05) {
+                            trendLabel = 'Decreasing';
+                            trendColor = 'border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400';
+                        }
+
+                        return (
+                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
+                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
+                                <td className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{aprScore > 0 ? aprScore.toFixed(2) : '-'}</td>
+                                <td className="py-4 px-4 text-center font-black text-slate-800 dark:text-slate-200">{mayScore > 0 ? mayScore.toFixed(2) : '-'}</td>
+                                <td className="py-4 px-4 text-center">
+                                    <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColor)}>
+                                        {trendLabel}
+                                    </span>
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </div>
+    );
+};
 
 const RiskDashboard = () => {
     const [loading, setLoading] = useState(true);
@@ -692,6 +1134,29 @@ const RiskDashboard = () => {
     const [categoryView, setCategoryView] = useState('table');
     const [deptView, setDeptView] = useState('table');
     const [activeModalRating, setActiveModalRating] = useState(null);
+
+    const getStageCapacity = (stageName) => {
+        if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
+        const stageProjects = data.portfolio_summary.filter(p => p.stage === stageName);
+        const sum = stageProjects.reduce((acc, proj) => {
+            const capItem = data.project_capacities.find(c => c.name === proj.code);
+            return acc + (capItem ? capItem.capacity : 0);
+        }, 0);
+        return Math.round(sum);
+    };
+
+    const getWeightedAverageScore = () => {
+        if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
+        let totalWeightedScore = 0;
+        let totalCapacity = 0;
+        data.portfolio_summary.forEach(p => {
+            const capItem = data.project_capacities.find(c => c.name === p.code);
+            const capacity = capItem ? capItem.capacity : 0;
+            totalWeightedScore += p.avg_score * capacity;
+            totalCapacity += capacity;
+        });
+        return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : 0;
+    };
 
     useEffect(() => {
         axios.get('/api/dashboard/')
@@ -746,7 +1211,6 @@ const RiskDashboard = () => {
         <div className="space-y-6 animate-slide-in flex flex-col h-full pb-8">
             <PageTitleBar 
                 title="Enterprise Risk Insights" 
-                subtitle="Visual analysis of portfolio-wide risk distribution and historical trends" 
             />
 
             {/* Compact KPI Row */}
@@ -757,6 +1221,7 @@ const RiskDashboard = () => {
                     sub="Requires Mitigation"
                     icon={ShieldAlert}
                     theme="rose"
+                    dataSource="Pulled from active RiskEntry models where project average score is >= 3.5. Calculated dynamically in-memory based on real-time parameters."
                 />
                 <KpiCard 
                     label="Operational Risks" 
@@ -764,54 +1229,59 @@ const RiskDashboard = () => {
                     sub="Total High Impact"
                     icon={Zap}
                     theme="amber"
+                    dataSource="Sum of critical (>= 3.5) and high (>= 2.8) priority RiskEntry counts aggregated across all assigned projects."
                 />
                 <KpiCard 
-                    label="Monitored Items" 
-                    value={data.portfolio_summary.length}
-                    sub="Active Registers"
-                    icon={Layers}
+                    label="Active Users" 
+                    value={data.active_users_count || 0}
+                    sub="System Directory"
+                    icon={Users}
                     theme="indigo"
+                    dataSource="Total count of active user accounts registered in the database directory (excluding disabled profiles)."
                 />
                 <KpiCard 
                     label="Avg Portfolio Score" 
-                    value={data.portfolio_summary.length > 0 
-                        ? (data.portfolio_summary.reduce((acc, p) => acc + p.avg_score, 0) / data.portfolio_summary.length).toFixed(1) 
-                        : 0}
-                    sub="Systemic Average"
+                    value={getWeightedAverageScore()}
+                    sub="Weighted Average"
                     icon={TrendingUp}
                     theme="emerald"
+                    dataSource="Weighted average of project risk scores (L * I * W / 5 per entry), where each project's average score is weighted by its registered capacity in MWp."
                 />
             </div>
 
             {/* Projects & Capacity KPI Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard 
-                    label="Total Capacity" 
-                    value={`${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
-                    sub="Cumulative Capacity"
+                    label="Total Projects" 
+                    value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
+                    sub="Capacity total"
                     icon={Zap}
                     theme="emerald"
+                    dataSource="Total registered projects along with cumulative registered capacity summed across all development stages."
                 />
                 <KpiCard 
                     label="Pipeline Projects" 
-                    value={data.project_stages.find(s => s.name === 'Pipeline')?.value || 0}
+                    value={`${data.project_stages.find(s => s.name === 'Pipeline')?.value || 0} | ${getStageCapacity('Pipeline').toLocaleString()} MWp`}
                     sub="In Development"
                     icon={Layers}
                     theme="blue"
+                    dataSource="Aggregated count of active Project records whose current stage is set to 'Pipeline' inside the database."
                 />
                 <KpiCard 
                     label="Under Construction" 
-                    value={data.project_stages.find(s => s.name === 'Under Construction')?.value || 0}
+                    value={`${data.project_stages.find(s => s.name === 'Under Construction')?.value || 0} | ${getStageCapacity('Under Construction').toLocaleString()} MWp`}
                     sub="Actively being built"
                     icon={TrendingUp}
                     theme="amber"
+                    dataSource="Aggregated count of active Project records whose current stage is set to 'Under Construction'."
                 />
                 <KpiCard 
                     label="Operational Projects" 
-                    value={data.project_stages.find(s => s.name === 'Operational')?.value || 0}
+                    value={`${data.project_stages.find(s => s.name === 'Operational')?.value || 0} | ${getStageCapacity('Operational').toLocaleString()} MWp`}
                     sub="Fully Commissioned"
                     icon={ShieldAlert}
                     theme="indigo"
+                    dataSource="Aggregated count of active Project records whose current stage is set to 'Operational'."
                 />
             </div>
 
@@ -821,8 +1291,7 @@ const RiskDashboard = () => {
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
                     title={
                         <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Portfolio risk concentration</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">All active projects by risk score</p>
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Portfolio Risk Concentration</h3>
                         </div>
                     }
                     rightNode={
@@ -850,8 +1319,7 @@ const RiskDashboard = () => {
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
                     title={
                         <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-wide risk profile</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">Overall distribution of risk ratings</p>
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>
                         </div>
                     }
                 >
@@ -865,14 +1333,18 @@ const RiskDashboard = () => {
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[550px]"
                     title={
                         <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category intensity map</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">Average risk score by taxonomy category</p>
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Intensity Map</h3>
                         </div>
                     }
-                    rightNode={<ViewToggle view={categoryView} onChange={setCategoryView} />}
+                    rightNode={<ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />}
                 >
                     {categoryView === 'graph' ? (
                         <CategoryIntensityChart data={data.category_intensity} />
+                    ) : categoryView === 'trend' ? (
+                        <div className="flex flex-col gap-6 w-full">
+                            <CategoryHistoricalChart data={data.category_historical} />
+                            <CategoryTrendTable data={data.category_historical} />
+                        </div>
                     ) : (
                         <CategoryIntensityTable data={data.category_intensity} />
                     )}
@@ -882,17 +1354,20 @@ const RiskDashboard = () => {
             {/* Department Level Risks Curve */}
             <div className="grid grid-cols-1 gap-8">
                 <SectionCard 
-                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[600px]"
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo"
                     title={
                         <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department Historical Performance</h3>
                         </div>
                     }
-                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
+                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />}
                 >
                     {deptView === 'graph' ? (
                         <DeptHistoricalChart data={data.department_historical} />
+                    ) : deptView === 'trend' ? (
+                        <div className="flex flex-col gap-6 w-full">
+                            <DeptTrendTable data={data.department_historical} />
+                        </div>
                     ) : (
                         <DeptHistoricalTable data={data.department_historical} />
                     )}
@@ -902,14 +1377,13 @@ const RiskDashboard = () => {
             {/* Rating Category Popup Modal */}
             {activeModalRating && createPortal(
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-8 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
-                        <div className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                     <span className="h-3.5 w-3.5 rounded-full animate-pulse" style={{ backgroundColor: activeModalRating === 'Critical' ? '#ef4444' : activeModalRating === 'High' ? '#f97316' : '#eab308' }} />
                                     {activeModalRating} Priority Risks
                                 </h3>
-                                <p className="text-xs font-bold text-slate-400 mt-1">Listing all active risks in this category</p>
                             </div>
                             <button 
                                 onClick={() => setActiveModalRating(null)}

@@ -11,7 +11,7 @@ const initialsFromName = (name = '') =>
     .map((part) => part[0]?.toUpperCase())
     .join('');
 
-const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMode = () => {} }) => {
+const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMode = () => { } }) => {
   const { user, logout, refreshUser } = useAuth();
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwords, setPasswords] = useState({ old: '', new: '', confirm: '' });
@@ -63,7 +63,7 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
 
   if (!isOpen) return null;
 
-  const displayName = user?.user?.first_name 
+  const displayName = user?.user?.first_name
     ? `${user.user.first_name} ${user.user.last_name}`
     : user?.user?.username || 'User';
 
@@ -73,9 +73,9 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
         <div className="flex items-start gap-3">
           <div className="relative group cursor-pointer">
             {user?.profile_picture ? (
-              <img 
-                src={user.profile_picture} 
-                alt="Profile" 
+              <img
+                src={user.profile_picture}
+                alt="Profile"
                 className="h-12 w-12 rounded-full object-cover"
               />
             ) : (
@@ -117,7 +117,7 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
               {darkMode ? <SunMedium size={16} /> : <Moon size={16} />}
             </span>
             <span className="flex-1 text-[12px] font-bold text-slate-700 dark:text-slate-300">
-              {darkMode ? 'Light Mode' : 'Night Mode'}
+              {darkMode ? 'Light Mode' : 'Dark Mode'}
             </span>
           </button>
 

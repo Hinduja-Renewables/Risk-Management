@@ -209,9 +209,9 @@ const DataTable = ({
   return (
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       {/* Table Header Controls */}
-      <div className="flex items-center justify-between px-1 shrink-0">
-        <div className="relative w-64">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={14} />
+      <div className="flex items-center justify-between px-3 py-2 bg-slate-50/50 dark:bg-slate-800/20 border border-slate-100 dark:border-slate-850 rounded-xl mb-1 shrink-0 gap-4">
+        <div className="relative w-64 flex items-center">
+          <Search className="absolute left-2.5 text-slate-400 dark:text-slate-500" size={14} />
           <input
             type="text"
             placeholder="Search all columns..."
@@ -220,17 +220,17 @@ const DataTable = ({
             onChange={(e) => setGlobalSearch(e.target.value)}
           />
         </div>
-        <div className="text-[12px] text-enterprise-muted">
+        <div className="text-[12px] text-enterprise-muted font-bold">
           Showing {filteredRows.length} of {rows.length} records
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto min-h-0 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="flex-1 overflow-visible min-h-0 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full border-separate border-spacing-0">
-          <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800">
+          <thead className="bg-slate-50 dark:bg-slate-800">
             <tr>
               {selectable ? (
-                <th className="border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left">
+                <th className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left">
                   <input
                     type="checkbox"
                     checked={isAllSelected}
@@ -242,7 +242,7 @@ const DataTable = ({
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className="group border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left text-[12px] font-semibold text-slate-500 dark:text-slate-400"
+                  className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 group border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left text-[12px] font-semibold text-slate-500 dark:text-slate-400"
                 >
                   <div className="relative flex items-center gap-1.5">
                     <button
