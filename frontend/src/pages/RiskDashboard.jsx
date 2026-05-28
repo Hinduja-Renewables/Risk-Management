@@ -4,7 +4,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
@@ -1127,8 +1127,10 @@ const DeptTrendTable = ({ data }) => {
 
 const RiskDashboard = () => {
     const [loading, setLoading] = useState(true);
+    const [isFetching, setIsFetching] = useState(false);
     const [error, setError] = useState(null);
     const [data, setData] = useState(null);
+    const [minScore, setMinScore] = useState('');
 
     const [portfolioView, setPortfolioView] = useState('table');
     const [categoryView, setCategoryView] = useState('table');
@@ -1159,19 +1161,27 @@ const RiskDashboard = () => {
     };
 
     useEffect(() => {
-        axios.get('/api/dashboard/')
+        if (!data) {
+            setLoading(true);
+        } else {
+            setIsFetching(true);
+        }
+        const url = minScore ? `/api/dashboard/?min_score=${minScore}` : '/api/dashboard/';
+        axios.get(url)
             .then(res => {
                 setData(res.data);
                 setLoading(false);
+                setIsFetching(false);
             })
             .catch(err => {
                 console.error("Failed to fetch dashboard data", err);
                 setError(err.message || "Failed to connect to risk server");
                 setLoading(false);
+                setIsFetching(false);
             });
-    }, []);
+    }, [minScore]);
 
-    if (loading) return (
+    if (loading && !data) return (
         <div className="p-8 space-y-6">
             <Skeleton className="h-10 w-1/4 mb-4" />
             <div className="grid grid-cols-4 gap-4 mb-6">
@@ -1208,9 +1218,33 @@ const RiskDashboard = () => {
     if (!data) return null;
 
     return (
-        <div className="space-y-6 animate-slide-in flex flex-col h-full pb-8">
+        <div className={clsx(
+            "space-y-6 flex flex-col h-full pb-8 transition-all duration-500 ease-in-out",
+            isFetching ? "opacity-60 scale-[0.985] filter blur-[0.4px]" : "opacity-100 scale-100"
+        )}>
             <PageTitleBar 
                 title="Enterprise Risk Insights" 
+                rightNode={
+                    <div className={clsx(
+                        "flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border shadow-sm shrink-0 transition-all duration-300",
+                        isFetching ? "border-emerald-500 ring-2 ring-emerald-500/25 scale-[1.02]" : "border-slate-200 dark:border-slate-850"
+                    )}>
+                        <span className="text-[12px] font-black text-slate-500 dark:text-slate-400 whitespace-nowrap flex items-center gap-1.5">
+                            {isFetching && <Loader2 size={12} className="animate-spin text-emerald-500" />}
+                            Filter Score ≥
+                        </span>
+                        <input 
+                            type="number" 
+                            step="0.1" 
+                            min="0" 
+                            max="5" 
+                            placeholder="0.0" 
+                            value={minScore} 
+                            onChange={(e) => setMinScore(e.target.value)}
+                            className="w-16 px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded-lg text-xs font-black text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                    </div>
+                }
             />
 
             {/* Compact KPI Row */}

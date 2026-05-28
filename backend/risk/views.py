@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 from .models import (
     Department, Role, UserProfile, Project, 
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification, RiskChangeRequest
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
@@ -32,7 +32,7 @@ from .serializers import (
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
-    RiskChangeRequestSerializer
+    RiskChangeRequestSerializer, EnterpriseRiskSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
 from .email_utils import (
@@ -1257,34 +1257,34 @@ class DashboardViewSet(viewsets.ViewSet):
             match = re.search(r'\d+', text)
             return int(match.group()) if match else 0
 
+        min_score = request.query_params.get('min_score')
+        min_score_val = None
+        if min_score:
+            try:
+                min_score_val = float(min_score)
+            except ValueError:
+                pass
+
         # Pre-fetch all projects
         projects_qs = Project.objects.all()
         if not user.is_superuser:
             projects_qs = projects_qs.filter(assigned_users__user=user)
         projects = list(projects_qs)
 
-        # Pre-fetch all relevant risk entries in a single query
+        # Pre-fetch all relevant risk entries in a single query (likelihood > 2)
         all_risks_qs = RiskEntry.objects.filter(likelihood__gt=2).select_related('project', 'sub_risk', 'owner')
         if not user.is_superuser:
             all_risks_qs = all_risks_qs.filter(project__assigned_users__user=user)
         all_entries = list(all_risks_qs)
 
-        # Group entries by project, category, department in-memory
+        # Group entries by project initially to calculate averages
         project_risks = defaultdict(list)
-        category_risks = defaultdict(list)
-        dept_risks = defaultdict(list)
-        entry_map = {}
-
         for entry in all_entries:
             project_risks[entry.project_id].append(entry)
-            if entry.sub_risk and entry.sub_risk.category_id:
-                category_risks[entry.sub_risk.category_id].append(entry)
-            if entry.owner_id:
-                dept_risks[entry.owner_id].append(entry)
-            entry_map[(entry.project_id, entry.sub_risk_id)] = entry
 
-        # Portfolio Summary
+        # Portfolio Summary & Filter Projects by average score
         portfolio_summary = []
+        filtered_project_ids = set()
         
         # Pre-fetch snapshots for trend calculation
         trend_snapshots_qs = RiskSnapshot.objects.filter(snapshot_date__year=2026, snapshot_date__month=4)
@@ -1296,6 +1296,12 @@ class DashboardViewSet(viewsets.ViewSet):
             risks = project_risks[p.id]
             scores = [float(r.risk_score) for r in risks]
             avg_score = sum(scores) / len(scores) if scores else 0
+            avg_score = min(5.0, avg_score)
+            
+            if min_score_val is not None and avg_score < min_score_val:
+                continue
+
+            filtered_project_ids.add(p.id)
             
             critical_count = sum(1 for r in risks if r.risk_score >= 3.5)
             high_count = sum(1 for r in risks if 2.8 <= r.risk_score < 3.5)
@@ -1338,6 +1344,22 @@ class DashboardViewSet(viewsets.ViewSet):
                 'low_count': low_count
             })
 
+        # Group entries by project, category, department in-memory, filtered by project avg score
+        category_risks = defaultdict(list)
+        dept_risks = defaultdict(list)
+        entry_map = {}
+        filtered_entries = []
+
+        for entry in all_entries:
+            if entry.project_id not in filtered_project_ids:
+                continue
+            filtered_entries.append(entry)
+            if entry.sub_risk and entry.sub_risk.category_id:
+                category_risks[entry.sub_risk.category_id].append(entry)
+            if entry.owner_id:
+                dept_risks[entry.owner_id].append(entry)
+            entry_map[(entry.project_id, entry.sub_risk_id)] = entry
+
         # Category Intensity
         categories = RiskCategory.objects.all()
         category_intensity = []
@@ -1345,6 +1367,7 @@ class DashboardViewSet(viewsets.ViewSet):
             entries = category_risks[cat.id]
             scores = [float(e.risk_score) for e in entries]
             avg_score = sum(scores) / len(scores) if scores else 0
+            avg_score = min(5.0, avg_score)
             exposed_projects = len(set(e.project_id for e in entries if float(e.risk_score) > 3.2))
             
             intensity = 'Low'
@@ -1375,6 +1398,7 @@ class DashboardViewSet(viewsets.ViewSet):
             unack_just = sum(1 for e in entries if not e.is_justification_acknowledged)
             scores = [float(e.risk_score) for e in entries]
             avg_score = sum(scores) / len(scores) if scores else 0
+            avg_score = min(5.0, avg_score)
             
             dept_stats.append({
                 'department': d.name,
@@ -1416,17 +1440,8 @@ class DashboardViewSet(viewsets.ViewSet):
         for m in months_sorted:
             point = {'month': m}
             for dept, scores in historical_raw[m].items():
-                point[dept] = round(sum(scores) / len(scores), 2)
+                point[dept] = min(5.0, round(sum(scores) / len(scores), 2))
             department_historical.append(point)
-
-        # Mock data if empty
-        if len(department_historical) < 2:
-            department_historical = []
-            for month_str in ["Apr 2026", "May 2026"]:
-                point = {'month': month_str}
-                for d in dept_stats:
-                    point[d['department']] = max(0, round(float(d['avg_score']) + random.uniform(-1.0, 1.0), 2))
-                department_historical.append(point)
 
         # Category Historical Data (Only April and May 2026)
         category_historical_raw = {}
@@ -1447,23 +1462,13 @@ class DashboardViewSet(viewsets.ViewSet):
             category_historical_raw[month][cat_name].append(float(s.risk_score))
             
         category_historical = []
-        months_sorted_cats = sorted(historical_raw.keys(), key=lambda x: datetime.strptime(x, '%b %Y')) if historical_raw else ["Apr 2026", "May 2026"]
+        months_sorted_cats = sorted(category_historical_raw.keys(), key=lambda x: datetime.strptime(x, '%b %Y'))
         for m in months_sorted_cats:
             point = {'month': m}
             if m in category_historical_raw:
                 for cat, scores in category_historical_raw[m].items():
-                    point[cat] = round(sum(scores) / len(scores), 2)
+                    point[cat] = min(5.0, round(sum(scores) / len(scores), 2))
             category_historical.append(point)
-
-        # Mock data if empty
-        if len(category_historical) < 2:
-            category_historical = []
-            for month_str in ["Apr 2026", "May 2026"]:
-                point = {'month': month_str}
-                for c in category_intensity:
-                    c_name = c['name'].replace(' Risk', '')
-                    point[c_name] = max(0.5, round(float(c['avg_score']) + random.uniform(-0.4, 0.4), 2))
-                category_historical.append(point)
 
         # Risk Distribution
         critical_total = sum(p['critical_count'] for p in portfolio_summary)
@@ -1478,7 +1483,7 @@ class DashboardViewSet(viewsets.ViewSet):
 
         # Project Stage Distribution
         from django.db.models import Count
-        stage_counts = projects_qs.values('stage').annotate(count=Count('id'))
+        stage_counts = projects_qs.filter(id__in=filtered_project_ids).values('stage').annotate(count=Count('id'))
         project_stages = []
         stage_colors = {
             'Pipeline': '#3b82f6',
@@ -1496,6 +1501,8 @@ class DashboardViewSet(viewsets.ViewSet):
         # Project Capacities
         project_capacities = []
         for p in projects:
+            if p.id not in filtered_project_ids:
+                continue
             cap = float(p.capacity_mw) if p.capacity_mw is not None else (extract_capacity(p.name) or extract_capacity(p.code))
             project_capacities.append({
                 'name': p.code,
@@ -1505,7 +1512,7 @@ class DashboardViewSet(viewsets.ViewSet):
 
         # All Risks for details modal
         all_risks = []
-        for entry in all_entries:
+        for entry in filtered_entries:
             rating = 'Low'
             score = float(entry.risk_score)
             if score >= 3.5: rating = 'Critical'
@@ -1525,7 +1532,7 @@ class DashboardViewSet(viewsets.ViewSet):
             })
 
         # Portfolio Trend Data
-        trend_snapshots = RiskSnapshot.objects.all()
+        trend_snapshots = RiskSnapshot.objects.filter(project_id__in=filtered_project_ids)
         if not user.is_superuser:
             trend_snapshots = trend_snapshots.filter(project__assigned_users__user=user)
 
@@ -1621,3 +1628,193 @@ class DashboardViewSet(viewsets.ViewSet):
             'all_risks': all_risks,
             'active_users_count': active_users_count
         })
+
+class EnterpriseRiskViewSet(viewsets.ModelViewSet):
+    queryset = EnterpriseRisk.objects.all()
+    serializer_class = EnterpriseRiskSerializer
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'enterprise_risk'
+
+    @action(detail=False, methods=['post'], parser_classes=[MultiPartParser])
+    def import_excel(self, request):
+        excel_file = request.FILES.get('file')
+        if not excel_file:
+            return Response({'detail': 'Excel file is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        import openpyxl
+        import tempfile
+        import os
+        from datetime import datetime
+
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
+                for chunk in excel_file.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+        except Exception as e:
+            return Response({'detail': f'Failed to write uploaded file: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        try:
+            wb = openpyxl.load_workbook(tmp_path, data_only=True)
+            sheet = wb.active
+            if "Enterprise Risk Register" in wb.sheetnames:
+                sheet = wb["Enterprise Risk Register"]
+
+            # Scan first 6 rows for header row containing key risk columns
+            header_row = 3
+            for r in range(1, 7):
+                row_vals = [str(sheet.cell(row=r, column=c).value or '').lower() for c in range(1, sheet.max_column + 1)]
+                if any('category' in v or 'description' in v or 'mitigation' in v or 'sub risks' in v or 'cause' in v for v in row_vals):
+                    header_row = r
+                    break
+            
+            # Dynamically map column indices to model fields
+            col_map = {}
+            for col_idx in range(1, sheet.max_column + 1):
+                val = str(sheet.cell(row=header_row, column=col_idx).value or '').strip().lower()
+                if not val:
+                    continue
+                if 's. no' in val or 's.no' in val or 'sno' in val:
+                    col_map['s_no'] = col_idx
+                elif 'code' in val:
+                    col_map['risk_code'] = col_idx
+                elif 'title' in val or 'cause' in val:
+                    col_map['risk_title'] = col_idx
+                elif 'description' in val or 'desc' in val:
+                    col_map['risk_description'] = col_idx
+                elif 'sub-category' in val or 'sub category' in val or 'sub risks' in val or 'sub risk' in val:
+                    col_map['risk_sub_category'] = col_idx
+                elif 'category' in val:
+                    col_map['risk_category'] = col_idx
+                elif 'criticality' in val or 'rating' in val or 'score' in val:
+                    if 'justification' in val:
+                        col_map['remarks'] = col_idx
+                    elif 'target' in val:
+                        col_map['target_risk_rating'] = col_idx
+                    else:
+                        col_map['criticality'] = col_idx
+                elif 'owner' in val:
+                    col_map['risk_owner'] = col_idx
+                elif 'impact area' in val:
+                    col_map['impact_area'] = col_idx
+                elif 'existing' in val or 'mitigation' in val:
+                    if 'additional' in val or 'plan' in val or 'measure' in val:
+                        col_map['mitigation_measures'] = col_idx
+                    else:
+                        col_map['existing_controls'] = col_idx
+                elif 'timeline' in val:
+                    col_map['timeline'] = col_idx
+                elif 'status' in val:
+                    col_map['action_plan_status'] = col_idx
+                elif 'remarks' in val or 'comment' in val:
+                    col_map['remarks'] = col_idx
+                elif 'review date' in val:
+                    if 'next' in val:
+                        col_map['next_review_date'] = col_idx
+                    else:
+                        col_map['review_date'] = col_idx
+                elif 'quarterly' in val:
+                    col_map['quarterly_risk_rating'] = col_idx
+
+            imported_count = 0
+            rows_to_create = []
+            
+            # Start parsing from row after header row
+            for row_idx in range(header_row + 1, sheet.max_row + 1):
+                # Verify row has content
+                has_content = False
+                for col_idx in col_map.values():
+                    if sheet.cell(row=row_idx, column=col_idx).value is not None:
+                        has_content = True
+                        break
+                if not has_content:
+                    continue
+
+                def get_cell_val(field):
+                    col_idx = col_map.get(field)
+                    if col_idx is None:
+                        return None
+                    return sheet.cell(row=row_idx, column=col_idx).value
+
+                def parse_date(val):
+                    if not val:
+                        return None
+                    if isinstance(val, datetime):
+                        return val.date()
+                    try:
+                        return datetime.strptime(str(val).strip(), '%Y-%m-%d %H:%M:%S').date()
+                    except:
+                        try:
+                            return datetime.strptime(str(val).strip(), '%Y-%m-%d').date()
+                        except:
+                            try:
+                                return datetime.strptime(str(val).strip(), '%d-%m-%Y').date()
+                            except:
+                                return None
+
+                s_no_val = get_cell_val('s_no')
+                try:
+                    s_no_float = float(s_no_val) if s_no_val is not None else None
+                except:
+                    s_no_float = None
+
+                # Generate code or title if missing
+                title_val = get_cell_val('risk_title')
+                desc_val = get_cell_val('risk_description')
+                
+                # Check for criticality or calculate from score/likelihood/impact
+                criticality_val = get_cell_val('criticality')
+                if criticality_val is None:
+                    # check if we have likelihood & impact
+                    # if Likelihood and Impact columns exist in excel, or we use a default
+                    score = get_cell_val('risk_score') or 0
+                    try:
+                        score = float(score)
+                        if score >= 3.5: criticality_val = 'High'
+                        elif score >= 2.0: criticality_val = 'Medium'
+                        else: criticality_val = 'Low'
+                    except:
+                        criticality_val = 'Medium'
+
+                row_data = {
+                    's_no': s_no_float or (row_idx - header_row),
+                    'risk_code': str(get_cell_val('risk_code') or f"ER-{str(row_idx - header_row).zfill(2)}" if 'risk_code' in col_map else f"ER-{str(row_idx - header_row).zfill(2)}").strip(),
+                    'risk_title': str(title_val or desc_val or 'Untitled Risk')[:255],
+                    'risk_description': desc_val or title_val or '',
+                    'risk_category': get_cell_val('risk_category'),
+                    'risk_sub_category': get_cell_val('risk_sub_category'),
+                    'criticality': criticality_val or 'Medium',
+                    'risk_owner': get_cell_val('risk_owner'),
+                    'impact_area': get_cell_val('impact_area'),
+                    'existing_controls': get_cell_val('existing_controls'),
+                    'mitigation_measures': get_cell_val('mitigation_measures'),
+                    'timeline': get_cell_val('timeline'),
+                    'target_risk_rating': get_cell_val('target_risk_rating'),
+                    'action_plan_status': get_cell_val('action_plan_status'),
+                    'remarks': get_cell_val('remarks'),
+                    'review_date': parse_date(get_cell_val('review_date')),
+                    'next_review_date': parse_date(get_cell_val('next_review_date')),
+                    'quarterly_risk_rating': get_cell_val('quarterly_risk_rating'),
+                }
+                
+                rows_to_create.append(EnterpriseRisk(**row_data))
+
+            if rows_to_create:
+                with transaction.atomic():
+                    EnterpriseRisk.objects.all().delete()
+                    EnterpriseRisk.objects.bulk_create(rows_to_create)
+                    imported_count = len(rows_to_create)
+
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+            return Response({
+                'status': 'success',
+                'message': f'Successfully imported {imported_count} enterprise risks.',
+            })
+
+        except Exception as e:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            return Response({'detail': f'Error importing excel data: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+

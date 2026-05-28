@@ -329,7 +329,7 @@ const WeightageManagementPage = () => {
         onClose={() => setIsWeightModalOpen(false)}
         title="Edit Impact Weightages"
       >
-        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+        <div className="p-6 space-y-6 max-h-[85vh] overflow-y-auto">
           <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-100 rounded-xl">
             <div>
               <p className="text-sm font-bold text-blue-900">Total Weightage</p>
