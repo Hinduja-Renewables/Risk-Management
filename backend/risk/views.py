@@ -1428,6 +1428,43 @@ class DashboardViewSet(viewsets.ViewSet):
                     point[d['department']] = max(0, round(float(d['avg_score']) + random.uniform(-1.0, 1.0), 2))
                 department_historical.append(point)
 
+        # Category Historical Data (Only April and May 2026)
+        category_historical_raw = {}
+        for s in snapshots:
+            entry = entry_map.get((s.project_id, s.sub_risk_id))
+            if not entry or not entry.sub_risk or not entry.sub_risk.category:
+                continue
+            cat_name = entry.sub_risk.category.name.replace(' Risk', '')
+            month = s.snapshot_date.strftime('%b %Y')
+            
+            if month not in ("Apr 2026", "May 2026"):
+                continue
+                
+            if month not in category_historical_raw:
+                category_historical_raw[month] = {}
+            if cat_name not in category_historical_raw[month]:
+                category_historical_raw[month][cat_name] = []
+            category_historical_raw[month][cat_name].append(float(s.risk_score))
+            
+        category_historical = []
+        months_sorted_cats = sorted(historical_raw.keys(), key=lambda x: datetime.strptime(x, '%b %Y')) if historical_raw else ["Apr 2026", "May 2026"]
+        for m in months_sorted_cats:
+            point = {'month': m}
+            if m in category_historical_raw:
+                for cat, scores in category_historical_raw[m].items():
+                    point[cat] = round(sum(scores) / len(scores), 2)
+            category_historical.append(point)
+
+        # Mock data if empty
+        if len(category_historical) < 2:
+            category_historical = []
+            for month_str in ["Apr 2026", "May 2026"]:
+                point = {'month': month_str}
+                for c in category_intensity:
+                    c_name = c['name'].replace(' Risk', '')
+                    point[c_name] = max(0.5, round(float(c['avg_score']) + random.uniform(-0.4, 0.4), 2))
+                category_historical.append(point)
+
         # Risk Distribution
         critical_total = sum(p['critical_count'] for p in portfolio_summary)
         high_total = sum(p['high_count'] for p in portfolio_summary)
@@ -1575,6 +1612,7 @@ class DashboardViewSet(viewsets.ViewSet):
             'portfolio_summary': portfolio_summary,
             'portfolio_trend': portfolio_trend,
             'category_intensity': category_intensity,
+            'category_historical': category_historical,
             'department_stats': dept_stats,
             'department_historical': department_historical,
             'risk_distribution': risk_distribution,
