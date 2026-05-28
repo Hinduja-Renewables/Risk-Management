@@ -42,14 +42,37 @@ class Project(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
+        from datetime import date, timedelta
+
+        # Auto-populate next_review_date if not set:
+        # Default = 13th of the current (or next) month, shifted to the
+        # next working day when the 13th falls on a weekend.
+        if not self.next_review_date:
+            today = date.today()
+            # If today is already past the 13th, use next month's 13th
+            if today.day > 13:
+                month = today.month + 1
+                year = today.year
+                if month > 12:
+                    month = 1
+                    year += 1
+                target = date(year, month, 13)
+            else:
+                target = date(today.year, today.month, 13)
+
+            # Shift to next working day if weekend
+            while target.weekday() >= 5:  # 5=Sat, 6=Sun
+                target += timedelta(days=1)
+
+            self.next_review_date = target
+
         if self.next_review_date:
-            # Calculate 5 weekdays prior skipping weekends
-            from datetime import timedelta
+            # Calculate assessment_date = 5 weekdays prior, skipping weekends
             curr = self.next_review_date
             count = 0
             while count < 5:
                 curr -= timedelta(days=1)
-                if curr.weekday() < 5: # Monday is 0, Sunday is 6. 0-4 are weekdays.
+                if curr.weekday() < 5:  # Monday-Friday
                     count += 1
             self.assessment_date = curr
         super().save(*args, **kwargs)

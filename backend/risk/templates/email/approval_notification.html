@@ -1,0 +1,44 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}Request Approved{% endblock %}
+{% block header_title %}Request Approved ✓{% endblock %}
+{% block header_subtitle %}Your risk request has been approved{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+<p>Your {{ request_type|lower }} request has been <span class="badge badge-approved">APPROVED</span> by <strong>{{ reviewed_by }}</strong>.</p>
+
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th width="40%">Field</th>
+        <th width="60%">Details</th>
+    </tr>
+    <tr>
+        <td><strong>Project</strong></td>
+        <td>{{ project_name }} ({{ project_code }})</td>
+    </tr>
+    <tr>
+        <td><strong>Risk</strong></td>
+        <td>{{ sub_risk_name|default:"New Risk" }}</td>
+    </tr>
+    <tr>
+        <td><strong>Request Type</strong></td>
+        <td>{{ request_type }}</td>
+    </tr>
+    <tr>
+        <td><strong>Approved At</strong></td>
+        <td>{{ reviewed_at }}</td>
+    </tr>
+    {% if review_comment %}
+    <tr>
+        <td><strong>Comment</strong></td>
+        <td>{{ review_comment }}</td>
+    </tr>
+    {% endif %}
+</table>
+
+<p style="text-align: center;">
+    <a href="{{ action_url }}" class="cta-btn">View in Portal →</a>
+</p>
+{% endblock %}

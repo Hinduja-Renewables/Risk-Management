@@ -1,0 +1,86 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}Daily Risk Digest{% endblock %}
+{% block header_title %}Daily Risk Digest{% endblock %}
+{% block header_subtitle %}{{ report_date }} — {{ role_label }}{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+<p>Here is your daily summary of risk management activity.</p>
+
+{% if pending_requests %}
+<h2>⏳ Pending Approval ({{ pending_requests|length }})</h2>
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th>Project</th>
+        <th>Risk</th>
+        <th>Type</th>
+        <th>Requested By</th>
+        <th>Since</th>
+    </tr>
+    {% for req in pending_requests %}
+    <tr>
+        <td>{{ req.project_code }}</td>
+        <td>{{ req.risk_name|default:"New Risk" }}</td>
+        <td><span class="badge {% if req.request_type == 'CREATE' %}badge-create{% else %}badge-update{% endif %}">{{ req.request_type }}</span></td>
+        <td>{{ req.requested_by }}</td>
+        <td>{{ req.created_at }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+{% if approved_requests %}
+<h2>✅ Approved Today ({{ approved_requests|length }})</h2>
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th>Project</th>
+        <th>Risk</th>
+        <th>Type</th>
+        <th>Approved By</th>
+    </tr>
+    {% for req in approved_requests %}
+    <tr>
+        <td>{{ req.project_code }}</td>
+        <td>{{ req.risk_name|default:"New Risk" }}</td>
+        <td><span class="badge badge-approved">{{ req.request_type }}</span></td>
+        <td>{{ req.reviewed_by }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+{% if rejected_requests %}
+<h2>❌ Rejected Today ({{ rejected_requests|length }})</h2>
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th>Project</th>
+        <th>Risk</th>
+        <th>Type</th>
+        <th>Rejected By</th>
+    </tr>
+    {% for req in rejected_requests %}
+    <tr>
+        <td>{{ req.project_code }}</td>
+        <td>{{ req.risk_name|default:"New Risk" }}</td>
+        <td><span class="badge badge-rejected">{{ req.request_type }}</span></td>
+        <td>{{ req.reviewed_by }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+{% if not pending_requests and not approved_requests and not rejected_requests %}
+<div class="info-box">
+    <div class="value">No pending or recently reviewed requests.</div>
+</div>
+{% endif %}
+
+<p style="text-align: center;">
+    <a href="{{ portal_url }}" class="cta-btn">Open Risk Portal →</a>
+</p>
+
+<hr class="separator">
+<p style="font-size: 12px; color: #888;">This is your scheduled daily digest sent at 6:00 PM IST, weekdays only.</p>
+{% endblock %}

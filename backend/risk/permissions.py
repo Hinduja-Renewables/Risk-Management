@@ -180,3 +180,79 @@ def is_project_approver_only(user):
         return False
     except Exception:
         return False
+
+
+def get_super_admins():
+    """
+    Return all users who have system-level approval permissions.
+    Super Admin = is_superuser OR role.module_permissions.system_approvals is truthy.
+    """
+    from django.contrib.auth.models import User
+    from django.db.models import Q
+
+    superusers = set(User.objects.filter(is_superuser=True, is_active=True).values_list('id', flat=True))
+
+    all_profiles = User.objects.filter(is_active=True).select_related('profile__role').exclude(id__in=superusers)
+    for user in all_profiles:
+        try:
+            perms = user.profile.role.module_permissions
+            if perms.get('system_approvals'):
+                superusers.add(user.id)
+        except Exception:
+            pass
+
+    return User.objects.filter(id__in=superusers)
+
+
+def get_project_admins(project=None):
+    """
+    Return users who have project-level risk_approvals but NOT system_approvals.
+    Admin = has risk_approvals permission without system_approvals.
+    Optionally filtered to users assigned to a specific project.
+    """
+    from django.contrib.auth.models import User
+
+    admin_ids = set()
+    super_admin_ids = set(get_super_admins().values_list('id', flat=True))
+
+    all_users = User.objects.filter(is_active=True).select_related('profile__role').exclude(id__in=super_admin_ids)
+    for user in all_users:
+        try:
+            perms = user.profile.role.module_permissions
+            if perms.get('system_approvals'):
+                continue
+            risk_app = perms.get('risk_approvals')
+            has_risk_app = False
+            if isinstance(risk_app, bool):
+                has_risk_app = risk_app
+            elif isinstance(risk_app, dict):
+                has_risk_app = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
+            elif isinstance(risk_app, str):
+                has_risk_app = risk_app in ('view', 'edit')
+            if has_risk_app:
+                admin_ids.add(user.id)
+        except Exception:
+            pass
+
+    qs = User.objects.filter(id__in=admin_ids)
+    if project:
+        qs = qs.filter(profile__assigned_projects=project)
+    return qs
+
+
+def get_regular_users(project=None):
+    """
+    Return users who are neither Super Admin nor Admin.
+    Optionally filtered to users assigned to a specific project.
+    """
+    from django.contrib.auth.models import User
+
+    super_admin_ids = set(get_super_admins().values_list('id', flat=True))
+    admin_ids = set(get_project_admins().values_list('id', flat=True))
+    excluded = super_admin_ids | admin_ids
+
+    qs = User.objects.filter(is_active=True).exclude(id__in=excluded)
+    if project:
+        qs = qs.filter(profile__assigned_projects=project)
+    return qs
+

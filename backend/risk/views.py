@@ -13,9 +13,12 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.utils import timezone
 from datetime import datetime, timedelta
 import random
+import logging
 import requests
 from decouple import config
 from .auth_utils import acquire_token_by_auth_code, get_auth_url
+
+logger = logging.getLogger(__name__)
 
 
 from .models import (
@@ -32,7 +35,12 @@ from .serializers import (
     RiskChangeRequestSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
-from .email_utils import notify_risk_creation, notify_project_change, notify_admin_risk_update
+from .email_utils import (
+    notify_risk_creation, notify_project_change,
+    notify_new_risk_request, notify_field_change_request,
+    notify_approval_to_requester, notify_approval_to_admin,
+    notify_rejection, send_auto_email,
+)
 
 
 def notify_admins(title, message, project=None, link=None, audience='all'):
@@ -683,13 +691,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 payload=payload,
                 requested_by=self.request.user,
             )
-            notify_admins(
-                "Department risk pending approval",
-                f"Department user {self.request.user.username} requested a new risk in project '{project.code}'. There is a pending creation request that requires approval.",
-                project=project,
-                link=f"/projects/{project.id}/risks",
-                audience='system'
-            )
+            try:
+                notify_new_risk_request(change)
+            except Exception as e:
+                logger.error(f"Failed to send new risk notification: {e}")
             return change
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
@@ -737,13 +742,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     requested_by=self.request.user,
                 )
                 create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
-                notify_admins(
-                    "Risk change pending approval",
-                    f"Department user {self.request.user.username} updated the score or comment fields for '{risk.sub_risk.name}' in project '{risk.project.code}'. There is a pending change request that requires approval.",
-                    project=risk.project,
-                    link=f"/projects/{risk.project.id}/risks",
-                    audience='project'
-                )
+                try:
+                    notify_field_change_request(change)
+                except Exception as e:
+                    logger.error(f"Failed to send field change notification: {e}")
             return change
         previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
         with transaction.atomic():
@@ -764,8 +766,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             notify_risk_creation(risk) # Send notification on update as well
         
-        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
-            notify_admin_risk_update(risk, self.request.user)
+
     
     def perform_destroy(self, instance):
         details = f"Deleted risk for project {instance.project.code}: {instance.sub_risk.name}"
@@ -932,25 +933,18 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             change.review_comment = request.data.get('review_comment', '')
             change.save()
 
-            # Notify requester
+            # Notify requester (User) of approval
             try:
-                risk_name = change.risk_entry.sub_risk.name if change.risk_entry else (change.payload.get('sub_risk_name') or "New Risk")
-                msg = f"Your {change.request_type.lower()} request for '{risk_name}' in project '{change.project.code}' has been approved."
-                if change.review_comment:
-                    msg += f" Comment: {change.review_comment}"
-                
-                InAppNotification.objects.create(
-                    user=change.requested_by,
-                    project=change.project,
-                    title="Request Approved",
-                    message=msg,
-                    link=f"/projects/{change.project.id}/risks"
-                )
-                if change.requested_by.email:
-                    from .email_utils import send_auto_email
-                    send_auto_email("Risk Request Approved", msg, [change.requested_by.email])
+                notify_approval_to_requester(change)
             except Exception as e:
-                print(f"Failed to notify requester: {e}")
+                logger.error(f"Failed to notify requester of approval: {e}")
+
+            # If Super Admin approved a CREATE, also notify project Admins
+            if change.request_type == 'CREATE':
+                try:
+                    notify_approval_to_admin(change)
+                except Exception as e:
+                    logger.error(f"Failed to notify admins of approval: {e}")
 
             if request.user.is_superuser or has_system_approvals:
                 create_audit_log(
@@ -976,25 +970,11 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         change.review_comment = request.data.get('review_comment', '')
         change.save()
 
-        # Notify requester
+        # Notify requester of rejection
         try:
-            risk_name = change.risk_entry.sub_risk.name if change.risk_entry else (change.payload.get('sub_risk_name') or "New Risk")
-            msg = f"Your {change.request_type.lower()} request for '{risk_name}' in project '{change.project.code}' has been rejected."
-            if change.review_comment:
-                msg += f" Reason: {change.review_comment}"
-            
-            InAppNotification.objects.create(
-                user=change.requested_by,
-                project=change.project,
-                title="Request Rejected",
-                message=msg,
-                link=f"/projects/{change.project.id}/risks"
-            )
-            if change.requested_by.email:
-                from .email_utils import send_auto_email
-                send_auto_email("Risk Request Rejected", msg, [change.requested_by.email])
+            notify_rejection(change)
         except Exception as e:
-            print(f"Failed to notify requester: {e}")
+            logger.error(f"Failed to notify requester of rejection: {e}")
 
         create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}", request)
         return Response(self.get_serializer(change).data)

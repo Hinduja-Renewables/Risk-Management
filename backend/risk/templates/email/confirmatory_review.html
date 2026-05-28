@@ -1,0 +1,38 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}Review Date Confirmation{% endblock %}
+{% block header_title %}📋 Review Date Approaching{% endblock %}
+{% block header_subtitle %}Please finalize all changes before the review{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+<p>The following project{{ projects|length|pluralize }} {{ projects|length|pluralize:"has,have" }} a <strong>review date approaching soon</strong>. Please ensure all risk entries and changes are finalized before the review.</p>
+
+{% for project in projects %}
+<div class="info-box">
+    <div class="label">{{ project.code }} — {{ project.name }}</div>
+    <div class="value">Next Review Date: {{ project.next_review_date }}</div>
+    {% if project.pending_count > 0 %}
+    <div style="margin-top: 6px; font-size: 13px; color: #856404;">⚠ {{ project.pending_count }} pending change request{{ project.pending_count|pluralize }} still awaiting approval</div>
+    {% endif %}
+    {% if project.risk_count %}
+    <div style="margin-top: 4px; font-size: 12px; color: #666;">{{ project.risk_count }} risk entr{{ project.risk_count|pluralize:"y,ies" }} in register</div>
+    {% endif %}
+</div>
+{% endfor %}
+
+<p><strong>Action Required:</strong></p>
+<ul>
+    <li>Review and approve all pending change requests</li>
+    <li>Ensure risk scores, justifications, and mitigations are up to date</li>
+    <li>Verify owner assignments and cross-functional mappings</li>
+</ul>
+
+<p style="text-align: center;">
+    <a href="{{ portal_url }}" class="cta-btn">Open Risk Portal →</a>
+</p>
+
+<hr class="separator">
+<p style="font-size: 12px; color: #888;">This confirmatory email is sent to all users and admins before review dates to ensure timely finalization.</p>
+{% endblock %}
