@@ -1568,6 +1568,9 @@ class DashboardViewSet(viewsets.ViewSet):
                 portfolio_trend.append(point)
                 prev = point
 
+        from django.contrib.auth.models import User
+        active_users_count = User.objects.filter(is_active=True).count()
+
         return Response({
             'portfolio_summary': portfolio_summary,
             'portfolio_trend': portfolio_trend,
@@ -1577,5 +1580,6 @@ class DashboardViewSet(viewsets.ViewSet):
             'risk_distribution': risk_distribution,
             'project_stages': project_stages,
             'project_capacities': project_capacities,
-            'all_risks': all_risks
+            'all_risks': all_risks,
+            'active_users_count': active_users_count
         })

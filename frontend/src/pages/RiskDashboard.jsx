@@ -4,7 +4,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
@@ -101,9 +101,15 @@ const PortfolioStackedBar = ({ data }) => {
                             }}
                         />
                         <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
-                        <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24} />
-                        <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={24} />
-                        <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24} />
+                        <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24}>
+                            <LabelList dataKey="Medium" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        </Bar>
+                        <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={24}>
+                            <LabelList dataKey="High" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        </Bar>
+                        <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24}>
+                            <LabelList dataKey="Critical" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        </Bar>
                     </BarChart>
                 </ResponsiveContainer>
             </div>
@@ -235,13 +241,13 @@ const PortfolioTrendChart = ({ data }) => {
                     
                     {/* Stacked Bars for Medium, High, Critical */}
                     <Bar dataKey="Medium" name="Medium" stackId="riskStack" fill="#eab308" maxBarSize={32}>
-                        <LabelList dataKey="Medium" position="center" style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        <LabelList dataKey="Medium" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
                     </Bar>
                     <Bar dataKey="High" name="High" stackId="riskStack" fill="#f97316" maxBarSize={32}>
-                        <LabelList dataKey="High" position="center" style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        <LabelList dataKey="High" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
                     </Bar>
                     <Bar dataKey="Critical" name="Critical" stackId="riskStack" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={32}>
-                        <LabelList dataKey="Critical" position="center" style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                        <LabelList dataKey="Critical" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
                     </Bar>
 
                     {/* Total Line on top of Stacked Bars */}
@@ -254,7 +260,7 @@ const PortfolioTrendChart = ({ data }) => {
                         dot={{ r: 6, fill: '#fff', stroke: '#3b82f6', strokeWidth: 3 }} 
                         activeDot={{ r: 8 }}
                     >
-                        <LabelList dataKey="Total" position="top" offset={12} style={{ fill: '#1e293b', fontSize: 11, fontWeight: 800 }} />
+                        <LabelList dataKey="Total" position="top" offset={12} style={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 800 }} />
                     </Line>
                 </ComposedChart>
             </ResponsiveContainer>
@@ -319,6 +325,28 @@ const RiskDonutChartTooltip = ({ active, payload }) => {
     return null;
 };
 
+const renderCustomizedPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, value }) => {
+    const RADIAN = Math.PI / 180;
+    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+    if (value === 0) return null;
+
+    return (
+        <text 
+            x={x} 
+            y={y} 
+            fill="#ffffff" 
+            textAnchor="middle" 
+            dominantBaseline="central"
+            style={{ fontSize: '12px', fontWeight: 900 }}
+        >
+            {value}
+        </text>
+    );
+};
+
 const RiskDonutChart = ({ data, onSliceClick }) => {
     if (!data || data.length === 0) return null;
 
@@ -337,6 +365,8 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
                         outerRadius={115}
                         paddingAngle={8}
                         dataKey="value"
+                        label={renderCustomizedPieLabel}
+                        labelLine={false}
                         animationBegin={0}
                         animationDuration={1500}
                     >
@@ -404,6 +434,7 @@ const CategoryIntensityChart = ({ data }) => {
                         }}
                     />
                     <Bar dataKey="Score" radius={[0, 6, 6, 0]} maxBarSize={28}>
+                        <LabelList dataKey="Score" position="right" offset={8} formatter={(v) => v.toFixed(1)} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
                         {chartData.map((entry, index) => {
                             const val = entry.Score;
                             let color = '#10b981'; // Green (< 2.0)
@@ -541,7 +572,9 @@ const DeptHistoricalChart = ({ data }) => {
                             radius={[6, 6, 0, 0]}
                             maxBarSize={28}
                             animationDuration={1500}
-                        />
+                        >
+                            <LabelList dataKey={month} position="top" offset={6} formatter={(v) => v > 0 ? v.toFixed(1) : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />
+                        </Bar>
                     ))}
                 </BarChart>
             </ResponsiveContainer>
@@ -632,6 +665,8 @@ const ProjectStageChart = ({ data }) => {
                         outerRadius={115}
                         paddingAngle={8}
                         dataKey="value"
+                        label={renderCustomizedPieLabel}
+                        labelLine={false}
                         animationBegin={0}
                         animationDuration={1500}
                     >
@@ -696,6 +731,7 @@ const ProjectCapacityChart = ({ data }) => {
                         }}
                     />
                     <Bar dataKey="capacity" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={25}>
+                        <LabelList dataKey="capacity" position="top" offset={6} formatter={(v) => v > 0 ? v : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />
                         {chartData.map((entry, index) => {
                             const colors = ['#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a'];
                             return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
@@ -732,16 +768,21 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) 
   
     return (
       <div 
-        onMouseEnter={() => setShowTooltip(true)}
-        onMouseLeave={() => setShowTooltip(false)}
-        className="bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[120px] relative transition-all duration-300 hover:shadow-md cursor-help overflow-hidden"
+        className="bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[120px] relative transition-all duration-300 hover:shadow-md overflow-hidden"
       >
         <div className="flex justify-between items-start mb-1">
           <div className="flex items-center gap-1.5 pt-1">
             <h4 className="text-[13px] font-bold text-[#64748b]">
               {label}
             </h4>
-            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500">i</span>
+            <span 
+              onMouseEnter={() => setShowTooltip(true)}
+              onMouseLeave={() => setShowTooltip(false)}
+              className="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-help"
+              title="Hover for source provenance details"
+            >
+              i
+            </span>
           </div>
           {Icon && (
             <div className={clsx("p-2.5 rounded-[12px]", style.bg, style.icon)}>
@@ -751,7 +792,10 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) 
         </div>
         
         <div className="mt-auto">
-          <p className="text-[32px] font-bold text-[#1e293b] dark:text-white leading-none mb-1">
+          <p className={clsx(
+            "font-bold text-[#1e293b] dark:text-white leading-none mb-1",
+            typeof value === 'string' && value.length > 8 ? "text-[22px]" : "text-[32px]"
+          )}>
             {value}
           </p>
           {sub && (
@@ -764,7 +808,7 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) 
         {/* Hover Provenance Overlay Tooltip */}
         {showTooltip && dataSource && (
           <div 
-            className="absolute inset-0 rounded-[20px] p-4 z-20 flex flex-col justify-center animate-fade-in backdrop-blur-[1px] border shadow-xl"
+            className="absolute inset-0 rounded-[20px] p-4 z-20 flex flex-col justify-center animate-fade-in backdrop-blur-[1px] border shadow-xl pointer-events-none"
             style={{ 
               backgroundColor: isDark ? '#1e293b' : '#ffffff',
               borderColor: isDark ? '#334155' : '#f1f5f9'
@@ -798,6 +842,29 @@ const RiskDashboard = () => {
     const [categoryView, setCategoryView] = useState('table');
     const [deptView, setDeptView] = useState('table');
     const [activeModalRating, setActiveModalRating] = useState(null);
+
+    const getStageCapacity = (stageName) => {
+        if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
+        const stageProjects = data.portfolio_summary.filter(p => p.stage === stageName);
+        const sum = stageProjects.reduce((acc, proj) => {
+            const capItem = data.project_capacities.find(c => c.name === proj.code);
+            return acc + (capItem ? capItem.capacity : 0);
+        }, 0);
+        return Math.round(sum);
+    };
+
+    const getWeightedAverageScore = () => {
+        if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
+        let totalWeightedScore = 0;
+        let totalCapacity = 0;
+        data.portfolio_summary.forEach(p => {
+            const capItem = data.project_capacities.find(c => c.name === p.code);
+            const capacity = capItem ? capItem.capacity : 0;
+            totalWeightedScore += p.avg_score * capacity;
+            totalCapacity += capacity;
+        });
+        return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : 0;
+    };
 
     useEffect(() => {
         axios.get('/api/dashboard/')
@@ -873,38 +940,36 @@ const RiskDashboard = () => {
                     dataSource="Sum of critical (>= 3.5) and high (>= 2.8) priority RiskEntry counts aggregated across all assigned projects."
                 />
                 <KpiCard 
-                    label="Monitored Items" 
-                    value={data.portfolio_summary.length}
-                    sub="Active Registers"
-                    icon={Layers}
+                    label="Active Users" 
+                    value={data.active_users_count || 0}
+                    sub="System Directory"
+                    icon={Users}
                     theme="indigo"
-                    dataSource="Count of active Project instances currently visible in your operational portfolio."
+                    dataSource="Total count of active user accounts registered in the database directory (excluding disabled profiles)."
                 />
                 <KpiCard 
                     label="Avg Portfolio Score" 
-                    value={data.portfolio_summary.length > 0 
-                        ? (data.portfolio_summary.reduce((acc, p) => acc + p.avg_score, 0) / data.portfolio_summary.length).toFixed(1) 
-                        : 0}
-                    sub="Systemic Average"
+                    value={getWeightedAverageScore()}
+                    sub="Weighted Average"
                     icon={TrendingUp}
                     theme="emerald"
-                    dataSource="Dynamically calculated mean of the average risk scores (calculated as (L * I * W) / 5 per entry) across all projects."
+                    dataSource="Weighted average of project risk scores (L * I * W / 5 per entry), where each project's average score is weighted by its registered capacity in MWp."
                 />
             </div>
 
             {/* Projects & Capacity KPI Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard 
-                    label="Total Capacity" 
-                    value={`${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
-                    sub="Cumulative Capacity"
+                    label="Total Projects" 
+                    value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
+                    sub="Capacity total"
                     icon={Zap}
                     theme="emerald"
-                    dataSource="Sum of capacity_mw values extracted from active Project models currently registered."
+                    dataSource="Total registered projects along with cumulative registered capacity summed across all development stages."
                 />
                 <KpiCard 
                     label="Pipeline Projects" 
-                    value={data.project_stages.find(s => s.name === 'Pipeline')?.value || 0}
+                    value={`${data.project_stages.find(s => s.name === 'Pipeline')?.value || 0} | ${getStageCapacity('Pipeline').toLocaleString()} MWp`}
                     sub="In Development"
                     icon={Layers}
                     theme="blue"
@@ -912,7 +977,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Under Construction" 
-                    value={data.project_stages.find(s => s.name === 'Under Construction')?.value || 0}
+                    value={`${data.project_stages.find(s => s.name === 'Under Construction')?.value || 0} | ${getStageCapacity('Under Construction').toLocaleString()} MWp`}
                     sub="Actively being built"
                     icon={TrendingUp}
                     theme="amber"
@@ -920,7 +985,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Operational Projects" 
-                    value={data.project_stages.find(s => s.name === 'Operational')?.value || 0}
+                    value={`${data.project_stages.find(s => s.name === 'Operational')?.value || 0} | ${getStageCapacity('Operational').toLocaleString()} MWp`}
                     sub="Fully Commissioned"
                     icon={ShieldAlert}
                     theme="indigo"
