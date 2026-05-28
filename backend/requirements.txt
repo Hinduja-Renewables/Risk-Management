@@ -12,7 +12,9 @@ django-filter
 requests
 msal
 boto3
-django-ses
+django-crontab
 django-storages
 openpyxl
+reportlab
+bandit
 

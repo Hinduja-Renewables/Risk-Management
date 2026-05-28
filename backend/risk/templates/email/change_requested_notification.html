@@ -1,0 +1,66 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}Field Change Request{% endblock %}
+{% block header_title %}Risk Change Request{% endblock %}
+{% block header_subtitle %}A field change has been submitted for approval{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+<p>A risk field change has been submitted and requires your approval.</p>
+
+<div class="info-box">
+    <div class="label">Requested By</div>
+    <div class="value">{{ requested_by }}</div>
+</div>
+
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th width="40%">Field</th>
+        <th width="60%">Details</th>
+    </tr>
+    <tr>
+        <td><strong>Project</strong></td>
+        <td>{{ project_name }} ({{ project_code }})</td>
+    </tr>
+    <tr>
+        <td><strong>Sub-Risk</strong></td>
+        <td>{{ sub_risk_name|default:"—" }}</td>
+    </tr>
+    <tr>
+        <td><strong>Request Type</strong></td>
+        <td><span class="badge badge-update">UPDATE</span></td>
+    </tr>
+    {% if changed_fields %}
+    <tr>
+        <td><strong>Changed Fields</strong></td>
+        <td>{{ changed_fields }}</td>
+    </tr>
+    {% endif %}
+</table>
+
+{% if field_changes %}
+<h2>Proposed Changes</h2>
+<table class="detail-table" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <th width="33%">Field</th>
+        <th width="33%">Current</th>
+        <th width="34%">Proposed</th>
+    </tr>
+    {% for change in field_changes %}
+    <tr>
+        <td><strong>{{ change.field }}</strong></td>
+        <td>{{ change.current|default:"—" }}</td>
+        <td style="color: #006666; font-weight: 600;">{{ change.proposed|default:"—" }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+
+<p style="text-align: center;">
+    <a href="{{ action_url }}" class="cta-btn">Review Changes →</a>
+</p>
+
+<hr class="separator">
+<p style="font-size: 12px; color: #888;">This change request is pending your review. Please approve or reject it in the Risk Management Portal.</p>
+{% endblock %}
