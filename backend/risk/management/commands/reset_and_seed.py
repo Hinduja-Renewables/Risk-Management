@@ -55,5 +55,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.WARNING(f"Reseeding live entries from {seed_file}..."))
         # Seed live data as current entries
         seed_data(seed_file, force=True)
-
+#C
         self.stdout.write(self.style.SUCCESS("Reset and reseed completed successfully for all registers."))
