@@ -170,11 +170,11 @@
   }
 
   /* Premium Background Tints */
-  .bg-tint-emerald { @apply bg-emerald-50/50 dark:bg-emerald-500/5; }
-  .bg-tint-blue { @apply bg-blue-50/50 dark:bg-blue-500/5; }
-  .bg-tint-indigo { @apply bg-indigo-50/50 dark:bg-indigo-500/5; }
-  .bg-tint-rose { @apply bg-rose-50/50 dark:bg-rose-500/5; }
-  .bg-tint-amber { @apply bg-amber-50/50 dark:bg-amber-500/5; }
+  .bg-tint-emerald { @apply bg-white dark:bg-emerald-500/5; }
+  .bg-tint-blue { @apply bg-white dark:bg-blue-500/5; }
+  .bg-tint-indigo { @apply bg-white dark:bg-indigo-500/5; }
+  .bg-tint-rose { @apply bg-white dark:bg-rose-500/5; }
+  .bg-tint-amber { @apply bg-white dark:bg-amber-500/5; }
 }
 
 /* Global utility overrides for text slate shades to be pure black in light mode and white in dark mode */

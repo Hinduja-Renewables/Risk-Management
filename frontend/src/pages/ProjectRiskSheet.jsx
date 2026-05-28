@@ -1604,7 +1604,7 @@ const ProjectRiskSheet = () => {
                     title="Project Attachments"
                     subtitle="Supporting documents and evidence"
                     rightNode={
-                        <label className="btn-primary flex items-center gap-2 cursor-pointer text-sm py-1.5 px-3">
+                        <label className="btn-primary flex items-center justify-center gap-1.5 cursor-pointer text-xs !h-8 !px-3.5 !rounded-lg active:scale-95 transition-all duration-200">
                             {uploading ? (
                                 <div className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                             ) : (

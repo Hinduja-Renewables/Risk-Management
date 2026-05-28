@@ -140,7 +140,7 @@ const PortfolioTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {sortedData.map((proj) => (
-                        <tr key={proj.id} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={proj.id} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                             <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate" title={proj.name}>
                                 <Link 
                                     to={`/projects/${proj.id}/risks`}
@@ -287,7 +287,7 @@ const PortfolioTrendTable = ({ data }) => {
                     {data.map((row, idx) => {
                         const total = row.Critical + row.High + row.Medium;
                         return (
-                            <tr key={idx} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                            <tr key={idx} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                                 <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">{row.month}</td>
                                 <td className="py-3.5 px-4 text-center font-bold text-rose-600 dark:text-rose-450">{row.Critical}</td>
                                 <td className="py-3.5 px-4 text-center font-bold text-orange-500 dark:text-orange-450">{row.High}</td>
@@ -466,7 +466,7 @@ const CategoryIntensityTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {data.map((cat, index) => (
-                        <tr key={index} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                             <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat.name}</td>
                             <td className="py-4 px-4 text-center text-slate-600 dark:text-slate-400 font-bold">{cat.exposed_projects}</td>
                             <td className="py-4 px-4 text-center font-bold">
@@ -606,7 +606,7 @@ const DeptHistoricalTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {allDepts.map((dept, index) => (
-                        <tr key={index} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                             <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
                             {months.map(m => {
                                 const score = data.find(p => p.month === m)?.[dept];
