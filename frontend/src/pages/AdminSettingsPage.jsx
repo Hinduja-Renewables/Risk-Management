@@ -28,13 +28,10 @@ const AdminSettingsPage = () => {
     };
 
     return (
-        <div className="w-full flex-1 flex flex-col space-y-6 overflow-hidden">
-            <PageTitleBar 
-                title="System Settings" 
-                subtitle="Configure users, departments, and roles" 
-            />
+        <div className="flex-1 flex flex-col space-y-6 overflow-hidden -mx-8 px-8">
 
-            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm shrink-0">
+
+            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 shrink-0 -mx-8 px-8 border-b border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex gap-1">
                     {tabs.map(tab => {
                         const Icon = tab.icon;
@@ -63,7 +60,7 @@ const AdminSettingsPage = () => {
                             onClick={() => window.dispatchEvent(new Event('open-provision-modal'))}
                             className="btn-primary h-9 px-4 text-sm font-bold"
                         >
-                            <UserPlus size={16} /> Provision user
+                            <UserPlus size={16} /> Add user
                         </button>
                     )}
                     {activeTab === 'departments' && (

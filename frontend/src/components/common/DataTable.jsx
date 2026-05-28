@@ -225,12 +225,12 @@ const DataTable = ({
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto min-h-0 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="flex-1 overflow-visible min-h-0 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="min-w-full border-separate border-spacing-0">
-          <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800">
+          <thead className="bg-slate-50 dark:bg-slate-800">
             <tr>
               {selectable ? (
-                <th className="border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left">
+                <th className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left">
                   <input
                     type="checkbox"
                     checked={isAllSelected}
@@ -242,7 +242,7 @@ const DataTable = ({
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className="group border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left text-[12px] font-semibold text-slate-500 dark:text-slate-400"
+                  className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 group border-b border-slate-200 dark:border-slate-800 px-3 py-2 text-left text-[12px] font-semibold text-slate-500 dark:text-slate-400"
                 >
                   <div className="relative flex items-center gap-1.5">
                     <button

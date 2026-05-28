@@ -176,26 +176,25 @@ const MasterDataPage = () => {
     }
 
     return (
-        <div className="w-full flex-1 flex flex-col space-y-6">
+        <div className="w-full flex-1 flex flex-col space-y-3">
             <PageTitleBar 
                 title="Risk Master Data" 
-                subtitle="Manage the global list of risks across all projects" 
             />
 
-            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm shrink-0">
+            <div className="flex justify-between items-center bg-white dark:bg-slate-900 py-2 px-4 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm shrink-0">
                 <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                    <Database size={20} className="text-emerald-600" />
-                    <span className="font-medium text-sm">Central repository of risks. Changes here affect all projects.</span>
+                    <Database size={16} className="text-emerald-600" />
+                    <span className="font-medium text-xs">Central repository of risks. Changes here affect all projects.</span>
                 </div>
                 <button 
                     onClick={openAddModal}
-                    className="btn-primary h-10 px-4 text-sm font-bold"
+                    className="btn-primary h-8 px-3.5 text-xs font-bold"
                 >
-                    <Plus size={16} /> Add new risk
+                    <Plus size={14} /> Add new risk
                 </button>
             </div>
 
-            <div className="flex-1 min-h-[500px] h-[calc(100vh-320px)] bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+            <div className="flex-1 min-h-[500px] bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-visible flex flex-col">
                 {loading ? (
                     <div className="flex-1 flex items-center justify-center">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>

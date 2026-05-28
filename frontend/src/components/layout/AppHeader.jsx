@@ -187,17 +187,17 @@ const AppHeader = () => {
 
             {notifOpen && (
               <div className="absolute right-0 mt-2 w-[420px] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in z-50">
-                <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <div className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                   <div className="flex items-center gap-2 flex-nowrap whitespace-nowrap overflow-hidden">
-                    <h3 className="font-bold text-slate-900 dark:text-white text-sm tracking-tight">Notifications</h3>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm tracking-tight leading-none">Notifications</h3>
                     {unreadCount > 0 && (
-                      <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] font-black px-1.5 py-1 rounded-sm whitespace-nowrap shrink-0">
+                      <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] font-black px-1.5 py-0.5 rounded-sm whitespace-nowrap shrink-0 flex items-center justify-center leading-none">
                         {unreadCount} New
                       </span>
                     )}
                   </div>
                   {unreadCount > 0 && (
-                    <button onClick={markAllAsRead} className="text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors">
+                    <button onClick={markAllAsRead} className="text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors leading-none">
                       Mark all read
                     </button>
                   )}

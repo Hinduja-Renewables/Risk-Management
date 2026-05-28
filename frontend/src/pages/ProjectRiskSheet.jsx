@@ -988,7 +988,7 @@ const ProjectRiskSheet = () => {
                                 {riskAccess === 'all' && (
                                     <button 
                                         onClick={handleCaptureSnapshot}
-                                        className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-all shadow-sm"
+                                        className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold transition-all shadow-sm"
                                     >
                                         <Download size={16} />
                                         Capture Monthly Snapshot
@@ -1663,10 +1663,9 @@ const ProjectRiskSheet = () => {
             {(editingRisk || isAddModalOpen) && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
                     <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
-                        <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{editingRisk ? editingRisk.sub_risk_details.name : 'Select a taxonomy sub-risk to begin'}</p>
                             </div>
                             <button onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-sm transition shadow-sm text-slate-500 dark:text-slate-400"><X size={18} /></button>
                         </div>
@@ -2077,20 +2076,9 @@ const ProjectRiskSheet = () => {
             {selectedApproval && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
                     <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
-                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                        <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
-                                <div className="flex items-center gap-2">
-                                    <span className={clsx(
-                                        "px-2.5 py-0.5 rounded text-[10px] font-black",
-                                        selectedApproval.request_type === 'CREATE' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-blue-100 text-blue-800 dark:bg-blue-950/30 dark:text-blue-400'
-                                    )}>
-                                        {selectedApproval.request_type === 'CREATE' ? 'New Risk Proposal' : 'Risk Update Proposal'}
-                                    </span>
-                                    <span className="text-xs text-slate-400 font-medium">
-                                        by {selectedApproval.requested_by_name}
-                                    </span>
-                                </div>
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                                     {selectedApproval.risk_entry_details?.sub_risk_details?.name || selectedApproval.payload?.sub_risk_name || 'Risk Details'}
                                 </h2>
                             </div>

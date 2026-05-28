@@ -44,11 +44,11 @@ const AppSidebar = () => {
     <aside
       className={clsx(
         "hidden h-full shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
-        sidebarCollapsed ? "w-20" : "w-64",
+        sidebarCollapsed ? "w-20" : "w-56",
       )}
     >
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+      <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-6">
         <div className="space-y-1">
           {filteredMenu.map(item => {
             const Icon = iconMap[item.icon];
@@ -57,8 +57,8 @@ const AppSidebar = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) => clsx(
-                  "flex items-center gap-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
-                  sidebarCollapsed ? "justify-center px-0" : "px-3",
+                  "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                  sidebarCollapsed ? "justify-center px-0" : "px-2.5",
                   isActive 
                     ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -71,7 +71,7 @@ const AppSidebar = () => {
                       isActive ? "text-emerald-600" : "text-slate-400 group-hover:text-slate-600",
                       !sidebarCollapsed && "group-hover:scale-110"
                     )} />
-                    {!sidebarCollapsed && <span>{item.label}</span>}
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </>
                 )}
               </NavLink>
@@ -81,7 +81,7 @@ const AppSidebar = () => {
 
         {filteredAdminMenu.length > 0 && (
           <div className="space-y-1">
-            {!sidebarCollapsed && <p className="px-4 text-[11px] font-bold text-slate-500 mb-2">Settings</p>}
+            {!sidebarCollapsed && <p className="px-3 text-[11px] font-bold text-slate-500 mb-2">Settings</p>}
             {filteredAdminMenu.map(item => {
               const Icon = iconMap[item.icon];
               return (
@@ -89,8 +89,8 @@ const AppSidebar = () => {
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) => clsx(
-                    "flex items-center gap-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
-                    sidebarCollapsed ? "justify-center px-0" : "px-3",
+                    "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                    sidebarCollapsed ? "justify-center px-0" : "px-2.5",
                     isActive 
                       ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -103,7 +103,7 @@ const AppSidebar = () => {
                         isActive ? "text-emerald-600" : "text-slate-400 group-hover:text-slate-600",
                         !sidebarCollapsed && "group-hover:scale-110"
                       )} />
-                      {!sidebarCollapsed && <span>{item.label}</span>}
+                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                     </>
                   )}
                 </NavLink>

@@ -134,7 +134,7 @@ const PortfolioTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {sortedData.map((proj) => (
-                        <tr key={proj.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={proj.id} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                             <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate" title={proj.name}>
                                 <Link 
                                     to={`/projects/${proj.id}/risks`}
@@ -242,7 +242,7 @@ const PortfolioTrendTable = ({ data }) => {
                     {data.map((row, idx) => {
                         const total = row.Critical + row.High + row.Medium;
                         return (
-                            <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                            <tr key={idx} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                                 <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">{row.month}</td>
                                 <td className="py-3.5 px-4 text-center font-bold text-rose-600 dark:text-rose-450">{row.Critical}</td>
                                 <td className="py-3.5 px-4 text-center font-bold text-orange-500 dark:text-orange-450">{row.High}</td>
@@ -396,7 +396,7 @@ const CategoryIntensityTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {data.map((cat, index) => (
-                        <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={index} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                             <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat.name}</td>
                             <td className="py-4 px-4 text-center text-slate-600 dark:text-slate-400 font-bold">{cat.exposed_projects}</td>
                             <td className="py-4 px-4 text-center font-bold">
@@ -512,7 +512,7 @@ const DeptHistoricalTable = ({ data }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {allDepts.map((dept, index) => (
-                        <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <tr key={index} className="even:bg-slate-50/30 dark:even:bg-slate-800/10 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
                             <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
                             {months.map(m => {
                                 const score = data.find(p => p.month === m)?.[dept];
@@ -746,7 +746,6 @@ const RiskDashboard = () => {
         <div className="space-y-6 animate-slide-in flex flex-col h-full pb-8">
             <PageTitleBar 
                 title="Enterprise Risk Insights" 
-                subtitle="Visual analysis of portfolio-wide risk distribution and historical trends" 
             />
 
             {/* Compact KPI Row */}
@@ -822,7 +821,6 @@ const RiskDashboard = () => {
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Portfolio risk concentration</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">All active projects by risk score</p>
                         </div>
                     }
                     rightNode={
@@ -851,7 +849,6 @@ const RiskDashboard = () => {
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-wide risk profile</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">Overall distribution of risk ratings</p>
                         </div>
                     }
                 >
@@ -866,7 +863,6 @@ const RiskDashboard = () => {
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category intensity map</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">Average risk score by taxonomy category</p>
                         </div>
                     }
                     rightNode={<ViewToggle view={categoryView} onChange={setCategoryView} />}
@@ -886,7 +882,6 @@ const RiskDashboard = () => {
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department historical performance</h3>
-                            <p className="text-xs font-bold text-slate-400 mt-1">All departments average risk over last 6 months</p>
                         </div>
                     }
                     rightNode={<ViewToggle view={deptView} onChange={setDeptView} />}
@@ -902,14 +897,13 @@ const RiskDashboard = () => {
             {/* Rating Category Popup Modal */}
             {activeModalRating && createPortal(
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-8 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
-                        <div className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                     <span className="h-3.5 w-3.5 rounded-full animate-pulse" style={{ backgroundColor: activeModalRating === 'Critical' ? '#ef4444' : activeModalRating === 'High' ? '#f97316' : '#eab308' }} />
                                     {activeModalRating} Priority Risks
                                 </h3>
-                                <p className="text-xs font-bold text-slate-400 mt-1">Listing all active risks in this category</p>
                             </div>
                             <button 
                                 onClick={() => setActiveModalRating(null)}

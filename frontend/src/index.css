@@ -25,7 +25,7 @@
   /* Backgrounds & Text */
   --bg-main: #f8fafc;
   --bg-card: #ffffff;
-  --text-main: #0f172a;
+  --text-main: #000000;
   --text-muted: #64748b;
   --border-light: #e2e8f0;
   
@@ -43,7 +43,7 @@
 .dark {
   --bg-main: #020617; /* slate-950 */
   --bg-card: #0f172a; /* slate-900 */
-  --text-main: #f8fafc; /* slate-50 */
+  --text-main: #ffffff; /* pure white */
   --text-muted: #64748b; /* slate-500 */
   --border-light: #1e293b; /* slate-800 */
   --sidebar-bg: #020617;
@@ -62,7 +62,7 @@
   }
   
   body {
-    @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 antialiased;
+    @apply bg-slate-50 dark:bg-slate-950 text-black dark:text-white antialiased;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 0.875rem; /* 14px */
     line-height: 1.6;
@@ -79,7 +79,7 @@
   #app-main-layout h4, 
   #app-main-layout h5, 
   #app-main-layout h6 {
-    @apply font-semibold tracking-tight text-slate-900 dark:text-white;
+    @apply font-semibold tracking-tight text-black dark:text-white;
     font-family: 'Inter', sans-serif;
   }
 
@@ -90,8 +90,8 @@
   #app-main-layout h5 { @apply text-xs mb-1; }
   #app-main-layout h6 { @apply text-[0.625rem] mb-1; }
 
-  #app-main-layout p {
-    @apply text-slate-500 dark:text-slate-400 mb-2 font-normal;
+  #app-main-layout p:not(.text-slate-500):not(.text-slate-400):not(.text-muted):not(.text-caption):not(.field-label) {
+    @apply text-black dark:text-white mb-2 font-normal;
   }
 
   /* Global Weight Normalization Overrides (Scoped to App) */
@@ -103,10 +103,10 @@
   #app-main-layout .font-normal { font-weight: 400 !important; }
 
   /* Compact Typography System */
-  .text-h1 { @apply text-2xl font-bold tracking-tight; }
-  .text-h2 { @apply text-xl font-semibold tracking-tight; }
-  .text-h3 { @apply text-lg font-semibold tracking-tight text-slate-900 dark:text-white; }
-  .text-body { @apply text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-normal; }
+  .text-h1 { @apply text-2xl font-bold tracking-tight text-black dark:text-white; }
+  .text-h2 { @apply text-xl font-semibold tracking-tight text-black dark:text-white; }
+  .text-h3 { @apply text-lg font-semibold tracking-tight text-black dark:text-white; }
+  .text-body { @apply text-sm text-black dark:text-white leading-relaxed font-normal; }
   .text-caption { @apply text-xs text-slate-500 font-medium; }
 }
 
@@ -151,7 +151,7 @@
     @apply bg-[var(--tax-header)] text-white p-3 font-semibold border-r border-b border-white/5 text-xs;
   }
   .risk-table td {
-    @apply p-2.5 border-r border-b border-[var(--border-light)] text-slate-600 font-normal;
+    @apply p-2.5 border-r border-b border-[var(--border-light)] text-black dark:text-white font-normal;
   }
   .risk-table tr.category-row {
     @apply bg-[var(--tax-category)] text-white font-semibold text-xs;
@@ -163,6 +163,53 @@
   .bg-tint-indigo { @apply bg-indigo-50/50 dark:bg-indigo-500/5; }
   .bg-tint-rose { @apply bg-rose-50/50 dark:bg-rose-500/5; }
   .bg-tint-amber { @apply bg-amber-50/50 dark:bg-amber-500/5; }
+}
+
+/* Global utility overrides for text slate shades to be pure black in light mode and white in dark mode */
+#app-main-layout .text-slate-900,
+#app-main-layout .text-slate-850,
+#app-main-layout .text-slate-800,
+#app-main-layout .text-slate-700,
+#app-main-layout .text-slate-600 {
+  color: #000000 !important;
+}
+
+.dark #app-main-layout .text-slate-900,
+.dark #app-main-layout .text-slate-850,
+.dark #app-main-layout .text-slate-800,
+.dark #app-main-layout .text-slate-700,
+.dark #app-main-layout .text-slate-600 {
+  color: #ffffff !important;
+}
+
+/* Sidebar Nav Inactive Links Typography Override to prevent cramping and keep it elegant */
+#app-main-layout aside a:not(.active) {
+  color: #64748b !important; /* slate-500 */
+}
+#app-main-layout aside a:not(.active) svg {
+  color: #94a3b8 !important; /* slate-400 */
+}
+#app-main-layout aside a:not(.active):hover {
+  color: #0f172a !important; /* slate-900 */
+  background-color: #f8fafc !important; /* slate-50 */
+}
+#app-main-layout aside a:not(.active):hover svg {
+  color: #475569 !important; /* slate-600 */
+}
+
+/* Dark Mode Sidebar Nav Inactive Links Override */
+.dark #app-main-layout aside a:not(.active) {
+  color: #94a3b8 !important; /* slate-400 */
+}
+.dark #app-main-layout aside a:not(.active) svg {
+  color: #475569 !important; /* slate-600 */
+}
+.dark #app-main-layout aside a:not(.active):hover {
+  color: #ffffff !important; /* white */
+  background-color: #1e293b !important; /* slate-800 */
+}
+.dark #app-main-layout aside a:not(.active):hover svg {
+  color: #94a3b8 !important; /* slate-400 */
 }
 
 /* Animations */
