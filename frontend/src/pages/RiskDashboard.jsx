@@ -607,19 +607,6 @@ const DeptHistoricalChart = ({ data }) => {
                             <LabelList dataKey={month} position="top" offset={6} formatter={(v) => v > 0 ? v.toFixed(1) : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />
                         </Bar>
                     ))}
-                    {allMonths.map((month, idx) => (
-                        <Line
-                            key={`line-${month}`}
-                            type="monotone"
-                            dataKey={month}
-                            stroke={lineColors[month] || fallbackColors[idx % fallbackColors.length]}
-                            strokeWidth={3}
-                            dot={{ r: 4, fill: '#fff', stroke: lineColors[month] || fallbackColors[idx % fallbackColors.length], strokeWidth: 2 }}
-                            activeDot={{ r: 6 }}
-                            legendType="none"
-                            animationDuration={1500}
-                        />
-                    ))}
                 </ComposedChart>
             </ResponsiveContainer>
         </div>
