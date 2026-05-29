@@ -1399,6 +1399,7 @@ class DashboardViewSet(viewsets.ViewSet):
             scores = [float(e.risk_score) for e in entries]
             avg_score = sum(scores) / len(scores) if scores else 0
             avg_score = min(5.0, avg_score)
+            exposed_projects = len(set(e.project_id for e in entries if float(e.risk_score) > 3.2))
             
             dept_stats.append({
                 'department': d.name,
@@ -1406,7 +1407,8 @@ class DashboardViewSet(viewsets.ViewSet):
                 'missing_justification': missing_just,
                 'missing_mitigation': missing_mit,
                 'unacknowledged_justification': unack_just,
-                'avg_score': round(float(avg_score), 1)
+                'avg_score': round(float(avg_score), 1),
+                'exposed_projects': exposed_projects
             })
 
         # Department Historical Data (Only April and May 2026)
@@ -1528,7 +1530,8 @@ class DashboardViewSet(viewsets.ViewSet):
                 'project_code': entry.project.code,
                 'risk_name': entry.sub_risk.name,
                 'rating': rating,
-                'score': round(score, 1)
+                'score': round(score, 1),
+                'department_name': entry.owner.name if entry.owner else 'Unassigned'
             })
 
         # Portfolio Trend Data

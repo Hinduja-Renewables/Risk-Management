@@ -805,7 +805,7 @@ const CategoryTrendTable = ({ data }) => {
     );
 };
 
-const DeptHistoricalTable = ({ data }) => {
+const DeptHistoricalTable = ({ data, departmentStats, onDeptClick }) => {
     if (!data || data.length === 0) return null;
 
     // Extract all months
@@ -822,25 +822,38 @@ const DeptHistoricalTable = ({ data }) => {
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
                         {months.map(m => (
                             <th key={m} className="py-3 px-4 text-right bg-white dark:bg-slate-900">{m}</th>
                         ))}
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {allDepts.map((dept, index) => (
-                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                            <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
-                            {months.map(m => {
-                                const score = data.find(p => p.month === m)?.[dept];
-                                return (
-                                    <td key={m} className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
-                                        {score !== undefined ? score.toFixed(2) : '-'}
-                                    </td>
-                                );
-                            })}
-                        </tr>
-                    ))}
+                    {allDepts.map((dept, index) => {
+                        const deptStat = departmentStats?.find(s => s.department === dept);
+                        const exposedCount = deptStat ? deptStat.exposed_projects : 0;
+                        return (
+                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
+                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
+                                <td className="py-4 px-4 text-center">
+                                    <button
+                                        onClick={() => onDeptClick && onDeptClick(dept)}
+                                        className="inline-flex items-center justify-center px-3 py-1 rounded-lg border border-indigo-250 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors cursor-pointer"
+                                    >
+                                        {exposedCount}
+                                    </button>
+                                </td>
+                                {months.map(m => {
+                                    const score = data.find(p => p.month === m)?.[dept];
+                                    return (
+                                        <td key={m} className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
+                                            {score !== undefined ? score.toFixed(2) : '-'}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </table>
         </div>
@@ -1123,6 +1136,7 @@ const RiskDashboard = () => {
     const [categoryView, setCategoryView] = useState('table');
     const [deptView, setDeptView] = useState('table');
     const [activeModalRating, setActiveModalRating] = useState(null);
+    const [activeModalDept, setActiveModalDept] = useState(null);
 
     const getStageCapacity = (stageName) => {
         if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
@@ -1390,7 +1404,11 @@ const RiskDashboard = () => {
                             <DeptTrendTable data={data.department_historical} />
                         </div>
                     ) : (
-                        <DeptHistoricalTable data={data.department_historical} />
+                        <DeptHistoricalTable 
+                            data={data.department_historical} 
+                            departmentStats={data.department_stats}
+                            onDeptClick={setActiveModalDept}
+                        />
                     )}
                 </SectionCard>
             </div>
@@ -1439,6 +1457,55 @@ const RiskDashboard = () => {
                                     ))
                             ) : (
                                 <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found in this category.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+            {activeModalDept && createPortal(
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span className="h-3.5 w-3.5 rounded-full bg-indigo-500 animate-pulse" />
+                                    {activeModalDept} Department Risks
+                                </h3>
+                            </div>
+                            <button 
+                                onClick={() => setActiveModalDept(null)}
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <div className="my-4 overflow-y-auto max-h-[60vh] pr-2 space-y-3">
+                            {data.all_risks && data.all_risks.filter(r => r.department_name === activeModalDept).length > 0 ? (
+                                [...data.all_risks]
+                                    .filter(r => r.department_name === activeModalDept)
+                                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                                    .map((risk, idx) => (
+                                        <Link 
+                                            key={idx}
+                                            to={`/projects/${risk.project_id}/risks`}
+                                            onClick={() => setActiveModalDept(null)}
+                                            className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate group-hover/risk:text-blue-600 dark:group-hover/risk:text-blue-400 transition-colors">{risk.risk_name}</h4>
+                                                <p className="text-xs text-slate-400 font-bold mt-1 truncate">{risk.project_name} ({risk.project_code})</p>
+                                            </div>
+                                            <span className="text-sm font-black text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-850 px-3.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm min-w-[58px] text-center ml-4 shrink-0">
+                                                {risk.score}
+                                            </span>
+                                        </Link>
+                                    ))
+                            ) : (
+                                <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found for this department.</p>
                             )}
                         </div>
                     </div>
