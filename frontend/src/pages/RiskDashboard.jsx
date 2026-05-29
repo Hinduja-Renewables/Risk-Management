@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
@@ -979,6 +979,99 @@ const ProjectCapacityChart = ({ data }) => {
     );
 };
 
+const LikelihoodImpactHeatmap = ({ heatmapData }) => {
+    if (!heatmapData || heatmapData.length === 0) return null;
+
+    const rows = [5, 4, 3, 2, 1];
+    const cols = [1, 2, 3, 4, 5];
+
+    const getCellColor = (avgScore, count) => {
+        if (count === 0) return 'bg-[#fafafa]/80 dark:bg-slate-900/10 text-slate-300 dark:text-slate-700 border-slate-100 dark:border-slate-800/40';
+        if (avgScore >= 3.5) return 'bg-rose-600 dark:bg-rose-700 text-white border-rose-700 dark:border-rose-800 shadow-sm';
+        if (avgScore >= 2.8) return 'bg-orange-500 dark:bg-orange-650 text-white border-orange-600 dark:border-orange-750 shadow-sm';
+        if (avgScore >= 2.0) return 'bg-amber-500 dark:bg-amber-600 text-white border-amber-600 dark:border-amber-700 shadow-sm';
+        return 'bg-emerald-500 dark:bg-emerald-600 text-white border-emerald-600 dark:border-emerald-700 shadow-sm';
+    };
+
+    const getCellTextStyles = (count) => {
+        if (count === 0) return 'text-slate-300 dark:text-slate-700';
+        return '';
+    };
+
+    return (
+        <div className="w-full max-w-4xl mx-auto py-4">
+            <div className="grid grid-cols-[60px_1fr] gap-4">
+                <div className="flex items-center justify-center font-bold text-xs text-slate-400">L \ I</div>
+                
+                <div className="grid grid-cols-5 gap-3 text-center font-bold text-xs text-slate-500 dark:text-slate-400">
+                    {cols.map(c => (
+                        <div key={c}>I-{c}</div>
+                    ))}
+                </div>
+
+                {rows.map(r => {
+                    return (
+                        <React.Fragment key={r}>
+                            <div className="flex items-center justify-center font-bold text-xs text-slate-500 dark:text-slate-400">
+                                L-{r}
+                            </div>
+                            
+                            <div className="grid grid-cols-5 gap-3">
+                                {cols.map(c => {
+                                    const cell = heatmapData.find(d => d.likelihood === r && d.impact === c) || {
+                                        likelihood: r,
+                                        impact: c,
+                                        count: 0,
+                                        avg_score: (r * c * 1.0) / 5,
+                                        avg_weight: 1.0
+                                    };
+                                    const colorClass = getCellColor(cell.avg_score, cell.count);
+                                    const textOpacity = getCellTextStyles(cell.count);
+                                    return (
+                                        <div 
+                                            key={c}
+                                            className={`rounded-xl p-3 border flex flex-col items-center justify-center min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
+                                        >
+                                            <span className="text-2xl font-black">
+                                                {cell.count === 0 ? ((r * c * 1.0) / 5).toFixed(1) : cell.avg_score.toFixed(1)}
+                                            </span>
+                                            <span className={`text-[10px] font-bold mt-1 ${textOpacity}`}>
+                                                {cell.count === 0 ? '0 risks' : `${cell.count} ${cell.count === 1 ? 'risk' : 'risks'}`}
+                                            </span>
+                                            <span className={`text-[9px] font-semibold opacity-75 mt-0.5 ${textOpacity}`}>
+                                                {cell.count === 0 ? 'W^ 1.00' : `W^ ${cell.avg_weight.toFixed(2)}`}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </React.Fragment>
+                    );
+                })}
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-6 mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-emerald-500" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Low (&lt; 2.0)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-amber-500" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Medium (2.0 - 2.7)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-orange-500" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">High (2.8 - 3.4)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-rose-600" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Critical (&gt;= 3.5)</span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) => {
     const [showTooltip, setShowTooltip] = useState(false);
     const [isDark, setIsDark] = useState(false);
@@ -1148,17 +1241,20 @@ const RiskDashboard = () => {
         return Math.round(sum);
     };
 
-    const getWeightedAverageScore = () => {
+    const getWeightedAverageScore = (stageName) => {
         if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
         let totalWeightedScore = 0;
         let totalCapacity = 0;
-        data.portfolio_summary.forEach(p => {
+        const filteredSummary = stageName 
+            ? data.portfolio_summary.filter(p => p.stage === stageName)
+            : data.portfolio_summary;
+        filteredSummary.forEach(p => {
             const capItem = data.project_capacities.find(c => c.name === p.code);
             const capacity = capItem ? capItem.capacity : 0;
             totalWeightedScore += p.avg_score * capacity;
             totalCapacity += capacity;
         });
-        return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : 0;
+        return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : '0.0';
     };
 
     useEffect(() => {
@@ -1218,6 +1314,9 @@ const RiskDashboard = () => {
 
     if (!data) return null;
 
+    const numProjects = data.portfolio_summary.length;
+    const totalRiskValue = data.total_risks_count || 0;
+
     return (
         <div className={clsx(
             "space-y-6 flex flex-col h-full pb-8 transition-all duration-500 ease-in-out",
@@ -1275,12 +1374,12 @@ const RiskDashboard = () => {
                     dataSource="Total count of active user accounts registered in the database directory (excluding disabled profiles)."
                 />
                 <KpiCard 
-                    label="Avg Portfolio Score" 
-                    value={getWeightedAverageScore()}
-                    sub="Weighted Average"
+                    label="Total Risk" 
+                    value={totalRiskValue.toLocaleString()}
+                    sub={`${numProjects} projects × 45 risks`}
                     icon={TrendingUp}
                     theme="emerald"
-                    dataSource="Weighted average of project risk scores (L * I * W / 5 per entry), where each project's average score is weighted by its registered capacity in MWp."
+                    dataSource="Total Risk exposure factor calculated as the total number of projects multiplied by the total active risk entries."
                 />
             </div>
 
@@ -1288,7 +1387,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard 
                     label="Total Projects" 
-                    value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
+                    value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp | ${getWeightedAverageScore()}`}
                     sub="Capacity total"
                     icon={Zap}
                     theme="emerald"
@@ -1296,7 +1395,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Pipeline Projects" 
-                    value={`${data.project_stages.find(s => s.name === 'Pipeline')?.value || 0} | ${getStageCapacity('Pipeline').toLocaleString()} MWp`}
+                    value={`${data.project_stages.find(s => s.name === 'Pipeline')?.value || 0} | ${getStageCapacity('Pipeline').toLocaleString()} MWp | ${getWeightedAverageScore('Pipeline')}`}
                     sub="In Development"
                     icon={Layers}
                     theme="blue"
@@ -1304,7 +1403,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Under Construction" 
-                    value={`${data.project_stages.find(s => s.name === 'Under Construction')?.value || 0} | ${getStageCapacity('Under Construction').toLocaleString()} MWp`}
+                    value={`${data.project_stages.find(s => s.name === 'Under Construction')?.value || 0} | ${getStageCapacity('Under Construction').toLocaleString()} MWp | ${getWeightedAverageScore('Under Construction')}`}
                     sub="Actively being built"
                     icon={TrendingUp}
                     theme="amber"
@@ -1312,7 +1411,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Operational Projects" 
-                    value={`${data.project_stages.find(s => s.name === 'Operational')?.value || 0} | ${getStageCapacity('Operational').toLocaleString()} MWp`}
+                    value={`${data.project_stages.find(s => s.name === 'Operational')?.value || 0} | ${getStageCapacity('Operational').toLocaleString()} MWp | ${getWeightedAverageScore('Operational')}`}
                     sub="Fully Commissioned"
                     icon={ShieldAlert}
                     theme="indigo"
@@ -1359,6 +1458,20 @@ const RiskDashboard = () => {
                     }
                 >
                     <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
+                </SectionCard>
+            </div>
+
+            {/* Project-Wide Likelihood vs Impact Heatmap */}
+            <div className="grid grid-cols-1 gap-8">
+                <SectionCard 
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden min-h-[500px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
+                        </div>
+                    }
+                >
+                    <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
                 </SectionCard>
             </div>
 

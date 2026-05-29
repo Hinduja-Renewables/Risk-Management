@@ -1618,6 +1618,38 @@ class DashboardViewSet(viewsets.ViewSet):
         from django.contrib.auth.models import User
         active_users_count = User.objects.filter(is_active=True).count()
 
+        total_risks_qs = RiskEntry.objects.all()
+        if not user.is_superuser:
+            total_risks_qs = total_risks_qs.filter(project__assigned_users__user=user)
+        total_risks_count = total_risks_qs.count()
+
+        # Heatmap calculation
+        all_db_risks = RiskEntry.objects.select_related('project')
+        if not user.is_superuser:
+            all_db_risks = all_db_risks.filter(project__assigned_users__user=user)
+            
+        heatmap = defaultdict(list)
+        for r in all_db_risks:
+            l = r.likelihood
+            i = r.impact
+            if l and i:
+                heatmap[(l, i)].append(r)
+                
+        heatmap_data = []
+        for l in range(1, 6):
+            for i in range(1, 6):
+                cell_risks = heatmap[(l, i)]
+                count = len(cell_risks)
+                avg_score = sum(float(r.risk_score) for r in cell_risks) / count if count > 0 else (l * i * 1.0) / 5
+                avg_weight = sum(float(r.weightage) for r in cell_risks) / count if count > 0 else 1.0
+                heatmap_data.append({
+                    'likelihood': l,
+                    'impact': i,
+                    'count': count,
+                    'avg_score': round(avg_score, 2),
+                    'avg_weight': round(avg_weight, 2)
+                })
+
         return Response({
             'portfolio_summary': portfolio_summary,
             'portfolio_trend': portfolio_trend,
@@ -1629,7 +1661,9 @@ class DashboardViewSet(viewsets.ViewSet):
             'project_stages': project_stages,
             'project_capacities': project_capacities,
             'all_risks': all_risks,
-            'active_users_count': active_users_count
+            'active_users_count': active_users_count,
+            'total_risks_count': total_risks_count,
+            'heatmap_data': heatmap_data
         })
 
 class EnterpriseRiskViewSet(viewsets.ModelViewSet):
