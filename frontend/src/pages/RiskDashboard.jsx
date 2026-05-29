@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
@@ -805,7 +805,7 @@ const CategoryTrendTable = ({ data }) => {
     );
 };
 
-const DeptHistoricalTable = ({ data }) => {
+const DeptHistoricalTable = ({ data, departmentStats, onDeptClick }) => {
     if (!data || data.length === 0) return null;
 
     // Extract all months
@@ -822,25 +822,38 @@ const DeptHistoricalTable = ({ data }) => {
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
+                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
                         {months.map(m => (
                             <th key={m} className="py-3 px-4 text-right bg-white dark:bg-slate-900">{m}</th>
                         ))}
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {allDepts.map((dept, index) => (
-                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                            <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
-                            {months.map(m => {
-                                const score = data.find(p => p.month === m)?.[dept];
-                                return (
-                                    <td key={m} className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
-                                        {score !== undefined ? score.toFixed(2) : '-'}
-                                    </td>
-                                );
-                            })}
-                        </tr>
-                    ))}
+                    {allDepts.map((dept, index) => {
+                        const deptStat = departmentStats?.find(s => s.department === dept);
+                        const exposedCount = deptStat ? deptStat.exposed_projects : 0;
+                        return (
+                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
+                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
+                                <td className="py-4 px-4 text-center">
+                                    <button
+                                        onClick={() => onDeptClick && onDeptClick(dept)}
+                                        className="inline-flex items-center justify-center px-3 py-1 rounded-lg border border-indigo-250 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors cursor-pointer"
+                                    >
+                                        {exposedCount}
+                                    </button>
+                                </td>
+                                {months.map(m => {
+                                    const score = data.find(p => p.month === m)?.[dept];
+                                    return (
+                                        <td key={m} className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
+                                            {score !== undefined ? score.toFixed(2) : '-'}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </table>
         </div>
@@ -962,6 +975,99 @@ const ProjectCapacityChart = ({ data }) => {
                     </Bar>
                 </BarChart>
             </ResponsiveContainer>
+        </div>
+    );
+};
+
+const LikelihoodImpactHeatmap = ({ heatmapData }) => {
+    if (!heatmapData || heatmapData.length === 0) return null;
+
+    const rows = [5, 4, 3, 2, 1];
+    const cols = [1, 2, 3, 4, 5];
+
+    const getCellColor = (avgScore, count) => {
+        if (count === 0) return 'bg-[#fafafa]/80 dark:bg-slate-900/10 text-slate-300 dark:text-slate-700 border-slate-100 dark:border-slate-800/40';
+        if (avgScore >= 3.5) return 'bg-rose-600 dark:bg-rose-700 text-white border-rose-700 dark:border-rose-800 shadow-sm';
+        if (avgScore >= 2.8) return 'bg-orange-500 dark:bg-orange-650 text-white border-orange-600 dark:border-orange-750 shadow-sm';
+        if (avgScore >= 2.0) return 'bg-amber-500 dark:bg-amber-600 text-white border-amber-600 dark:border-amber-700 shadow-sm';
+        return 'bg-emerald-500 dark:bg-emerald-600 text-white border-emerald-600 dark:border-emerald-700 shadow-sm';
+    };
+
+    const getCellTextStyles = (count) => {
+        if (count === 0) return 'text-slate-300 dark:text-slate-700';
+        return '';
+    };
+
+    return (
+        <div className="w-full max-w-4xl mx-auto py-4">
+            <div className="grid grid-cols-[60px_1fr] gap-4">
+                <div className="flex items-center justify-center font-bold text-xs text-slate-400">L \ I</div>
+                
+                <div className="grid grid-cols-5 gap-3 text-center font-bold text-xs text-slate-500 dark:text-slate-400">
+                    {cols.map(c => (
+                        <div key={c}>I-{c}</div>
+                    ))}
+                </div>
+
+                {rows.map(r => {
+                    return (
+                        <React.Fragment key={r}>
+                            <div className="flex items-center justify-center font-bold text-xs text-slate-500 dark:text-slate-400">
+                                L-{r}
+                            </div>
+                            
+                            <div className="grid grid-cols-5 gap-3">
+                                {cols.map(c => {
+                                    const cell = heatmapData.find(d => d.likelihood === r && d.impact === c) || {
+                                        likelihood: r,
+                                        impact: c,
+                                        count: 0,
+                                        avg_score: (r * c * 1.0) / 5,
+                                        avg_weight: 1.0
+                                    };
+                                    const colorClass = getCellColor(cell.avg_score, cell.count);
+                                    const textOpacity = getCellTextStyles(cell.count);
+                                    return (
+                                        <div 
+                                            key={c}
+                                            className={`rounded-xl p-3 border flex flex-col items-center justify-center min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
+                                        >
+                                            <span className="text-2xl font-black">
+                                                {cell.count === 0 ? ((r * c * 1.0) / 5).toFixed(1) : cell.avg_score.toFixed(1)}
+                                            </span>
+                                            <span className={`text-[10px] font-bold mt-1 ${textOpacity}`}>
+                                                {cell.count === 0 ? '0 risks' : `${cell.count} ${cell.count === 1 ? 'risk' : 'risks'}`}
+                                            </span>
+                                            <span className={`text-[9px] font-semibold opacity-75 mt-0.5 ${textOpacity}`}>
+                                                {cell.count === 0 ? 'W^ 1.00' : `W^ ${cell.avg_weight.toFixed(2)}`}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </React.Fragment>
+                    );
+                })}
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-6 mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-emerald-500" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Low (&lt; 2.0)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-amber-500" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Medium (2.0 - 2.7)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-orange-500" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">High (2.8 - 3.4)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-rose-600" />
+                    <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">Critical (&gt;= 3.5)</span>
+                </div>
+            </div>
         </div>
     );
 };
@@ -1123,6 +1229,7 @@ const RiskDashboard = () => {
     const [categoryView, setCategoryView] = useState('table');
     const [deptView, setDeptView] = useState('table');
     const [activeModalRating, setActiveModalRating] = useState(null);
+    const [activeModalDept, setActiveModalDept] = useState(null);
 
     const getStageCapacity = (stageName) => {
         if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
@@ -1134,17 +1241,20 @@ const RiskDashboard = () => {
         return Math.round(sum);
     };
 
-    const getWeightedAverageScore = () => {
+    const getWeightedAverageScore = (stageName) => {
         if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
         let totalWeightedScore = 0;
         let totalCapacity = 0;
-        data.portfolio_summary.forEach(p => {
+        const filteredSummary = stageName 
+            ? data.portfolio_summary.filter(p => p.stage === stageName)
+            : data.portfolio_summary;
+        filteredSummary.forEach(p => {
             const capItem = data.project_capacities.find(c => c.name === p.code);
             const capacity = capItem ? capItem.capacity : 0;
             totalWeightedScore += p.avg_score * capacity;
             totalCapacity += capacity;
         });
-        return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : 0;
+        return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : '0.0';
     };
 
     useEffect(() => {
@@ -1204,6 +1314,9 @@ const RiskDashboard = () => {
 
     if (!data) return null;
 
+    const numProjects = data.portfolio_summary.length;
+    const totalRiskValue = data.total_risks_count || 0;
+
     return (
         <div className={clsx(
             "space-y-6 flex flex-col h-full pb-8 transition-all duration-500 ease-in-out",
@@ -1261,12 +1374,12 @@ const RiskDashboard = () => {
                     dataSource="Total count of active user accounts registered in the database directory (excluding disabled profiles)."
                 />
                 <KpiCard 
-                    label="Avg Portfolio Score" 
-                    value={getWeightedAverageScore()}
-                    sub="Weighted Average"
+                    label="Total Risk" 
+                    value={totalRiskValue.toLocaleString()}
+                    sub={`${numProjects} projects × 45 risks`}
                     icon={TrendingUp}
                     theme="emerald"
-                    dataSource="Weighted average of project risk scores (L * I * W / 5 per entry), where each project's average score is weighted by its registered capacity in MWp."
+                    dataSource="Total Risk exposure factor calculated as the total number of projects multiplied by the total active risk entries."
                 />
             </div>
 
@@ -1274,7 +1387,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard 
                     label="Total Projects" 
-                    value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp`}
+                    value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp | ${getWeightedAverageScore()}`}
                     sub="Capacity total"
                     icon={Zap}
                     theme="emerald"
@@ -1282,7 +1395,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Pipeline Projects" 
-                    value={`${data.project_stages.find(s => s.name === 'Pipeline')?.value || 0} | ${getStageCapacity('Pipeline').toLocaleString()} MWp`}
+                    value={`${data.project_stages.find(s => s.name === 'Pipeline')?.value || 0} | ${getStageCapacity('Pipeline').toLocaleString()} MWp | ${getWeightedAverageScore('Pipeline')}`}
                     sub="In Development"
                     icon={Layers}
                     theme="blue"
@@ -1290,7 +1403,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Under Construction" 
-                    value={`${data.project_stages.find(s => s.name === 'Under Construction')?.value || 0} | ${getStageCapacity('Under Construction').toLocaleString()} MWp`}
+                    value={`${data.project_stages.find(s => s.name === 'Under Construction')?.value || 0} | ${getStageCapacity('Under Construction').toLocaleString()} MWp | ${getWeightedAverageScore('Under Construction')}`}
                     sub="Actively being built"
                     icon={TrendingUp}
                     theme="amber"
@@ -1298,7 +1411,7 @@ const RiskDashboard = () => {
                 />
                 <KpiCard 
                     label="Operational Projects" 
-                    value={`${data.project_stages.find(s => s.name === 'Operational')?.value || 0} | ${getStageCapacity('Operational').toLocaleString()} MWp`}
+                    value={`${data.project_stages.find(s => s.name === 'Operational')?.value || 0} | ${getStageCapacity('Operational').toLocaleString()} MWp | ${getWeightedAverageScore('Operational')}`}
                     sub="Fully Commissioned"
                     icon={ShieldAlert}
                     theme="indigo"
@@ -1348,6 +1461,20 @@ const RiskDashboard = () => {
                 </SectionCard>
             </div>
 
+            {/* Project-Wide Likelihood vs Impact Heatmap */}
+            <div className="grid grid-cols-1 gap-8">
+                <SectionCard 
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden min-h-[500px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
+                        </div>
+                    }
+                >
+                    <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
+                </SectionCard>
+            </div>
+
             {/* Category Intensity (Stacked vertically if needed or side-by-side with more width) */}
             <div className="grid grid-cols-1 gap-8">
                 <SectionCard 
@@ -1390,7 +1517,11 @@ const RiskDashboard = () => {
                             <DeptTrendTable data={data.department_historical} />
                         </div>
                     ) : (
-                        <DeptHistoricalTable data={data.department_historical} />
+                        <DeptHistoricalTable 
+                            data={data.department_historical} 
+                            departmentStats={data.department_stats}
+                            onDeptClick={setActiveModalDept}
+                        />
                     )}
                 </SectionCard>
             </div>
@@ -1439,6 +1570,55 @@ const RiskDashboard = () => {
                                     ))
                             ) : (
                                 <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found in this category.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+            {activeModalDept && createPortal(
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span className="h-3.5 w-3.5 rounded-full bg-indigo-500 animate-pulse" />
+                                    {activeModalDept} Department Risks
+                                </h3>
+                            </div>
+                            <button 
+                                onClick={() => setActiveModalDept(null)}
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <div className="my-4 overflow-y-auto max-h-[60vh] pr-2 space-y-3">
+                            {data.all_risks && data.all_risks.filter(r => r.department_name === activeModalDept).length > 0 ? (
+                                [...data.all_risks]
+                                    .filter(r => r.department_name === activeModalDept)
+                                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                                    .map((risk, idx) => (
+                                        <Link 
+                                            key={idx}
+                                            to={`/projects/${risk.project_id}/risks`}
+                                            onClick={() => setActiveModalDept(null)}
+                                            className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate group-hover/risk:text-blue-600 dark:group-hover/risk:text-blue-400 transition-colors">{risk.risk_name}</h4>
+                                                <p className="text-xs text-slate-400 font-bold mt-1 truncate">{risk.project_name} ({risk.project_code})</p>
+                                            </div>
+                                            <span className="text-sm font-black text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-850 px-3.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm min-w-[58px] text-center ml-4 shrink-0">
+                                                {risk.score}
+                                            </span>
+                                        </Link>
+                                    ))
+                            ) : (
+                                <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found for this department.</p>
                             )}
                         </div>
                     </div>
