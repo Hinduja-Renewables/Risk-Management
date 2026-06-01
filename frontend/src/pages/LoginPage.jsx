@@ -27,9 +27,24 @@ const LoginPage = () => {
     const refresh = params.get('refresh');
 
     if (access || refresh) {
-      loginWithTokens();
-      navigate('/');
-      pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
+      const handleTokenLogin = async () => {
+        try {
+          setLoading(true);
+          await loginWithTokens();
+          pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
+          navigate('/');
+        } catch (err) {
+          pushToast({ 
+            type: 'error', 
+            title: 'Authentication Failed', 
+            message: 'Microsoft login session has timed out or is invalid. Please try again.' 
+          });
+          navigate('/login');
+        } finally {
+          setLoading(false);
+        }
+      };
+      handleTokenLogin();
     }
   }, [location, navigate, pushToast, loginWithTokens]);
 
