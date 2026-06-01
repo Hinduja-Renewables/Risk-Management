@@ -276,7 +276,7 @@ class LoginView(TokenObtainPairView):
                 key='access_token',
                 value=access_token,
                 httponly=True,
-                secure=True,
+                secure=request.is_secure(),
                 samesite='Strict',
                 max_age=24 * 60 * 60
             )
@@ -284,7 +284,7 @@ class LoginView(TokenObtainPairView):
                 key='refresh_token',
                 value=refresh_token,
                 httponly=True,
-                secure=True,
+                secure=request.is_secure(),
                 samesite='Strict',
                 max_age=7 * 24 * 60 * 60
             )
@@ -1069,7 +1069,24 @@ class AzureLoginView(views.APIView):
             frontend_url = config('FRONTEND_URL', default='http://localhost:3000')
             redirect_url = f"{frontend_url}/login?access={str(refresh.access_token)}&refresh={str(refresh)}"
             from django.shortcuts import redirect
-            return redirect(redirect_url)
+            response = redirect(redirect_url)
+            response.set_cookie(
+                key='access_token',
+                value=str(refresh.access_token),
+                httponly=True,
+                secure=request.is_secure(),
+                samesite='Strict',
+                max_age=24 * 60 * 60
+            )
+            response.set_cookie(
+                key='refresh_token',
+                value=str(refresh),
+                httponly=True,
+                secure=request.is_secure(),
+                samesite='Strict',
+                max_age=7 * 24 * 60 * 60
+            )
+            return response
 
         code = request.query_params.get('code')
         if not code:
@@ -1111,7 +1128,24 @@ class AzureLoginView(views.APIView):
         redirect_url = f"{frontend_url}/login?access={str(refresh.access_token)}&refresh={str(refresh)}"
         
         from django.shortcuts import redirect
-        return redirect(redirect_url)
+        response = redirect(redirect_url)
+        response.set_cookie(
+            key='access_token',
+            value=str(refresh.access_token),
+            httponly=True,
+            secure=request.is_secure(),
+            samesite='Strict',
+            max_age=24 * 60 * 60
+        )
+        response.set_cookie(
+            key='refresh_token',
+            value=str(refresh),
+            httponly=True,
+            secure=request.is_secure(),
+            samesite='Strict',
+            max_age=7 * 24 * 60 * 60
+        )
+        return response
 
 
     def post(self, request):
@@ -1123,7 +1157,7 @@ class AzureLoginView(views.APIView):
             # MOCK LOGIN: Return a mock token response
             user = User.objects.filter(is_superuser=True).first()
             refresh = RefreshToken.for_user(user)
-            return Response({
+            response = Response({
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
                 'user': {
@@ -1134,6 +1168,23 @@ class AzureLoginView(views.APIView):
                     'last_name': 'Admin',
                 }
             })
+            response.set_cookie(
+                key='access_token',
+                value=str(refresh.access_token),
+                httponly=True,
+                secure=request.is_secure(),
+                samesite='Strict',
+                max_age=24 * 60 * 60
+            )
+            response.set_cookie(
+                key='refresh_token',
+                value=str(refresh),
+                httponly=True,
+                secure=request.is_secure(),
+                samesite='Strict',
+                max_age=7 * 24 * 60 * 60
+            )
+            return response
 
         result = acquire_token_by_auth_code(code)
         
@@ -1164,7 +1215,7 @@ class AzureLoginView(views.APIView):
         # Generate JWT tokens
         refresh = RefreshToken.for_user(user)
         
-        return Response({
+        response = Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
             'user': {
@@ -1175,6 +1226,23 @@ class AzureLoginView(views.APIView):
                 'last_name': user.last_name,
             }
         })
+        response.set_cookie(
+            key='access_token',
+            value=str(refresh.access_token),
+            httponly=True,
+            secure=request.is_secure(),
+            samesite='Strict',
+            max_age=24 * 60 * 60
+        )
+        response.set_cookie(
+            key='refresh_token',
+            value=str(refresh),
+            httponly=True,
+            secure=request.is_secure(),
+            samesite='Strict',
+            max_age=7 * 24 * 60 * 60
+        )
+        return response
 
 
 from rest_framework.throttling import ScopedRateThrottle
@@ -1237,7 +1305,7 @@ class SetInitialPasswordView(views.APIView):
             key='access_token',
             value=access_token,
             httponly=True,
-            secure=True,
+            secure=request.is_secure(),
             samesite='Strict',
             max_age=24 * 60 * 60
         )
@@ -1245,7 +1313,7 @@ class SetInitialPasswordView(views.APIView):
             key='refresh_token',
             value=refresh_token,
             httponly=True,
-            secure=True,
+            secure=request.is_secure(),
             samesite='Strict',
             max_age=7 * 24 * 60 * 60
         )

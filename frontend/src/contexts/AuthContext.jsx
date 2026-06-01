@@ -16,7 +16,10 @@ const AuthProvider = ({ children }) => {
             setUser(res.data);
             return res.data;
         } catch (err) {
-            console.error("Failed to fetch user profile", err);
+            // Silence expected 401 Unauthorized errors on initial page load / unauthenticated state
+            if (err.response?.status !== 401) {
+                console.error("Failed to fetch user profile", err);
+            }
             setUser(null);
             throw err;
         } finally {
