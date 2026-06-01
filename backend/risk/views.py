@@ -266,6 +266,30 @@ class LoginSerializer(TokenObtainPairSerializer):
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
 
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == 200:
+            access_token = response.data.pop('access', None)
+            refresh_token = response.data.pop('refresh', None)
+            
+            response.set_cookie(
+                key='access_token',
+                value=access_token,
+                httponly=True,
+                secure=True,
+                samesite='Strict',
+                max_age=24 * 60 * 60
+            )
+            response.set_cookie(
+                key='refresh_token',
+                value=refresh_token,
+                httponly=True,
+                secure=True,
+                samesite='Strict',
+                max_age=7 * 24 * 60 * 60
+            )
+        return response
+
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
@@ -1153,32 +1177,22 @@ class AzureLoginView(views.APIView):
         })
 
 
+from rest_framework.throttling import ScopedRateThrottle
+
 class CheckUserView(views.APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'check_user'
 
     def post(self, request):
         identifier = request.data.get('identifier', '').strip()
         if not identifier:
             return Response({"error": "Identifier is required"}, status=status.HTTP_400_BAD_REQUEST)
         
-        print(f"Checking user: {identifier}")
-        from django.db.models import Q
-        user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
-        
-        if not user:
-            print(f"User not found: {identifier}")
-            return Response({"exists": False}, status=status.HTTP_200_OK)
-            
-        if not user.is_active:
-            return Response({"error": "Account is disabled. Please contact administrator."}, status=status.HTTP_403_FORBIDDEN)
-        
-        has_pwd = user.has_usable_password()
-        print(f"User found: {user.username}, Has password: {has_pwd}")
-        
+        # Prevent user enumeration by returning exists=True, has_password=True uniformly
         return Response({
             "exists": True,
-            "has_password": has_pwd,
-            "username": user.username
+            "has_password": True
         }, status=status.HTTP_200_OK)
 
 class SetInitialPasswordView(views.APIView):
@@ -1207,9 +1221,10 @@ class SetInitialPasswordView(views.APIView):
         print(f"Password set successfully for {user.username}")
         
         refresh = RefreshToken.for_user(user)
-        return Response({
-            'refresh': str(refresh),
-            'access': str(refresh.access_token),
+        access_token = str(refresh.access_token)
+        refresh_token = str(refresh)
+        
+        response = Response({
             'user': {
                 'id': user.id,
                 'username': user.username,
@@ -1217,6 +1232,34 @@ class SetInitialPasswordView(views.APIView):
             },
             'message': 'Password set successfully'
         }, status=status.HTTP_200_OK)
+        
+        response.set_cookie(
+            key='access_token',
+            value=access_token,
+            httponly=True,
+            secure=True,
+            samesite='Strict',
+            max_age=24 * 60 * 60
+        )
+        response.set_cookie(
+            key='refresh_token',
+            value=refresh_token,
+            httponly=True,
+            secure=True,
+            samesite='Strict',
+            max_age=7 * 24 * 60 * 60
+        )
+        return response
+
+class LogoutView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        response = Response({"message": "Logged out successfully"}, status=status.HTTP_200_OK)
+        response.delete_cookie('access_token')
+        response.delete_cookie('refresh_token')
+        return response
+
 
 
 class DigiVerseCheckUserView(views.APIView):

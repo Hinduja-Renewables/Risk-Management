@@ -2,80 +2,64 @@ import { createContext, useCallback, useContext, useMemo, useState, useEffect } 
 import axios from 'axios';
 
 const AuthContext = createContext(null);
-const AUTH_KEY = 'risk.session.tokens';
+
+// Ensure credentials (cookies) are sent with every axios request
+axios.defaults.withCredentials = true;
 
 const AuthProvider = ({ children }) => {
-    const [tokens, setTokens] = useState(() => {
-        const saved = localStorage.getItem(AUTH_KEY);
-        return saved ? JSON.parse(saved) : null;
-    });
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    const fetchMe = useCallback(async (accessToken) => {
+    const fetchMe = useCallback(async () => {
         try {
-            const res = await axios.get('/api/profiles/me/', {
-                headers: { Authorization: `Bearer ${accessToken}` }
-            });
+            const res = await axios.get('/api/profiles/me/');
             setUser(res.data);
+            return res.data;
         } catch (err) {
             console.error("Failed to fetch user profile", err);
-            logout();
+            setUser(null);
+            throw err;
         } finally {
             setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        if (tokens?.access) {
-            fetchMe(tokens.access);
-            // Set global axios auth header
-            axios.defaults.headers.common['Authorization'] = `Bearer ${tokens.access}`;
-        } else {
+        fetchMe().catch(() => {
             setLoading(false);
-        }
-    }, [tokens, fetchMe]);
+        });
+    }, [fetchMe]);
 
     const login = async (username, password) => {
         const res = await axios.post('/api/auth/login/', { username, password });
-        const newTokens = res.data;
-        setTokens(newTokens);
-        localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
-        axios.defaults.headers.common['Authorization'] = `Bearer ${newTokens.access}`;
-        await fetchMe(newTokens.access);
-        return res.data;
+        const me = await fetchMe();
+        return me;
     };
 
     const setInitialPassword = async (identifier, password) => {
         const res = await axios.post('/api/auth/set-password/', { identifier, password });
-        const newTokens = res.data;
-        setTokens(newTokens);
-        localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
-        axios.defaults.headers.common['Authorization'] = `Bearer ${newTokens.access}`;
-        await fetchMe(newTokens.access);
-        return res.data;
+        const me = await fetchMe();
+        return me;
     };
 
-    const loginWithTokens = useCallback(async (newTokens) => {
-        setTokens(newTokens);
-        localStorage.setItem(AUTH_KEY, JSON.stringify(newTokens));
-        axios.defaults.headers.common['Authorization'] = `Bearer ${newTokens.access}`;
-        await fetchMe(newTokens.access);
+    const loginWithTokens = useCallback(async () => {
+        const me = await fetchMe();
+        return me;
     }, [fetchMe]);
 
-
-    const logout = useCallback(() => {
-        setTokens(null);
-        setUser(null);
-        localStorage.removeItem(AUTH_KEY);
-        delete axios.defaults.headers.common['Authorization'];
+    const logout = useCallback(async () => {
+        try {
+            await axios.post('/api/auth/logout/');
+        } catch (err) {
+            console.error("Failed to logout on server", err);
+        } finally {
+            setUser(null);
+        }
     }, []);
 
     const refreshUser = useCallback(async () => {
-        if (tokens?.access) {
-            await fetchMe(tokens.access);
-        }
-    }, [tokens, fetchMe]);
+        await fetchMe().catch(() => {});
+    }, [fetchMe]);
 
     // Check permissions
     const canView = (moduleName) => {
@@ -136,7 +120,7 @@ const AuthProvider = ({ children }) => {
     const value = useMemo(() => ({
         user,
         loading,
-        isAuthenticated: !!tokens?.access,
+        isAuthenticated: !!user,
         login,
         setInitialPassword,
         loginWithTokens,
@@ -152,7 +136,7 @@ const AuthProvider = ({ children }) => {
         canEditColumn,
         getRiskAccess,
         getUserDepartmentId
-    }), [user, loading, tokens, logout, refreshUser]);
+    }), [user, loading, logout, refreshUser, loginWithTokens]);
 
     return (
         <AuthContext.Provider value={value}>
@@ -168,3 +152,4 @@ const useAuth = () => {
 };
 
 export { AuthProvider, useAuth };
+

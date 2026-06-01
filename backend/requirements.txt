@@ -17,4 +17,5 @@ django-storages
 openpyxl
 reportlab
 bandit
+django-axes
 

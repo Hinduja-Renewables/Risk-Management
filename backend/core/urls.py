@@ -4,7 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
-    path('django-admin/', admin.site.urls),
+    path('hrepl-secure-portal-admin/', admin.site.urls),
     path('api/', include('risk.urls')),
 ]
 

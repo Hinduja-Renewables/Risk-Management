@@ -26,8 +26,8 @@ const LoginPage = () => {
     const access = params.get('access');
     const refresh = params.get('refresh');
 
-    if (access && refresh) {
-      loginWithTokens({ access, refresh });
+    if (access || refresh) {
+      loginWithTokens();
       navigate('/');
       pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
     }
@@ -103,11 +103,21 @@ const LoginPage = () => {
     } catch (err) {
       const apiMessage = err.response?.data?.error || err.response?.data?.detail;
       const status = err.response?.status;
-      pushToast({
-        type: 'error',
-        title: status === 404 ? 'No User Found' : 'Authentication Failed',
-        message: apiMessage || (status === 401 ? 'Incorrect password.' : 'Invalid credentials.')
-      });
+      
+      if (apiMessage && (apiMessage.includes('Password is not set') || apiMessage.includes('not set for this account'))) {
+        setStep('create-password');
+        pushToast({
+          type: 'info',
+          title: 'Set Password',
+          message: 'This account needs a password before it can sign in.'
+        });
+      } else {
+        pushToast({
+          type: 'error',
+          title: status === 404 ? 'No User Found' : 'Authentication Failed',
+          message: apiMessage || (status === 401 ? 'Incorrect password.' : 'Invalid credentials.')
+        });
+      }
     } finally {
       setLoading(false);
     }

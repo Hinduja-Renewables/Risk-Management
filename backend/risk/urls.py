@@ -10,7 +10,7 @@ from .views import (
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
     AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
     ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView, DigiVerseCheckUserView,
-    InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView, EnterpriseRiskViewSet
+    InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView, EnterpriseRiskViewSet, LogoutView
 )
 
 
@@ -35,6 +35,7 @@ router.register(r'enterprise-risks', EnterpriseRiskViewSet, basename='enterprise
 urlpatterns = [
     path('', include(router.urls)),
     path('auth/login/', LoginView.as_view(), name='token_obtain_pair'),
+    path('auth/logout/', LogoutView.as_view(), name='logout'),
     path('auth/azure-login/', AzureLoginView.as_view(), name='azure_login'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/check-user/', CheckUserView.as_view(), name='check_user'),
