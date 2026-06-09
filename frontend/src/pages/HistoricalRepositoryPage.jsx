@@ -213,7 +213,7 @@ const HistoricalRepositoryPage = () => {
         </div>
  
         <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0 border border-slate-100 dark:border-slate-800 rounded-md">
-          <table className="w-full text-[12px] border-separate border-spacing-0">
+          <table className="w-full min-w-[1000px] text-[12px] border-separate border-spacing-0">
             <thead>
               <tr className="bg-slate-900 text-white">
                 <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Date</th>

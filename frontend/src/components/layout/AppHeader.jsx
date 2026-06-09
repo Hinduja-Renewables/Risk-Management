@@ -152,11 +152,11 @@ const AppHeader = () => {
           <img
             src={darkMode ? CompanyLogoDark : CompanyLogoLight}
             alt="HR"
-            className="h-6 object-contain shrink-0 lg:block hidden mr-2"
+            className="h-8 object-contain shrink-0 mr-2"
           />
           <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-800 lg:block mx-3" />
           <div className="flex min-w-0 flex-col justify-center">
-            <span className="block truncate text-[16px] font-bold tracking-tight text-slate-900 dark:text-white">
+            <span className="hidden lg:block truncate text-[16px] font-bold tracking-tight text-slate-900 dark:text-white">
               Portfolio Risk Register
             </span>
           </div>

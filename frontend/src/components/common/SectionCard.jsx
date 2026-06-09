@@ -16,7 +16,7 @@ const SectionCard = ({
     {(title || rightNode || isCollapsible) && (
       <div
         className={clsx(
-          "panel-heading flex items-center justify-between gap-2",
+          "panel-heading flex flex-col gap-2 sm:flex-row sm:items-center justify-between sm:gap-2",
           isCollapsible && "cursor-pointer select-none transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
         )}
         onClick={isCollapsible ? onToggle : undefined}
@@ -29,8 +29,8 @@ const SectionCard = ({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          {rightNode ? <div className="text-[11px]" onClick={(e) => isCollapsible && e.stopPropagation()}>{rightNode}</div> : null}
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+          {rightNode ? <div className="text-[11px] w-full sm:w-auto" onClick={(e) => isCollapsible && e.stopPropagation()}>{rightNode}</div> : null}
           {isCollapsible ? (
             <button type="button" className="text-slate-400 hover:text-slate-900 transition-transform">
               {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
