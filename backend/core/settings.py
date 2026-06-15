@@ -181,6 +181,12 @@ SIMPLE_JWT = {
 CORS_ALLOW_ALL_ORIGINS = config('CORS_ALLOW_ALL_ORIGINS', default=False, cast=bool)
 CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='http://localhost:3000,http://localhost:5173').split(',')
 
+# Azure AD settings
+AZURE_CLIENT_ID = config('AZURE_CLIENT_ID', default='')
+AZURE_TENANT_ID = config('AZURE_TENANT_ID', default='common')
+AZURE_CLIENT_SECRET = config('AZURE_CLIENT_SECRET', default='')
+AZURE_REDIRECT_URI = config('AZURE_REDIRECT_URI', default='')
+
 # Email settings (Office365 SMTP)
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = config('EMAIL_HOST', default='smtp.office365.com')

@@ -11,6 +11,10 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.utils import timezone
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+from django.core.mail import send_mail
 from datetime import datetime, timedelta
 import random
 import logging
@@ -1965,4 +1969,72 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
             if os.path.exists(tmp_path):
                 os.unlink(tmp_path)
             return Response({'detail': f'Error importing excel data: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ForgotPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = (request.data.get('email') or '').strip()
+        if not email:
+            return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        user = User.objects.filter(email__iexact=email).first()
+        if user:
+            token = default_token_generator.make_token(user)
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            frontend_url = settings.FRONTEND_URL.rstrip('/')
+            reset_url = f"{frontend_url}/reset-password?uid={uid}&token={token}"
+            
+            subject = "Password Reset Request"
+            message = (
+                f"Hello {user.first_name or user.username},\n\n"
+                f"You requested to reset your password.\n"
+                f"Please click the link below to set a new password. Note that this link is valid for 30 minutes only:\n\n"
+                f"{reset_url}\n\n"
+                f"If you did not request this, please ignore this email.\n"
+            )
+            
+            try:
+                send_mail(
+                    subject,
+                    message,
+                    settings.DEFAULT_FROM_EMAIL or 'noreply@hindujarenewables.com',
+                    [email],
+                    fail_silently=False,
+                )
+            except Exception as e:
+                logger.error(f"Failed to send reset email to {email}: {e}")
+                return Response({'detail': f'Failed to send reset email: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        return Response({'detail': 'If the email matches an active account, a reset link has been sent.'}, status=status.HTTP_200_OK)
+
+
+class ResetPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        uidb64 = request.data.get('uid')
+        token = request.data.get('token')
+        new_password = request.data.get('new_password')
+        
+        if not uidb64 or not token or not new_password:
+            return Response({'detail': 'uid, token, and new_password are required.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        if len(new_password) < 8:
+            return Response({'detail': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            user = User.objects.get(pk=uid)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response({'detail': 'Invalid or expired password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        if not default_token_generator.check_token(user, token):
+            return Response({'detail': 'Invalid or expired password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+        user.set_password(new_password)
+        user.save()
+        
+        return Response({'detail': 'Password has been reset successfully.'}, status=status.HTTP_200_OK)
 

@@ -3,6 +3,8 @@ import AppLayout from "../layouts/AppLayout";
 import { ROUTES } from "../constants/routes";
 import { useAuth } from "../contexts/AuthContext";
 import LoginPage from "../pages/LoginPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/ResetPasswordPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import ProtectedRoute from "./ProtectedRoute";
 import RiskDashboard from "../pages/RiskDashboard";
@@ -22,6 +24,8 @@ const AppRouter = () => {
   return (
     <Routes>
       <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route
         element={

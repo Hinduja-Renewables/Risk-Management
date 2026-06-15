@@ -7,16 +7,16 @@ const readUiState = () => {
   try {
     const raw = localStorage.getItem(UI_STATE_KEY);
     if (!raw) {
-      return { sidebarCollapsed: false, darkMode: false };
+      return { sidebarCollapsed: true, darkMode: false };
     }
 
     const parsed = JSON.parse(raw);
     return {
-      sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
+      sidebarCollapsed: true,
       darkMode: Boolean(parsed.darkMode),
     };
   } catch (_error) {
-    return { sidebarCollapsed: false, darkMode: false };
+    return { sidebarCollapsed: true, darkMode: false };
   }
 };
 

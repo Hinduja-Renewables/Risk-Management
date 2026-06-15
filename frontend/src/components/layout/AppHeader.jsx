@@ -54,7 +54,7 @@ const isRejectionNotification = (item) => {
 
 const AppHeader = () => {
   const { user } = useAuth();
-  const { darkMode, toggleDarkMode, sidebarCollapsed, toggleSidebar } = useUi();
+  const { darkMode, toggleDarkMode } = useUi();
   const { pushToast } = useToast();
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -142,13 +142,6 @@ const AppHeader = () => {
     <header className="sticky top-0 z-20 h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
       <div className="flex h-full w-full items-center justify-between gap-4 px-5">
         <div className="flex h-full min-w-0 items-center gap-3">
-          <button
-            onClick={toggleSidebar}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-white/10 rounded-sm text-slate-500 dark:text-slate-400 transition shrink-0 lg:inline-flex hidden items-center justify-center"
-            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <MenuIcon size={20} />
-          </button>
           <img
             src={darkMode ? CompanyLogoDark : CompanyLogoLight}
             alt="HR"

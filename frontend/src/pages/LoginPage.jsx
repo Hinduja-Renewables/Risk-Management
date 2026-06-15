@@ -304,7 +304,11 @@ const LoginPage = () => {
                 </div>
                 <span className="text-base text-slate-500 font-medium">Keep me signed in</span>
               </label>
-              <button type="button" className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors">
+              <button 
+                type="button" 
+                onClick={() => navigate('/forgot-password')}
+                className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors"
+              >
                 Forgot password?
               </button>
             </div>
