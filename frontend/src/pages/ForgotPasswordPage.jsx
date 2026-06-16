@@ -61,7 +61,7 @@ const ForgotPasswordPage = () => {
               <label className="field-label mb-1 block">Email Address</label>
               <input
                 type="email"
-                className="field-input w-full"
+                className="field-input w-full text-slate-800 dark:text-slate-800"
                 placeholder="name@hindujarenewables.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

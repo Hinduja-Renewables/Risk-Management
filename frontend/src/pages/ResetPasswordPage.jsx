@@ -94,7 +94,7 @@ const ResetPasswordPage = () => {
               <label className="field-label mb-1 block">New Password</label>
               <input
                 type="password"
-                className="field-input w-full"
+                className="field-input w-full text-slate-800 dark:text-slate-800"
                 placeholder="Min 8 chars, mixed case + special"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -106,7 +106,7 @@ const ResetPasswordPage = () => {
               <label className="field-label mb-1 block">Confirm Password</label>
               <input
                 type="password"
-                className="field-input w-full"
+                className="field-input w-full text-slate-800 dark:text-slate-800"
                 placeholder="Re-enter password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
