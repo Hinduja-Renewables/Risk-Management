@@ -984,7 +984,7 @@ const ProjectRiskSheet = () => {
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
                     rightNode={
                         canEditRisks && (
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                                 {riskAccess === 'all' && (
                                     <button 
                                         onClick={handleCaptureSnapshot}
@@ -1118,7 +1118,7 @@ const ProjectRiskSheet = () => {
                         </span>
                     }
                     rightNode={
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             <div className="flex items-center gap-1.5 shrink-0">
                                 <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
                             </div>
@@ -1152,7 +1152,7 @@ const ProjectRiskSheet = () => {
                         <RiskHeatmap risks={risks} />
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="w-full text-[12px] border-collapse">
+                            <table className="w-full min-w-[1400px] text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-3 text-center font-bold text-[11px] w-10">#</th>

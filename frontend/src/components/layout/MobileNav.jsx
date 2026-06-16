@@ -31,7 +31,7 @@ const MobileNav = () => {
   const menu = APP_MENU.filter((item) => hasPermissionAccess(user, item.permission));
 
   return (
-    <nav className="overflow-x-auto border-b border-enterprise-line bg-white px-2 py-2 lg:hidden" aria-label="Mobile navigation">
+    <nav className="overflow-x-auto border-b border-enterprise-line dark:border-slate-800 bg-white dark:bg-slate-950 px-2 py-2 lg:hidden" aria-label="Mobile navigation">
       <div className="flex min-w-max gap-1">
         {menu.map((item) => {
           const Icon = iconMap[item.icon] || LayoutDashboard;
@@ -43,7 +43,9 @@ const MobileNav = () => {
               className={({ isActive }) =>
                 clsx(
                   'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-semibold',
-                  isActive ? 'bg-brand-100 text-brand-900' : 'bg-slate-100 text-enterprise-muted',
+                  isActive 
+                    ? 'bg-brand-100 text-brand-900 dark:bg-emerald-500/10 dark:text-emerald-400' 
+                    : 'bg-slate-100 dark:bg-slate-800 text-enterprise-muted dark:text-slate-400',
                 )
               }
             >

@@ -7,6 +7,7 @@ const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const token = searchParams.get('token');
+  const uid = searchParams.get('uid');
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -18,8 +19,8 @@ const ResetPasswordPage = () => {
     e.preventDefault();
     setError('');
 
-    if (!token) {
-      setError('Invalid reset link. No token found.');
+    if (!token || !uid) {
+      setError('Invalid reset link. No token or user ID found.');
       return;
     }
 
@@ -41,7 +42,7 @@ const ResetPasswordPage = () => {
 
     setLoading(true);
     try {
-      await resetPassword(token, password);
+      await resetPassword(uid, token, password);
       setSuccess(true);
       setTimeout(() => navigate('/login'), 3000);
     } catch (err) {
@@ -51,7 +52,7 @@ const ResetPasswordPage = () => {
     }
   };
 
-  if (!token) {
+  if (!token || !uid) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
         <div className="w-full max-w-md rounded-2xl border border-enterprise-line bg-white p-8 shadow-panel text-center">
@@ -93,7 +94,7 @@ const ResetPasswordPage = () => {
               <label className="field-label mb-1 block">New Password</label>
               <input
                 type="password"
-                className="field-input w-full"
+                className="field-input w-full text-slate-800 dark:text-slate-800"
                 placeholder="Min 8 chars, mixed case + special"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -105,7 +106,7 @@ const ResetPasswordPage = () => {
               <label className="field-label mb-1 block">Confirm Password</label>
               <input
                 type="password"
-                className="field-input w-full"
+                className="field-input w-full text-slate-800 dark:text-slate-800"
                 placeholder="Re-enter password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

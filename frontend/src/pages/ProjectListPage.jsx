@@ -637,7 +637,7 @@ const ProjectListPage = () => {
                 ) : (
                     <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
                         <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
+                            <table className="w-full min-w-[800px] text-left text-sm">
                                 <thead>
                                     <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold text-[11px]">
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project code</th>

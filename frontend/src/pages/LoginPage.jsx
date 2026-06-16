@@ -26,10 +26,25 @@ const LoginPage = () => {
     const access = params.get('access');
     const refresh = params.get('refresh');
 
-    if (access && refresh) {
-      loginWithTokens({ access, refresh });
-      navigate('/');
-      pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
+    if (access || refresh) {
+      const handleTokenLogin = async () => {
+        try {
+          setLoading(true);
+          await loginWithTokens();
+          pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
+          navigate('/');
+        } catch (err) {
+          pushToast({ 
+            type: 'error', 
+            title: 'Authentication Failed', 
+            message: 'Microsoft login session has timed out or is invalid. Please try again.' 
+          });
+          navigate('/login');
+        } finally {
+          setLoading(false);
+        }
+      };
+      handleTokenLogin();
     }
   }, [location, navigate, pushToast, loginWithTokens]);
 
@@ -103,11 +118,21 @@ const LoginPage = () => {
     } catch (err) {
       const apiMessage = err.response?.data?.error || err.response?.data?.detail;
       const status = err.response?.status;
-      pushToast({
-        type: 'error',
-        title: status === 404 ? 'No User Found' : 'Authentication Failed',
-        message: apiMessage || (status === 401 ? 'Incorrect password.' : 'Invalid credentials.')
-      });
+      
+      if (apiMessage && (apiMessage.includes('Password is not set') || apiMessage.includes('not set for this account'))) {
+        setStep('create-password');
+        pushToast({
+          type: 'info',
+          title: 'Set Password',
+          message: 'This account needs a password before it can sign in.'
+        });
+      } else {
+        pushToast({
+          type: 'error',
+          title: status === 404 ? 'No User Found' : 'Authentication Failed',
+          message: apiMessage || (status === 401 ? 'Incorrect password.' : 'Invalid credentials.')
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -180,7 +205,7 @@ const LoginPage = () => {
                   <div className="relative">
                     <input
                       type="text"
-                      className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400"
+                      className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400 text-slate-800"
                       placeholder="email@hindujarenewables.com"
                       value={identifier}
                       onChange={e => setIdentifier(e.target.value)}
@@ -211,7 +236,7 @@ const LoginPage = () => {
                     <div className="relative group">
                       <input
                         type={showPassword ? "text" : "password"}
-                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium"
+                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
                         placeholder="••••••••"
                         value={password}
                         onChange={e => setPassword(e.target.value)}
@@ -234,7 +259,7 @@ const LoginPage = () => {
                       <div className="relative group">
                         <input
                           type={showConfirmPassword ? "text" : "password"}
-                          className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium"
+                          className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
                           placeholder="••••••••"
                           value={confirmPassword}
                           onChange={e => setConfirmPassword(e.target.value)}
@@ -279,7 +304,11 @@ const LoginPage = () => {
                 </div>
                 <span className="text-base text-slate-500 font-medium">Keep me signed in</span>
               </label>
-              <button type="button" className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors">
+              <button 
+                type="button" 
+                onClick={() => navigate('/forgot-password')}
+                className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors"
+              >
                 Forgot password?
               </button>
             </div>
