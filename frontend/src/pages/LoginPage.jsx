@@ -116,10 +116,22 @@ const LoginPage = () => {
         navigate('/');
       }
     } catch (err) {
-      const apiMessage = err.response?.data?.error || err.response?.data?.detail;
-      const status = err.response?.status;
+      const responseData = err.response?.data;
+      const httpStatus = err.response?.status;
+
+      // DRF can return errors under various keys; normalize to a plain string
+      const rawMessage =
+        responseData?.error ||
+        responseData?.detail ||
+        responseData?.non_field_errors ||
+        (typeof responseData === 'string' ? responseData : null);
+      const apiMessage = Array.isArray(rawMessage) ? rawMessage.join(' ') : String(rawMessage ?? '');
+
+      console.error('[Login Error]', { status: httpStatus, data: responseData, apiMessage });
       
       if (apiMessage && (apiMessage.includes('Password is not set') || apiMessage.includes('not set for this account'))) {
+        setPassword('');
+        setConfirmPassword('');
         setStep('create-password');
         pushToast({
           type: 'info',
@@ -129,8 +141,8 @@ const LoginPage = () => {
       } else {
         pushToast({
           type: 'error',
-          title: status === 404 ? 'No User Found' : 'Authentication Failed',
-          message: apiMessage || (status === 401 ? 'Incorrect password.' : 'Invalid credentials.')
+          title: httpStatus === 404 ? 'No User Found' : 'Authentication Failed',
+          message: apiMessage || (httpStatus === 401 ? 'Incorrect password.' : 'Invalid credentials.')
         });
       }
     } finally {

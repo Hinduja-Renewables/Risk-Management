@@ -247,10 +247,10 @@ class LoginSerializer(TokenObtainPairSerializer):
             raise drf_serializers.ValidationError({'error': 'No user found with that username or email.'})
         if not user.is_active:
             raise drf_serializers.ValidationError({'error': 'Account is disabled. Please contact administrator.'})
-        if not user.check_password(password):
-            raise drf_serializers.ValidationError({'error': 'Incorrect password.'})
         if not user.has_usable_password():
             raise drf_serializers.ValidationError({'error': 'Password is not set for this account.'})
+        if not user.check_password(password):
+            raise drf_serializers.ValidationError({'error': 'Incorrect password.'})
 
         refresh = RefreshToken.for_user(user)
         return {
@@ -271,7 +271,21 @@ class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
 
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        try:
+            response = super().post(request, *args, **kwargs)
+        except DRFValidationError as exc:
+            # Re-raise simplejwt/DRF validation errors as clean JSON with 'error' key
+            detail = exc.detail
+            if isinstance(detail, dict) and 'error' in detail:
+                raw = detail['error']
+                msg = raw[0] if isinstance(raw, list) else raw
+            elif isinstance(detail, list):
+                msg = detail[0] if detail else 'Authentication failed.'
+            else:
+                msg = str(detail)
+            return Response({'error': str(msg)}, status=status.HTTP_400_BAD_REQUEST)
+
         if response.status_code == 200:
             access_token = response.data.pop('access', None)
             refresh_token = response.data.pop('refresh', None)
@@ -1260,11 +1274,16 @@ class CheckUserView(views.APIView):
         identifier = request.data.get('identifier', '').strip()
         if not identifier:
             return Response({"error": "Identifier is required"}, status=status.HTTP_400_BAD_REQUEST)
-        
-        # Prevent user enumeration by returning exists=True, has_password=True uniformly
+
+        from django.db.models import Q
+        user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
+
+        if not user:
+            return Response({"exists": False, "has_password": False}, status=status.HTTP_200_OK)
+
         return Response({
             "exists": True,
-            "has_password": True
+            "has_password": user.has_usable_password()
         }, status=status.HTTP_200_OK)
 
 class SetInitialPasswordView(views.APIView):
