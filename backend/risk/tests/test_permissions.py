@@ -15,7 +15,10 @@ class RBACIntegrationTest(TestCase):
         )
         
         self.user = User.objects.create_user(username="limited_user", password="password")
-        self.profile = UserProfile.objects.create(user=self.user, role=self.limited_role, department=self.dept)
+        self.profile = self.user.profile
+        self.profile.role = self.limited_role
+        self.profile.department = self.dept
+        self.profile.save()
         
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)

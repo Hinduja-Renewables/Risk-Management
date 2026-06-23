@@ -46,10 +46,15 @@ def send_auto_email(subject, message, recipient_list, html_message=None):
             email_msg.attach_alternative(html_message, "text/html")
             
             # Resolve company logo path:
-            # backend/../frontend/src/utils/images/company_logo_dark.png
+            # 1. Look inside the backend/static/images directory (for production/packaged environment)
+            # 2. Fall back to frontend directory (for local dev)
             logo_path = os.path.abspath(os.path.join(
-                settings.BASE_DIR, '..', 'frontend', 'src', 'utils', 'images', 'company_logo_dark.png'
+                settings.BASE_DIR, 'static', 'images', 'company_logo_dark.png'
             ))
+            if not os.path.exists(logo_path):
+                logo_path = os.path.abspath(os.path.join(
+                    settings.BASE_DIR, '..', 'frontend', 'src', 'utils', 'images', 'company_logo_dark.png'
+                ))
             if os.path.exists(logo_path):
                 with open(logo_path, 'rb') as f:
                     logo_data = f.read()
@@ -810,6 +815,8 @@ def notify_new_user(user, raw_password):
     Sends welcome email with credentials (username & password) and app link to the new user.
     """
     frontend_url = _get_frontend_url()
+    if 'dev-riskregister.hindujarenewables.com' in frontend_url:
+        frontend_url = frontend_url.replace('dev-riskregister.hindujarenewables.com', 'riskregister.hindujarenewables.com')
     title = "Welcome to Hinduja Renewables Risk Management Portal"
     message = (
         f"Hello {user.username},\n\n"
