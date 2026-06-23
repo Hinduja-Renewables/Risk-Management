@@ -256,3 +256,34 @@ def get_regular_users(project=None):
         qs = qs.filter(profile__assigned_projects=project)
     return qs
 
+
+def get_system_edit_admins():
+    """
+    Return all active users who have system-level edit access (e.g. system_settings edit permission).
+    This includes active superusers and active users whose role has edit permission for 'system_settings' or 'all' = 'edit'.
+    """
+    from django.contrib.auth.models import User
+    
+    admins = set(User.objects.filter(is_superuser=True, is_active=True))
+    
+    active_users = User.objects.filter(is_active=True).exclude(id__in=[u.id for u in admins])
+    for user in active_users:
+        try:
+            profile = user.profile
+            role = profile.role
+            if role:
+                perms = role.module_permissions
+                # Check wildcard
+                if perms.get('all') == 'edit':
+                    admins.add(user)
+                    continue
+                # Check system_settings edit
+                sys_perms = perms.get('system_settings', {})
+                if isinstance(sys_perms, dict) and sys_perms.get('edit'):
+                    admins.add(user)
+        except Exception:
+            pass
+            
+    return User.objects.filter(id__in=[u.id for u in admins])
+
+

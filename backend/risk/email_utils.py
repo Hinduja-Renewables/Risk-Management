@@ -773,3 +773,153 @@ def notify_project_change(project, action_type="updated"):
     if recipients:
         return send_auto_email(subject, message, recipients)
     return False
+
+
+def notify_new_user(user, raw_password):
+    """
+    Triggered when a new user is created in user management.
+    Sends welcome email with credentials (username & password) and app link to the new user.
+    """
+    frontend_url = _get_frontend_url()
+    title = "Welcome to Hinduja Renewables Risk Management Portal"
+    message = (
+        f"Hello {user.first_name or user.username},\n\n"
+        f"You have been added to the Hinduja Renewables Risk Management Portal.\n\n"
+        f"Your login credentials are:\n"
+        f"Username/Email: {user.email or user.username}\n"
+        f"Password: {raw_password}\n\n"
+        f"Please log in and access the portal: {frontend_url}\n"
+    )
+    context = {
+        'recipient_name': _get_user_display_name(user),
+        'username': user.username,
+        'email': user.email,
+        'password': raw_password,
+        'portal_url': frontend_url,
+    }
+    _create_in_app_and_email(
+        user=user,
+        title=title,
+        message=message,
+        link='/',
+        template_name='email/user_welcome.html',
+        context=context,
+    )
+
+
+def notify_user_edit(edited_profile, updated_by):
+    """
+    Triggered when a user profile/user is edited in user management.
+    Notifies all admins with system level edit access.
+    """
+    from .permissions import get_system_edit_admins
+    
+    edited_user = edited_profile.user
+    frontend_url = _get_frontend_url()
+    
+    title = f"User Profile Updated: {edited_user.username}"
+    message = (
+        f"The user profile for {edited_user.username} ({edited_user.email}) has been updated by "
+        f"{_get_user_display_name(updated_by)}.\n\n"
+        f"Please check the user management portal for details."
+    )
+    
+    context = {
+        'edit_type': 'user',
+        'edited_user_name': _get_user_display_name(edited_user),
+        'edited_username': edited_user.username,
+        'edited_email': edited_user.email,
+        'updated_by': _get_user_display_name(updated_by),
+        'portal_url': frontend_url,
+    }
+    
+    admins = get_system_edit_admins()
+    for admin in admins:
+        context['recipient_name'] = _get_user_display_name(admin)
+        _create_in_app_and_email(
+            user=admin,
+            title=title,
+            message=message,
+            link='/system-settings',
+            template_name='email/user_edited.html',
+            context=context.copy(),
+        )
+
+
+def notify_project_edit(project, updated_by):
+    """
+    Triggered when a project is edited.
+    Notifies all admins with system level edit access.
+    """
+    from .permissions import get_system_edit_admins
+    
+    frontend_url = _get_frontend_url()
+    title = f"Project Updated: {project.code}"
+    message = (
+        f"The project '{project.name}' ({project.code}) has been updated by "
+        f"{_get_user_display_name(updated_by)}."
+    )
+    
+    context = {
+        'edit_type': 'project',
+        'project_name': project.name,
+        'project_code': project.code,
+        'project_stage': project.stage,
+        'updated_by': _get_user_display_name(updated_by),
+        'portal_url': frontend_url,
+    }
+    
+    admins = get_system_edit_admins()
+    for admin in admins:
+        context['recipient_name'] = _get_user_display_name(admin)
+        _create_in_app_and_email(
+            user=admin,
+            title=title,
+            message=message,
+            link='/projects',
+            template_name='email/user_edited.html',
+            context=context.copy(),
+        )
+
+
+def notify_risk_edit(risk, updated_by):
+    """
+    Triggered when a risk entry is edited.
+    Notifies all admins with system level edit access.
+    """
+    from .permissions import get_system_edit_admins
+    
+    frontend_url = _get_frontend_url()
+    risk_name = risk.sub_risk.name
+    project_code = risk.project.code
+    
+    title = f"Risk Updated: {project_code} — {risk_name}"
+    message = (
+        f"The risk '{risk_name}' in project '{project_code}' has been updated by "
+        f"{_get_user_display_name(updated_by)}."
+    )
+    
+    context = {
+        'edit_type': 'risk',
+        'risk_name': risk_name,
+        'project_code': project_code,
+        'project_id': risk.project.id,
+        'risk_category': risk.sub_risk.category.name,
+        'risk_score': float(risk.risk_score),
+        'updated_by': _get_user_display_name(updated_by),
+        'portal_url': frontend_url,
+    }
+    
+    admins = get_system_edit_admins()
+    for admin in admins:
+        context['recipient_name'] = _get_user_display_name(admin)
+        _create_in_app_and_email(
+            user=admin,
+            title=title,
+            message=message,
+            link=f"/projects/{risk.project.id}/risks",
+            template_name='email/user_edited.html',
+            context=context.copy(),
+        )
+
+

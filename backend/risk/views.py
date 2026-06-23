@@ -396,6 +396,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             
         create_audit_log(self.request.user, "UPDATE", "Project", f"Updated project: {project.name}", self.request)
         notify_project_change(project, "updated")
+        try:
+            from risk.email_utils import notify_project_edit
+            notify_project_edit(project, self.request.user)
+        except Exception as e:
+            logger.error(f"Failed to send project edit notification: {e}")
     
     def perform_destroy(self, instance):
         name = instance.name
@@ -808,6 +813,11 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             else:
                 create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             notify_risk_creation(risk) # Send notification on update as well
+            try:
+                from risk.email_utils import notify_risk_edit
+                notify_risk_edit(risk, self.request.user)
+            except Exception as e:
+                logger.error(f"Failed to send risk edit notification: {e}")
         
 
     
@@ -988,6 +998,12 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                     notify_approval_to_admin(change)
                 except Exception as e:
                     logger.error(f"Failed to notify admins of approval: {e}")
+            elif change.request_type == 'UPDATE':
+                try:
+                    from risk.email_utils import notify_risk_edit
+                    notify_risk_edit(risk, request.user)
+                except Exception as e:
+                    logger.error(f"Failed to send risk edit notification: {e}")
 
             if request.user.is_superuser or has_system_approvals:
                 create_audit_log(
@@ -1043,6 +1059,14 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             raise ValidationError("You cannot delete your own account.")
         user = instance.user
         user.delete()
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        try:
+            from risk.email_utils import notify_user_edit
+            notify_user_edit(instance, self.request.user)
+        except Exception as e:
+            logger.error(f"Failed to send user edit notification: {e}")
 
     @action(detail=False, methods=['get', 'patch'])
     def me(self, request):

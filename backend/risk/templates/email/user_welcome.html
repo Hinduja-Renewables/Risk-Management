@@ -1,0 +1,32 @@
+{% extends "email/base_email.html" %}
+
+{% block title %}Welcome to Hinduja Renewables{% endblock %}
+{% block header_title %}Welcome to Hinduja Renewables!{% endblock %}
+{% block header_subtitle %}Your Risk Management account is ready{% endblock %}
+
+{% block content %}
+<p>Hello {{ recipient_name }},</p>
+
+<p>You have been added to the <strong>Hinduja Renewables Risk Management Portal</strong>. Below are your temporary login credentials:</p>
+
+<div class="info-box">
+    <div class="label">Login Page URL</div>
+    <div class="value"><a href="{{ portal_url }}">{{ portal_url }}</a></div>
+</div>
+
+<div class="info-box">
+    <div class="label">Username / Email</div>
+    <div class="value">{{ email|default:username }}</div>
+</div>
+
+<div class="info-box">
+    <div class="label">Temporary Password</div>
+    <div class="value" style="font-family: monospace; font-size: 16px; letter-spacing: 1px; color: #004d4d;">{{ password }}</div>
+</div>
+
+<p style="margin-top: 20px;">For security reasons, we highly recommend that you log in and change your password immediately upon your first sign-in.</p>
+
+<p style="text-align: center; margin-top: 24px;">
+    <a href="{{ portal_url }}" class="cta-btn">Access the Portal →</a>
+</p>
+{% endblock %}
