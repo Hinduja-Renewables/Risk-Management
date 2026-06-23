@@ -127,8 +127,17 @@ class UserProfileSerializer(serializers.ModelSerializer):
                     }
                 )
                 if created:
-                    user.set_unusable_password()
+                    import secrets
+                    import string
+                    alphabet = string.ascii_letters + string.digits
+                    temp_password = "".join(secrets.choice(alphabet) for _ in range(12))
+                    user.set_password(temp_password)
                     user.save()
+                    try:
+                        from risk.email_utils import notify_new_user
+                        notify_new_user(user, temp_password)
+                    except Exception as mail_err:
+                        logger.error(f"Failed to send welcome email: {mail_err}")
             
             from risk.models import UserProfile
             profile, _ = UserProfile.objects.get_or_create(user=user)
