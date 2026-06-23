@@ -28,17 +28,46 @@ logger = logging.getLogger(__name__)
 def send_auto_email(subject, message, recipient_list, html_message=None):
     """
     Send an email using the configured SMTP backend (Office365).
-    Falls back to plain-text if no html_message is provided.
+    Attaches the company logo inline under Content-ID '<company_logo>' if HTML message is provided.
     """
+    from django.core.mail import EmailMultiAlternatives
+    from email.mime.image import MIMEImage
+    from django.conf import settings
+    import os
+
     try:
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=recipient_list,
-            html_message=html_message,
-            fail_silently=False,
-        )
+        if html_message:
+            email_msg = EmailMultiAlternatives(
+                subject=subject,
+                body=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=recipient_list
+            )
+            email_msg.attach_alternative(html_message, "text/html")
+            
+            # Resolve company logo path:
+            # backend/../frontend/src/utils/images/company_logo_dark.png
+            logo_path = os.path.abspath(os.path.join(
+                settings.BASE_DIR, '..', 'frontend', 'src', 'utils', 'images', 'company_logo_dark.png'
+            ))
+            if os.path.exists(logo_path):
+                with open(logo_path, 'rb') as f:
+                    logo_data = f.read()
+                mime_image = MIMEImage(logo_data)
+                mime_image.add_header('Content-ID', '<company_logo>')
+                mime_image.add_header('Content-Disposition', 'inline', filename='company_logo_dark.png')
+                email_msg.attach(mime_image)
+            
+            email_msg.send(fail_silently=False)
+        else:
+            from django.core.mail import send_mail
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=recipient_list,
+                fail_silently=False,
+            )
         logger.info(f"Email sent successfully to {recipient_list}")
         return True
     except Exception as e:

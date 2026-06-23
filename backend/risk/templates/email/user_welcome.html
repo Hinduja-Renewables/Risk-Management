@@ -1,32 +1,95 @@
-{% extends "email/base_email.html" %}
-
-{% block title %}Welcome to Hinduja Renewables{% endblock %}
-{% block header_title %}Welcome to Hinduja Renewables!{% endblock %}
-{% block header_subtitle %}Your Risk Management account is ready{% endblock %}
-
-{% block content %}
-<p>Hello {{ recipient_name }},</p>
-
-<p>You have been added to the <strong>Hinduja Renewables Risk Management Portal</strong>. Below are your temporary login credentials:</p>
-
-<div class="info-box">
-    <div class="label">Login Page URL</div>
-    <div class="value"><a href="{{ portal_url }}">{{ portal_url }}</a></div>
-</div>
-
-<div class="info-box">
-    <div class="label">Username / Email</div>
-    <div class="value">{{ email|default:username }}</div>
-</div>
-
-<div class="info-box">
-    <div class="label">Temporary Password</div>
-    <div class="value" style="font-family: monospace; font-size: 16px; letter-spacing: 1px; color: #004d4d;">{{ password }}</div>
-</div>
-
-<p style="margin-top: 20px;">For security reasons, we highly recommend that you log in and change your password immediately upon your first sign-in.</p>
-
-<p style="text-align: center; margin-top: 24px;">
-    <a href="{{ portal_url }}" class="cta-btn">Access the Portal →</a>
-</p>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to Hinduja Renewables</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 0; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+        table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+        .wrapper { width: 100%; background-color: #f4f6f9; padding: 40px 0; }
+        .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        .header { background-color: #0b6640; padding: 24px 32px; text-align: left; }
+        .body { padding: 32px; color: #333333; font-size: 15px; line-height: 1.6; }
+        .body p { margin-top: 0; margin-bottom: 20px; }
+        .cred-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; }
+        .cred-table td { padding: 14px 20px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+        .cred-table tr:last-child td { border-bottom: none; }
+        .cred-label { font-weight: 700; color: #64748b; width: 35%; }
+        .cred-value { color: #0f172a; font-weight: 500; }
+        .cred-value a { color: #2563eb; text-decoration: underline; }
+        .warning-box { background-color: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid #d97706; padding: 16px 20px; border-radius: 4px; margin-bottom: 28px; }
+        .warning-text { color: #b45309; font-size: 13px; margin: 0; line-height: 1.5; }
+        .cta-button { display: inline-block; background-color: #0b6640; color: #ffffff !important; text-decoration: none; padding: 12px 28px; border-radius: 4px; font-weight: 600; font-size: 14px; margin-bottom: 16px; }
+        .link-text { font-size: 13px; color: #64748b; margin-top: 12px; margin-bottom: 28px; word-break: break-all; }
+        .link-text a { color: #2563eb; text-decoration: underline; }
+        .signature { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 20px; font-size: 14px; color: #333333; line-height: 1.5; }
+        .footer { padding: 20px 32px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center; }
+        .footer p { font-size: 11px; color: #94a3b8; margin: 0; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+        <tr>
+            <td align="center">
+                <table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation">
+                    <!-- Header -->
+                    <tr>
+                        <td class="header">
+                            <img src="cid:company_logo" alt="Hinduja Renewables" height="40" style="display: block; border: 0;" />
+                        </td>
+                    </tr>
+                    
+                    <!-- Body -->
+                    <tr>
+                        <td class="body">
+                            <p>Dear {{ recipient_name }},</p>
+                            
+                            <p><strong>Admin</strong> has invited you to work on the <strong>Risk Management</strong> portal of Hinduja Renewables Energy Pvt Ltd. Your account has been created with the credentials below.</p>
+                            
+                            <table class="cred-table" cellpadding="0" cellspacing="0" role="presentation">
+                                <tr>
+                                    <td class="cred-label">Login Email</td>
+                                    <td class="cred-value"><a href="mailto:{{ email|default:username }}">{{ email|default:username }}</a></td>
+                                </tr>
+                                <tr>
+                                    <td class="cred-label">Temporary Password</td>
+                                    <td class="cred-value" style="font-family: monospace; font-size: 15px;">{{ password }}</td>
+                                </tr>
+                            </table>
+                            
+                            <div class="warning-box">
+                                <p class="warning-text">
+                                    <strong>Important:</strong> For your security, please change this password the first time you sign in. You will be prompted to set a new password before you can start using the application.
+                                </p>
+                            </div>
+                            
+                            <p style="text-align: left; margin: 0 0 8px 0;">
+                                <a href="{{ portal_url }}" class="cta-button">Sign In to the Portal</a>
+                            </p>
+                            
+                            <p class="link-text">
+                                Or paste this link into your browser:<br>
+                                <a href="{{ portal_url }}">{{ portal_url }}</a>
+                            </p>
+                            
+                            <div class="signature">
+                                Warm regards,<br>
+                                <strong>Admin</strong><br>
+                                <span style="color: #64748b; font-size: 13px;">Risk Management Team — Hinduja Renewables Energy Pvt Ltd</span>
+                            </div>
+                        </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                        <td class="footer">
+                            <p>&copy; {{ year|default:"2026" }} Hinduja Renewables Pvt. Ltd. &mdash; This is an automated message from Risk Management. Please do not reply directly to this email.</p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
