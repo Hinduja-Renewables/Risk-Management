@@ -16,7 +16,7 @@ class AuthTests(APITestCase):
         response = self.client.post('/api/auth/login/', {
             'username': 'nfa@hindujarenewables.com',
             'password': 'Password123'
-        })
+        }, secure=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         
         # Assert cookies properties

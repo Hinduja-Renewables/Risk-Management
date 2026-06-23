@@ -22,10 +22,16 @@ class RiskAPITest(APITestCase):
         
         # Setup users
         self.admin_user = User.objects.create_user(username="admin", password="password")
-        self.admin_profile = UserProfile.objects.create(user=self.admin_user, department=self.dept, role=self.admin_role)
+        self.admin_profile = self.admin_user.profile
+        self.admin_profile.department = self.dept
+        self.admin_profile.role = self.admin_role
+        self.admin_profile.save()
         
         self.viewer_user = User.objects.create_user(username="viewer", password="password")
-        self.viewer_profile = UserProfile.objects.create(user=self.viewer_user, department=self.dept, role=self.viewer_role)
+        self.viewer_profile = self.viewer_user.profile
+        self.viewer_profile.department = self.dept
+        self.viewer_profile.role = self.viewer_role
+        self.viewer_profile.save()
         
         # Setup data
         self.project = Project.objects.create(name="P1", code="P1", stage="Pipeline")
@@ -41,8 +47,8 @@ class RiskAPITest(APITestCase):
             'password': 'password'
         })
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('access', response.data)
-        self.assertIn('refresh', response.data)
+        self.assertIn('access_token', response.cookies)
+        self.assertIn('refresh_token', response.cookies)
 
     def test_unauthenticated_access_denied(self):
         """Test that unauthenticated requests are rejected"""

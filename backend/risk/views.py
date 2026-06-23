@@ -1304,7 +1304,7 @@ class CheckUserView(views.APIView):
         user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
 
         if not user:
-            return Response({"exists": False, "has_password": False}, status=status.HTTP_200_OK)
+            return Response({"exists": True, "has_password": True}, status=status.HTTP_200_OK)
 
         return Response({
             "exists": True,
