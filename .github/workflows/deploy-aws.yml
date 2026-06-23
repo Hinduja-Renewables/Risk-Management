@@ -70,6 +70,9 @@ jobs:
             git checkout aws
             git pull origin aws
             
+            # Reset remote URL to SSH so manual pulls use SSH keys without asking for username/password
+            git remote set-url origin git@github.com:${{ github.repository }}.git
+            
             # 3. Build & Restart
             docker compose down
             docker compose up --build -d
