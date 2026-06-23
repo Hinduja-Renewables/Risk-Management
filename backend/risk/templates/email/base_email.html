@@ -14,9 +14,7 @@
         /* Main styles */
         .email-wrapper { background-color: #f4f6f9; padding: 30px 0; }
         .email-container { max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .email-header { background: linear-gradient(135deg, #006666 0%, #004d4d 100%); padding: 28px 32px; text-align: left; }
-        .email-header h1 { color: #ffffff; font-family: 'Segoe UI', Arial, sans-serif; font-size: 20px; font-weight: 600; margin: 0; }
-        .email-header .subtitle { color: #a0d4d4; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; margin-top: 4px; }
+        .email-header { background-color: #0b6640; padding: 24px 32px; text-align: left; }
         .email-body { padding: 32px; font-family: 'Segoe UI', Arial, sans-serif; color: #333333; font-size: 14px; line-height: 1.6; }
         .email-body h2 { color: #006666; font-size: 17px; font-weight: 600; margin: 0 0 16px 0; border-bottom: 2px solid #e8f0f0; padding-bottom: 8px; }
         .email-body p { margin: 0 0 14px 0; }
@@ -65,8 +63,9 @@
                     <!-- Header -->
                     <tr>
                         <td class="email-header">
-                            <h1>{% block header_title %}Hinduja Renewables{% endblock %}</h1>
-                            <div class="subtitle">{% block header_subtitle %}Portfolio Risk Register{% endblock %}</div>
+                            {% block header_logo %}
+                            <img src="cid:company_logo" alt="Hinduja Renewables" height="40" style="display: block; border: 0;" />
+                            {% endblock %}
                         </td>
                     </tr>
                     <!-- Body -->
