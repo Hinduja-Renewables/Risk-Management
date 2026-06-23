@@ -377,7 +377,21 @@ class ProjectViewSet(viewsets.ModelViewSet):
         notify_project_change(project, "created")
 
     def perform_update(self, serializer):
-        original_review_date = self.get_object().next_review_date
+        old_instance = self.get_object()
+        old_data = {
+            'name': old_instance.name,
+            'code': old_instance.code,
+            'stage': old_instance.stage,
+            'operational_status': old_instance.operational_status,
+            'location': old_instance.location,
+            'technology': old_instance.technology,
+            'generation_type': old_instance.generation_type,
+            'capacity_mw': old_instance.capacity_mw,
+            'assessment_date': old_instance.assessment_date,
+            'next_review_date': old_instance.next_review_date,
+        }
+
+        original_review_date = old_instance.next_review_date
         project = serializer.save()
         
         # If next_review_date changed, synchronize it to all other projects
@@ -396,9 +410,33 @@ class ProjectViewSet(viewsets.ModelViewSet):
             
         create_audit_log(self.request.user, "UPDATE", "Project", f"Updated project: {project.name}", self.request)
         notify_project_change(project, "updated")
+
+        new_data = {
+            'name': project.name,
+            'code': project.code,
+            'stage': project.stage,
+            'operational_status': project.operational_status,
+            'location': project.location,
+            'technology': project.technology,
+            'generation_type': project.generation_type,
+            'capacity_mw': project.capacity_mw,
+            'assessment_date': project.assessment_date,
+            'next_review_date': project.next_review_date,
+        }
+
+        changes = []
+        for key in old_data:
+            if old_data[key] != new_data[key]:
+                field_name = key.replace('_', ' ').title()
+                changes.append({
+                    'field': field_name,
+                    'old': str(old_data[key]) if old_data[key] is not None else '—',
+                    'new': str(new_data[key]) if new_data[key] is not None else '—'
+                })
+
         try:
             from risk.email_utils import notify_project_edit
-            notify_project_edit(project, self.request.user)
+            notify_project_edit(project, self.request.user, changes)
         except Exception as e:
             logger.error(f"Failed to send project edit notification: {e}")
     
@@ -795,6 +833,21 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 except Exception as e:
                     logger.error(f"Failed to send field change notification: {e}")
             return change
+        
+        old_instance = self.get_object()
+        old_data = {
+            'description': old_instance.description,
+            'likelihood': old_instance.likelihood,
+            'impact': old_instance.impact,
+            'weightage': old_instance.weightage,
+            'justification': old_instance.justification,
+            'existing_control': old_instance.existing_control,
+            'mitigation_action': old_instance.mitigation_action,
+            'financial_impact': old_instance.financial_impact,
+            'other_impact': old_instance.other_impact,
+            'owner': old_instance.owner.name if old_instance.owner else 'None',
+        }
+
         previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
@@ -813,9 +866,33 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             else:
                 create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             notify_risk_creation(risk) # Send notification on update as well
+            
+            new_data = {
+                'description': risk.description,
+                'likelihood': risk.likelihood,
+                'impact': risk.impact,
+                'weightage': risk.weightage,
+                'justification': risk.justification,
+                'existing_control': risk.existing_control,
+                'mitigation_action': risk.mitigation_action,
+                'financial_impact': risk.financial_impact,
+                'other_impact': risk.other_impact,
+                'owner': risk.owner.name if risk.owner else 'None',
+            }
+
+            changes = []
+            for key in old_data:
+                if old_data[key] != new_data[key]:
+                    field_name = key.replace('_', ' ').title()
+                    changes.append({
+                        'field': field_name,
+                        'old': str(old_data[key]) if old_data[key] is not None else '—',
+                        'new': str(new_data[key]) if new_data[key] is not None else '—'
+                    })
+
             try:
                 from risk.email_utils import notify_risk_edit
-                notify_risk_edit(risk, self.request.user)
+                notify_risk_edit(risk, self.request.user, changes)
             except Exception as e:
                 logger.error(f"Failed to send risk edit notification: {e}")
         
@@ -956,6 +1033,20 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             else:
                 risk = change.risk_entry
                 previous_sub_risk_id = risk.sub_risk_id
+                
+                old_data = {
+                    'description': risk.description,
+                    'likelihood': risk.likelihood,
+                    'impact': risk.impact,
+                    'weightage': risk.weightage,
+                    'justification': risk.justification,
+                    'existing_control': risk.existing_control,
+                    'mitigation_action': risk.mitigation_action,
+                    'financial_impact': risk.financial_impact,
+                    'other_impact': risk.other_impact,
+                    'owner': risk.owner.name if risk.owner else 'None',
+                }
+                
                 for field, value in payload.items():
                     if field == 'cross_function_departments':
                         continue
@@ -967,6 +1058,29 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                     setattr(risk, field, value)
                 risk.updated_by = request.user
                 risk.save()
+
+                new_data = {
+                    'description': risk.description,
+                    'likelihood': risk.likelihood,
+                    'impact': risk.impact,
+                    'weightage': risk.weightage,
+                    'justification': risk.justification,
+                    'existing_control': risk.existing_control,
+                    'mitigation_action': risk.mitigation_action,
+                    'financial_impact': risk.financial_impact,
+                    'other_impact': risk.other_impact,
+                    'owner': risk.owner.name if risk.owner else 'None',
+                }
+
+                changes = []
+                for key in old_data:
+                    if old_data[key] != new_data[key]:
+                        field_name = key.replace('_', ' ').title()
+                        changes.append({
+                            'field': field_name,
+                            'old': str(old_data[key]) if old_data[key] is not None else '—',
+                            'new': str(new_data[key]) if new_data[key] is not None else '—'
+                        })
 
             if cross_departments is not None:
                 normalized_depts = [d for d in cross_departments if d not in ('', None)]
@@ -1001,7 +1115,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             elif change.request_type == 'UPDATE':
                 try:
                     from risk.email_utils import notify_risk_edit
-                    notify_risk_edit(risk, request.user)
+                    notify_risk_edit(risk, request.user, changes)
                 except Exception as e:
                     logger.error(f"Failed to send risk edit notification: {e}")
 
@@ -1061,10 +1175,46 @@ class UserProfileViewSet(viewsets.ModelViewSet):
         user.delete()
 
     def perform_update(self, serializer):
+        old_instance = self.get_object()
+        old_data = {
+            'email': old_instance.user.email,
+            'first_name': old_instance.user.first_name,
+            'last_name': old_instance.user.last_name,
+            'department': old_instance.department.name if old_instance.department else 'None',
+            'role': old_instance.role.name if old_instance.role else 'None',
+            'assigned_projects': sorted([p.code for p in old_instance.assigned_projects.all()]),
+            'designation': old_instance.designation,
+            'phone': old_instance.phone,
+            'is_active': old_instance.is_active,
+        }
+
         instance = serializer.save()
+
+        new_data = {
+            'email': instance.user.email,
+            'first_name': instance.user.first_name,
+            'last_name': instance.user.last_name,
+            'department': instance.department.name if instance.department else 'None',
+            'role': instance.role.name if instance.role else 'None',
+            'assigned_projects': sorted([p.code for p in instance.assigned_projects.all()]),
+            'designation': instance.designation,
+            'phone': instance.phone,
+            'is_active': instance.is_active,
+        }
+
+        changes = []
+        for key in old_data:
+            if old_data[key] != new_data[key]:
+                field_name = key.replace('_', ' ').title()
+                changes.append({
+                    'field': field_name,
+                    'old': str(old_data[key]),
+                    'new': str(new_data[key])
+                })
+
         try:
             from risk.email_utils import notify_user_edit
-            notify_user_edit(instance, self.request.user)
+            notify_user_edit(instance, self.request.user, changes)
         except Exception as e:
             logger.error(f"Failed to send user edit notification: {e}")
 
@@ -1095,6 +1245,28 @@ class UserProfileViewSet(viewsets.ModelViewSet):
         user.set_password(new_password)
         user.save()
         return Response({'message': 'Password updated successfully'}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='send-welcome-email')
+    def send_welcome_email(self, request, pk=None):
+        profile = self.get_object()
+        user = profile.user
+        
+        import secrets
+        import string
+        alphabet = string.ascii_letters + string.digits
+        temp_password = "".join(secrets.choice(alphabet) for _ in range(12))
+        
+        user.set_password(temp_password)
+        user.save()
+        
+        try:
+            from risk.email_utils import notify_new_user
+            notify_new_user(user, temp_password)
+            create_audit_log(request.user, "SEND_WELCOME_EMAIL", "User", f"Manually triggered welcome email for user {user.username}", request)
+            return Response({'message': f'Welcome email sent to {user.email or user.username} with a new temporary password.'}, status=status.HTTP_200_OK)
+        except Exception as mail_err:
+            logger.error(f"Failed to send welcome email to {user.username}: {mail_err}")
+            return Response({'error': f'Failed to send welcome email: {str(mail_err)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class AzureLoginView(views.APIView):

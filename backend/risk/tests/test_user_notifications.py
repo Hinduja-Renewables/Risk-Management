@@ -190,3 +190,25 @@ class UserManagementNotificationTest(TestCase):
         
         subjects = [msg.subject for msg in mail.outbox]
         self.assertTrue(any('Risk Updated' in s for s in subjects))
+
+    def test_manual_welcome_email(self):
+        """Test manually triggering welcome email for an existing user."""
+        mail.outbox = []
+        
+        self.client.force_authenticate(user=self.admin_user)
+        
+        # Trigger welcome email via POST on the action endpoint
+        response = self.client.post(f'/api/profiles/{self.staff_profile.id}/send-welcome-email/')
+        
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Welcome email sent", response.data['message'])
+        
+        # Verify email was sent
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, [self.staff_user.email])
+        self.assertIn('Welcome to Hinduja Renewables', email.subject)
+        
+        # Verify password got updated/set
+        self.staff_user.refresh_from_db()
+        self.assertTrue(self.staff_user.has_usable_password())
