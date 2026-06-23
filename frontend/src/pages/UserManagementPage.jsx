@@ -138,6 +138,18 @@ const UserManagementPage = () => {
         }
     };
 
+    const handleSendWelcomeEmail = async (profile) => {
+        if (window.confirm(`Are you sure you want to send the welcome email to ${profile.user?.username || 'this user'}? This will reset their temporary password.`)) {
+            try {
+                await axios.post(`/api/profiles/${profile.id}/send-welcome-email/`);
+                pushToast({ type: 'success', title: 'Email Sent', message: `Welcome credentials email sent to ${profile.user?.email || 'user'}.` });
+            } catch (err) {
+                const errMsg = err.response?.data?.error || 'Failed to trigger welcome email.';
+                pushToast({ type: 'error', title: 'Error', message: errMsg });
+            }
+        }
+    };
+
     if (loading) return <Skeleton className="h-64" />;
 
     return (
@@ -207,6 +219,13 @@ const UserManagementPage = () => {
                                             </td>
                                             <td className="py-1 px-3 text-right pr-4">
                                                 <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button 
+                                                        onClick={() => handleSendWelcomeEmail(profile)} 
+                                                        title="Send welcome email manually"
+                                                        className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-sm transition"
+                                                    >
+                                                        <Mail size={14} />
+                                                    </button>
                                                     <button 
                                                         onClick={() => { 
                                                             setEditingUser(profile); 

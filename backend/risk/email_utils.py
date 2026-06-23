@@ -843,7 +843,7 @@ def notify_new_user(user, raw_password):
     )
 
 
-def notify_user_edit(edited_profile, updated_by):
+def notify_user_edit(edited_profile, updated_by, changes=None):
     """
     Triggered when a user profile/user is edited in user management.
     Notifies all admins with system level edit access.
@@ -867,6 +867,7 @@ def notify_user_edit(edited_profile, updated_by):
         'edited_email': edited_user.email,
         'updated_by': _get_user_display_name(updated_by),
         'portal_url': frontend_url,
+        'changes': changes,
     }
     
     admins = get_system_edit_admins()
@@ -882,7 +883,7 @@ def notify_user_edit(edited_profile, updated_by):
         )
 
 
-def notify_project_edit(project, updated_by):
+def notify_project_edit(project, updated_by, changes=None):
     """
     Triggered when a project is edited.
     Notifies all admins with system level edit access.
@@ -903,6 +904,7 @@ def notify_project_edit(project, updated_by):
         'project_stage': project.stage,
         'updated_by': _get_user_display_name(updated_by),
         'portal_url': frontend_url,
+        'changes': changes,
     }
     
     admins = get_system_edit_admins()
@@ -918,7 +920,7 @@ def notify_project_edit(project, updated_by):
         )
 
 
-def notify_risk_edit(risk, updated_by):
+def notify_risk_edit(risk, updated_by, changes=None):
     """
     Triggered when a risk entry is edited.
     Notifies all admins with system level edit access.
@@ -944,6 +946,7 @@ def notify_risk_edit(risk, updated_by):
         'risk_score': float(risk.risk_score),
         'updated_by': _get_user_display_name(updated_by),
         'portal_url': frontend_url,
+        'changes': changes,
     }
     
     admins = get_system_edit_admins()
