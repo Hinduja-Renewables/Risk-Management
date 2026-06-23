@@ -812,7 +812,7 @@ def notify_new_user(user, raw_password):
     frontend_url = _get_frontend_url()
     title = "Welcome to Hinduja Renewables Risk Management Portal"
     message = (
-        f"Hello {user.first_name or user.username},\n\n"
+        f"Hello {user.username},\n\n"
         f"You have been added to the Hinduja Renewables Risk Management Portal.\n\n"
         f"Your login credentials are:\n"
         f"Username/Email: {user.email or user.username}\n"
@@ -820,7 +820,7 @@ def notify_new_user(user, raw_password):
         f"Please log in and access the portal: {frontend_url}\n"
     )
     context = {
-        'recipient_name': _get_user_display_name(user),
+        'recipient_name': user.username,
         'username': user.username,
         'email': user.email,
         'password': raw_password,
