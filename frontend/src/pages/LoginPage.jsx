@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { getAzureAuthUrl } from '../services/authService';
+import { getAzureAuthUrl, loginWithAzure } from '../services/authService';
 import { User, ArrowRight, ArrowLeft, Sparkles, Eye, EyeOff } from 'lucide-react';
 
 import CompanyLogoLight from '../utils/images/companylogo.svg';
@@ -25,6 +25,7 @@ const LoginPage = () => {
     const params = new URLSearchParams(location.search);
     const access = params.get('access');
     const refresh = params.get('refresh');
+    const code = params.get('code');
 
     if (access || refresh) {
       const handleTokenLogin = async () => {
@@ -45,6 +46,26 @@ const LoginPage = () => {
         }
       };
       handleTokenLogin();
+    } else if (code) {
+      const handleCodeLogin = async () => {
+        try {
+          setLoading(true);
+          await loginWithAzure(code);
+          await loginWithTokens();
+          pushToast({ type: 'success', title: 'Welcome!', message: 'Logged in with Microsoft successfully.' });
+          navigate('/');
+        } catch (err) {
+          pushToast({ 
+            type: 'error', 
+            title: 'Authentication Failed', 
+            message: err.message || 'Microsoft login failed. Please try again.' 
+          });
+          navigate('/login');
+        } finally {
+          setLoading(false);
+        }
+      };
+      handleCodeLogin();
     }
   }, [location, navigate, pushToast, loginWithTokens]);
 
