@@ -26,8 +26,16 @@ const LoginPage = () => {
     const access = params.get('access');
     const refresh = params.get('refresh');
     const code = params.get('code');
+    const error = params.get('error');
 
-    if (access || refresh) {
+    if (error) {
+      pushToast({
+        type: 'error',
+        title: 'Authentication Failed',
+        message: error
+      });
+      navigate('/login');
+    } else if (access || refresh) {
       const handleTokenLogin = async () => {
         try {
           setLoading(true);

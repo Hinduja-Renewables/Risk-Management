@@ -1357,12 +1357,17 @@ class AzureLoginView(views.APIView):
         email = user_data.get("mail") or user_data.get("userPrincipalName")
         username = email.split('@')[0] if email else user_data.get("id")
 
-        # Create or update user
-        user, created = User.objects.get_or_create(email=email, defaults={'username': username})
-        if created:
-            user.first_name = user_data.get("givenName", "")
-            user.last_name = user_data.get("surname", "")
-            user.save()
+        # Verify user exists in the system
+        user = User.objects.filter(email__iexact=email).first()
+        if not user and username:
+            user = User.objects.filter(username__iexact=username).first()
+
+        if not user:
+            frontend_url = config('FRONTEND_URL', default='http://localhost:5173')
+            from django.shortcuts import redirect
+            import urllib.parse
+            error_msg = urllib.parse.quote("User is not registered in this system. Please contact the administrator.")
+            return redirect(f"{frontend_url}/login?error={error_msg}")
 
         # Generate JWT tokens
         refresh = RefreshToken.for_user(user)
@@ -1450,12 +1455,13 @@ class AzureLoginView(views.APIView):
         email = user_data.get("mail") or user_data.get("userPrincipalName")
         username = email.split('@')[0] if email else user_data.get("id")
 
-        # Create or update user
-        user, created = User.objects.get_or_create(email=email, defaults={'username': username})
-        if created:
-            user.first_name = user_data.get("givenName", "")
-            user.last_name = user_data.get("surname", "")
-            user.save()
+        # Verify user exists in the system
+        user = User.objects.filter(email__iexact=email).first()
+        if not user and username:
+            user = User.objects.filter(username__iexact=username).first()
+
+        if not user:
+            return Response({"error": "User is not registered in this system. Please contact the administrator."}, status=status.HTTP_401_UNAUTHORIZED)
 
         # Generate JWT tokens
         refresh = RefreshToken.for_user(user)
