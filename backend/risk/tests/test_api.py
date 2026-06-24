@@ -80,3 +80,42 @@ class RiskAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['portfolio_summary']), 1)
         self.assertEqual(response.data['portfolio_summary'][0]['avg_score'], 5.0)
+
+    @patch('risk.views.acquire_token_by_auth_code')
+    @patch('requests.get')
+    def test_azure_login_unregistered_user(self, mock_get, mock_acquire):
+        """Test that unregistered users attempting Azure AD login via POST are rejected"""
+        mock_acquire.return_value = {"access_token": "mock-access-token"}
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "mail": "nonexistent@example.com",
+            "givenName": "Nonexistent",
+            "surname": "User",
+            "id": "some-id"
+        }
+        mock_get.return_value = mock_response
+
+        response = self.client.post('/api/auth/azure-login/', {"code": "mock-code"})
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.data["error"], "User is not registered in this system. Please contact the administrator.")
+
+    @patch('risk.views.acquire_token_by_auth_code')
+    @patch('requests.get')
+    def test_azure_login_get_unregistered_user(self, mock_get, mock_acquire):
+        """Test that unregistered users attempting Azure AD login via GET are redirected with an error"""
+        mock_acquire.return_value = {"access_token": "mock-access-token"}
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "mail": "nonexistent@example.com",
+            "givenName": "Nonexistent",
+            "surname": "User",
+            "id": "some-id"
+        }
+        mock_get.return_value = mock_response
+
+        response = self.client.get('/api/auth/azure-login/', {"code": "mock-code"})
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+        self.assertIn('/login?error=', response.url)
+
