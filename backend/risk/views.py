@@ -103,6 +103,8 @@ def notify_admins(title, message, project=None, link=None, audience='all'):
 
 
 def notify_overdue_assessments(user):
+    from django.template.loader import render_to_string
+
     today = timezone.now().date()
     projects = list(Project.objects.filter(assessment_date__lt=today).distinct())
     if not projects:
@@ -120,6 +122,17 @@ def notify_overdue_assessments(user):
     project_codes = [p.code for p in projects]
     codes_str = ", ".join(project_codes)
     message = f"Assessment date has been crossed for projects: {codes_str}."
+
+    # Build project data for the HTML template
+    project_data = []
+    for p in projects:
+        project_data.append({
+            'code': p.code,
+            'name': p.name,
+            'assessment_date': p.assessment_date.strftime('%d %b %Y') if p.assessment_date else '—',
+        })
+
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
 
     # Find all users associated with these overdue projects
     user_ids_to_notify = set()
@@ -156,10 +169,27 @@ def notify_overdue_assessments(user):
 
         if u.email:
             from .email_utils import send_auto_email
+
+            # Resolve display name
+            display_name = f"{u.first_name} {u.last_name}".strip() or u.username
+
+            context = {
+                'recipient_name': display_name,
+                'projects': project_data,
+                'portal_url': frontend_url,
+                'year': today.year,
+            }
+            try:
+                html_message = render_to_string('email/assessment_overdue.html', context)
+            except Exception as e:
+                logger.error(f"Failed to render assessment_overdue template: {e}")
+                html_message = None
+
             send_auto_email(
                 "Assessment overdue",
                 f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
                 [u.email],
+                html_message=html_message,
             )
 
 
@@ -2254,3 +2284,66 @@ class ResetPasswordView(views.APIView):
         
         return Response({'detail': 'Password has been reset successfully.'}, status=status.HTTP_200_OK)
 
+
+class TestAssessmentOverdueEmailView(views.APIView):
+    """
+    Test endpoint to trigger a sample assessment overdue email.
+    POST with { "email": "recipient@example.com" }
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from django.template.loader import render_to_string
+        from .email_utils import send_auto_email
+
+        email = request.data.get('email')
+        if not email:
+            return Response({'detail': 'email is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        today = timezone.now().date()
+        # Gather real overdue projects (if any), else use sample data
+        overdue_projects = list(Project.objects.filter(assessment_date__lt=today).distinct())
+
+        if overdue_projects:
+            project_data = [
+                {
+                    'code': p.code,
+                    'name': p.name,
+                    'assessment_date': p.assessment_date.strftime('%d %b %Y') if p.assessment_date else '—',
+                }
+                for p in overdue_projects
+            ]
+        else:
+            # Sample data so the template still renders
+            project_data = [
+                {'code': 'SEPL-253', 'name': 'Solar Energy Project Latur', 'assessment_date': '20 Jun 2026'},
+                {'code': 'KRPL-4.6', 'name': 'Kolhapur Renewable Plant', 'assessment_date': '18 Jun 2026'},
+                {'code': 'HRVPL-16.5', 'name': 'Hubli Renewable Venture', 'assessment_date': '19 Jun 2026'},
+            ]
+
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+        display_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
+
+        context = {
+            'recipient_name': display_name,
+            'projects': project_data,
+            'portal_url': frontend_url,
+            'year': today.year,
+        }
+
+        try:
+            html_message = render_to_string('email/assessment_overdue.html', context)
+        except Exception as e:
+            return Response({'detail': f'Template render error: {e}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        codes_str = ", ".join(p['code'] for p in project_data)
+        success = send_auto_email(
+            "Assessment overdue",
+            f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
+            [email],
+            html_message=html_message,
+        )
+
+        if success:
+            return Response({'detail': f'Test assessment overdue email sent to {email}.'})
+        return Response({'detail': 'Failed to send email. Check server logs.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
