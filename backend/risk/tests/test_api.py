@@ -2,6 +2,7 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 from django.contrib.auth.models import User
 from risk.models import Department, Role, Project, UserProfile, RiskCategory, SubRisk, RiskEntry
+from unittest.mock import patch, MagicMock
 
 class RiskAPITest(APITestCase):
     def setUp(self):
