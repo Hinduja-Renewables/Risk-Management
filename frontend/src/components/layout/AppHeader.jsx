@@ -248,7 +248,7 @@ const AppHeader = () => {
                                   {new Date(group.latest).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                               </div>
-                              <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400 line-clamp-2">
+                              <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
                                 {latest.message}
                               </p>
                               <div className="flex items-center gap-2 mt-2">
