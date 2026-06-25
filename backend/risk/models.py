@@ -82,7 +82,7 @@ class Project(models.Model):
 
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
-    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
+    departments = models.ManyToManyField(Department, blank=True, related_name='user_profiles')
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, blank=True)
     assigned_projects = models.ManyToManyField(Project, blank=True, related_name='assigned_users')
     designation = models.CharField(max_length=255, blank=True)

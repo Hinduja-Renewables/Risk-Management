@@ -11,8 +11,14 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 const UserDeptChart = ({ users }) => {
     const counts = {};
     users.forEach(u => {
-        const dept = u.department_details?.name || 'Unassigned';
-        counts[dept] = (counts[dept] || 0) + 1;
+        const depts = u.departments_details || [];
+        if (depts.length === 0) {
+            counts['Unassigned'] = (counts['Unassigned'] || 0) + 1;
+        } else {
+            depts.forEach(d => {
+                counts[d.name] = (counts[d.name] || 0) + 1;
+            });
+        }
     });
     const chartData = Object.entries(counts).map(([name, count]) => ({ name, count }));
 
@@ -66,7 +72,7 @@ const UserManagementPage = () => {
     const [editingUser, setEditingUser] = useState(null);
     const [formData, setFormData] = useState({ 
         username: '', email: '', first_name: '', last_name: '',
-        role: '', department: '', assigned_projects: []
+        role: '', departments: [], assigned_projects: []
     });
     const { pushToast } = useToast();
     const [usersView, setUsersView] = useState('table');
@@ -76,7 +82,7 @@ const UserManagementPage = () => {
         
         const openModal = () => {
             setEditingUser(null);
-            setFormData({ username: '', email: '', first_name: '', last_name: '', role: '', department: '', assigned_projects: [] });
+            setFormData({ username: '', email: '', first_name: '', last_name: '', role: '', departments: [], assigned_projects: [] });
             setIsModalOpen(true);
         };
         
@@ -193,7 +199,7 @@ const UserManagementPage = () => {
                                             <td className="py-2 px-3">
                                                 <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-normal text-sm">
                                                     <Briefcase size={12} className="text-slate-300" />
-                                                    {profile.department_details?.name || 'N/A'}
+                                                    {profile.departments_details?.map(d => d.name).join(', ') || 'N/A'}
                                                 </div>
                                             </td>
                                             <td className="py-2 px-3">
@@ -235,7 +241,7 @@ const UserManagementPage = () => {
                                                                 first_name: profile.user?.first_name || '', 
                                                                 last_name: profile.user?.last_name || '', 
                                                                 role: profile.role || '', 
-                                                                department: profile.department || '',
+                                                                departments: profile.departments || [],
                                                                 assigned_projects: profile.assigned_projects || []
                                                             });
                                                             setIsModalOpen(true); 
@@ -292,11 +298,44 @@ const UserManagementPage = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="field-label">Departmental association</label>
-                                    <select className="field-input" value={formData.department} onChange={e => setFormData({...formData, department: e.target.value})}>
-                                        <option value="">-- Choose department --</option>
-                                        {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                    </select>
+                                    <div className="flex justify-between items-center mb-1.5">
+                                        <label className="field-label mb-0">Departmental association</label>
+                                        {depts.length > 0 && (
+                                            <button 
+                                                type="button"
+                                                onClick={() => {
+                                                    const allIds = depts.map(d => d.id);
+                                                    const isAllSelected = formData.departments.length === depts.length;
+                                                    setFormData({...formData, departments: isAllSelected ? [] : allIds});
+                                                }}
+                                                className="text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                                            >
+                                                {formData.departments.length === depts.length ? 'Deselect all' : 'Select all'}
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="border border-slate-200 dark:border-slate-800 rounded-sm bg-slate-50 dark:bg-slate-800/50 p-3 max-h-32 overflow-y-auto space-y-2">
+                                        {depts.map(d => (
+                                            <label key={d.id} className="flex items-center gap-3 cursor-pointer group">
+                                                <input 
+                                                    type="checkbox" 
+                                                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-600 focus:ring-blue-500"
+                                                    checked={formData.departments.includes(d.id)}
+                                                    onChange={e => {
+                                                        const current = formData.departments;
+                                                        const updated = e.target.checked 
+                                                            ? [...current, d.id]
+                                                            : current.filter(id => id !== d.id);
+                                                        setFormData({...formData, departments: updated});
+                                                    }}
+                                                />
+                                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors tracking-tight">
+                                                    {d.name}
+                                                </span>
+                                            </label>
+                                        ))}
+                                        {depts.length === 0 && <p className="text-[11px] text-slate-400 italic">No departments available</p>}
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="field-label">Security role</label>

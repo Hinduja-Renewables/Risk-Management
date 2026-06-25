@@ -20,7 +20,7 @@ class UserManagementNotificationTest(TestCase):
         self.admin_user = User.objects.create_user(username="admin_user", email="admin@example.com", password="Password123")
         self.admin_profile = self.admin_user.profile
         self.admin_profile.role = self.admin_role
-        self.admin_profile.department = self.dept
+        self.admin_profile.departments.set([self.dept])
         self.admin_profile.save()
         
         # Create a standard user (not an admin)
@@ -32,7 +32,7 @@ class UserManagementNotificationTest(TestCase):
         self.staff_user = User.objects.create_user(username="staff_user", email="staff@example.com", password="Password123")
         self.staff_profile = self.staff_user.profile
         self.staff_profile.role = self.staff_role
-        self.staff_profile.department = self.dept
+        self.staff_profile.departments.set([self.dept])
         self.staff_profile.save()
         
         self.client = APIClient()

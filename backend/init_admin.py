@@ -32,7 +32,7 @@ def init_admin():
                 }
             )
             profile = user.profile
-            profile.department = dept
+            profile.departments.set([dept])
             profile.role = role
             profile.save()
             print("Assigned Admin role and IT department to the initial admin.")

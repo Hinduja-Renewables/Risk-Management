@@ -85,7 +85,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
-    department_details = DepartmentSerializer(source='department', read_only=True)
+    departments_details = DepartmentSerializer(source='departments', many=True, read_only=True)
     role_details = RoleSerializer(source='role', read_only=True)
     
     class Meta:
@@ -144,6 +144,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             
             # Extract ManyToMany fields to handle them separately
             assigned_projects = validated_data.pop('assigned_projects', [])
+            departments = validated_data.pop('departments', [])
             
             # Update other fields
             for attr, value in validated_data.items():
@@ -153,6 +154,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             # Set ManyToMany relationship
             if assigned_projects:
                 profile.assigned_projects.set(assigned_projects)
+            if departments:
+                profile.departments.set(departments)
                 
             return profile
         except Exception as e:
