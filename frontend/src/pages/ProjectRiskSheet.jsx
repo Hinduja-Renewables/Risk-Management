@@ -8,6 +8,7 @@ import { useToast } from '../contexts/ToastContext';
 import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
+import Modal from '../components/common/Modal';
 
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave }) => {
     const [editing, setEditing] = React.useState(false);
@@ -345,6 +346,10 @@ const ProjectRiskSheet = () => {
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedMonth, setSelectedMonth] = useState('');
+
+    const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
+    const [rejectionApprovalId, setRejectionApprovalId] = useState(null);
+    const [rejectionReason, setRejectionReason] = useState('');
 
     const handleSort = (key) => {
         const cycleKeys = ['likelihood', 'impact', 'weightage', 'score'];
@@ -778,6 +783,12 @@ const ProjectRiskSheet = () => {
     const handleApproval = async (approvalId, action, overrides = null) => {
         try {
             const body = overrides ? { payload: overrides } : {};
+            if (action === 'reject') {
+                setRejectionApprovalId(approvalId);
+                setRejectionReason('');
+                setRejectionModalOpen(true);
+                return false;
+            }
             await axios.post(`/api/risk-change-requests/${approvalId}/${action}/`, body);
             pushToast({
                 type: action === 'approve' ? 'success' : 'error',
@@ -789,6 +800,31 @@ const ProjectRiskSheet = () => {
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to update approval.' });
             return false;
+        }
+    };
+
+    const submitRejection = async () => {
+        if (!rejectionReason.trim()) {
+            pushToast({ type: 'warning', title: 'Reason Required', message: 'A rejection reason is required.' });
+            return;
+        }
+        setSaving(true);
+        try {
+            await axios.post(`/api/risk-change-requests/${rejectionApprovalId}/reject/`, {
+                review_comment: rejectionReason
+            });
+            pushToast({
+                type: 'error',
+                title: 'Rejected',
+                message: 'Approval queue updated.'
+            });
+            setRejectionModalOpen(false);
+            setSelectedApproval(null);
+            await fetchData(true);
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to reject approval.' });
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -2804,6 +2840,46 @@ const ProjectRiskSheet = () => {
                     </div>
                 </div>
             )}
+
+            {/* Rejection Reason Modal */}
+            <Modal
+                isOpen={rejectionModalOpen}
+                onClose={() => setRejectionModalOpen(false)}
+                title="Reason for Rejection"
+                widthClass="max-w-md"
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                            Please provide a reason for rejecting this request:
+                        </label>
+                        <textarea
+                            autoFocus
+                            className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                            placeholder="Type rejection comment here..."
+                            value={rejectionReason}
+                            onChange={(e) => setRejectionReason(e.target.value)}
+                        />
+                    </div>
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setRejectionModalOpen(false)}
+                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={submitRejection}
+                            disabled={saving || !rejectionReason.trim()}
+                            className="flex-1 px-4 py-2 text-xs font-bold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition disabled:opacity-50"
+                        >
+                            {saving ? 'Rejecting...' : 'Confirm Rejection'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
         </>
     );
 };

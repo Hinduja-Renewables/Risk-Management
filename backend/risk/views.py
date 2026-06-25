@@ -1167,10 +1167,15 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         change = self.get_object()
         if change.status != 'PENDING':
             return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        reason = request.data.get('review_comment', '').strip()
+        if not reason:
+            return Response({'error': 'A rejection reason is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
         change.status = 'REJECTED'
         change.reviewed_by = request.user
         change.reviewed_at = timezone.now()
-        change.review_comment = request.data.get('review_comment', '')
+        change.review_comment = reason
         change.save()
 
         # Notify requester of rejection
@@ -1179,7 +1184,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         except Exception as e:
             logger.error(f"Failed to notify requester of rejection: {e}")
 
-        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}", request)
+        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}. Reason: {reason}", request)
         return Response(self.get_serializer(change).data)
 
 class UserViewSet(viewsets.ReadOnlyModelViewSet):
