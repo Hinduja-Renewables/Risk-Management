@@ -24,13 +24,13 @@ class RiskAPITest(APITestCase):
         # Setup users
         self.admin_user = User.objects.create_user(username="admin", password="password")
         self.admin_profile = self.admin_user.profile
-        self.admin_profile.department = self.dept
+        self.admin_profile.departments.set([self.dept])
         self.admin_profile.role = self.admin_role
         self.admin_profile.save()
         
         self.viewer_user = User.objects.create_user(username="viewer", password="password")
         self.viewer_profile = self.viewer_user.profile
-        self.viewer_profile.department = self.dept
+        self.viewer_profile.departments.set([self.dept])
         self.viewer_profile.role = self.viewer_role
         self.viewer_profile.save()
         

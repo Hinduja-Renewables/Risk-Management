@@ -138,11 +138,11 @@ def notify_overdue_assessments(user):
     user_ids_to_notify = set()
     for project in projects:
         risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
-        assigned_user_depts = list(project.assigned_users.values_list('department_id', flat=True))
+        assigned_user_depts = list(project.assigned_users.values_list('departments__id', flat=True))
         dept_ids = set([d for d in (risk_owner_depts + assigned_user_depts) if d is not None])
         
         matching_users = User.objects.filter(
-            Q(profile__department_id__in=dept_ids) | 
+            Q(profile__departments__id__in=dept_ids) | 
             Q(is_superuser=True) | 
             Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])
         ).distinct()
@@ -742,11 +742,11 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         # Base queryset filters by user's department access
         # Ensure 'department' access users only see entries owned by their department
         access_level = get_risk_access_level(self.request.user)
-        if access_level == 'department':
-            # department is the user profile department
-            dept = self.request.user.profile.department
-            if dept:
-                qs = qs.filter(Q(owner=dept) | Q(cross_function_departments=dept)).distinct()
+        if access_level in ('department', 'department_view'):
+            # departments is the user profile departments
+            depts = self.request.user.profile.departments.all()
+            if depts.exists():
+                qs = qs.filter(Q(owner__in=depts) | Q(cross_function_departments__in=depts)).distinct()
             else:
                 return qs.none()
 
@@ -1210,7 +1210,7 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             'email': old_instance.user.email,
             'first_name': old_instance.user.first_name,
             'last_name': old_instance.user.last_name,
-            'department': old_instance.department.name if old_instance.department else 'None',
+            'departments': ", ".join(sorted([d.name for d in old_instance.departments.all()])) or 'None',
             'role': old_instance.role.name if old_instance.role else 'None',
             'assigned_projects': sorted([p.code for p in old_instance.assigned_projects.all()]),
             'designation': old_instance.designation,
@@ -1224,7 +1224,7 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             'email': instance.user.email,
             'first_name': instance.user.first_name,
             'last_name': instance.user.last_name,
-            'department': instance.department.name if instance.department else 'None',
+            'departments': ", ".join(sorted([d.name for d in instance.departments.all()])) or 'None',
             'role': instance.role.name if instance.role else 'None',
             'assigned_projects': sorted([p.code for p in instance.assigned_projects.all()]),
             'designation': instance.designation,
