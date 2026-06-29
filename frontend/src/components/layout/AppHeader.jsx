@@ -1,6 +1,6 @@
 import { Bell, X, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info, Menu as MenuIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import Tooltip from '../common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
@@ -142,11 +142,13 @@ const AppHeader = () => {
     <header className="sticky top-0 z-20 h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
       <div className="flex h-full w-full items-center justify-between gap-4 px-5">
         <div className="flex h-full min-w-0 items-center gap-3">
-          <img
-            src={darkMode ? CompanyLogoDark : CompanyLogoLight}
-            alt="HR"
-            className="h-8 object-contain shrink-0 mr-2"
-          />
+          <Link to="/" className="flex items-center shrink-0">
+            <img
+              src={darkMode ? CompanyLogoDark : CompanyLogoLight}
+              alt="HR"
+              className="h-8 object-contain shrink-0 mr-2"
+            />
+          </Link>
           <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-800 lg:block mx-3" />
           <div className="flex min-w-0 flex-col justify-center">
             <span className="hidden lg:block truncate text-[16px] font-bold tracking-tight text-slate-900 dark:text-white">
