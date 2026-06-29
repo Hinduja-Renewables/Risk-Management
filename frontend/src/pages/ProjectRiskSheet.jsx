@@ -1014,7 +1014,7 @@ const ProjectRiskSheet = () => {
 
     return (
         <>
-            <div className="gap-4 flex flex-col animate-slide-in h-full overflow-hidden">
+            <div className="space-y-4 animate-slide-in">
                 <PageTitleBar 
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
@@ -1181,13 +1181,13 @@ const ProjectRiskSheet = () => {
                             </div>
                         </div>
                     }
-                    className="border border-slate-200 shadow-sm rounded-md !overflow-visible relative flex-1 min-h-0"
+                    className="border border-slate-200 shadow-sm rounded-md !overflow-visible relative"
                 >
 
                     {riskView === 'viz' ? (
                         <RiskHeatmap risks={risks} />
                     ) : (
-                        <div className="overflow-auto flex-1 min-h-0" style={{ minHeight: 0 }}>
+                        <div className="overflow-auto" style={{ height: 'calc(100vh - 240px)' }}>
                             <table className="w-full min-w-[1400px] text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
