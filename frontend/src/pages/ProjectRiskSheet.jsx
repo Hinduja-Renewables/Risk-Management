@@ -1014,7 +1014,7 @@ const ProjectRiskSheet = () => {
 
     return (
         <>
-            <div className="space-y-4 animate-slide-in">
+            <div className="gap-4 flex flex-col animate-slide-in h-full overflow-hidden">
                 <PageTitleBar 
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
@@ -1181,13 +1181,13 @@ const ProjectRiskSheet = () => {
                             </div>
                         </div>
                     }
-                    className="border border-slate-200 shadow-sm rounded-md !overflow-visible relative"
+                    className="border border-slate-200 shadow-sm rounded-md !overflow-visible relative flex-1 min-h-0"
                 >
 
                     {riskView === 'viz' ? (
                         <RiskHeatmap risks={risks} />
                     ) : (
-                        <div className="overflow-x-auto">
+                        <div className="overflow-auto flex-1 min-h-0" style={{ minHeight: 0 }}>
                             <table className="w-full min-w-[1400px] text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
@@ -1632,64 +1632,65 @@ const ProjectRiskSheet = () => {
                                     })()}
                                 </tbody>
                             </table>
-                        </div>
-                    )}
-                </SectionCard>
-
-                <SectionCard 
-                    title="Project Attachments"
-                    subtitle="Supporting documents and evidence"
-                    rightNode={
-                        <label className="btn-primary flex items-center justify-center gap-1.5 cursor-pointer text-xs !h-8 !px-3.5 !rounded-lg active:scale-95 transition-all duration-200">
-                            {uploading ? (
-                                <div className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            ) : (
-                                <Plus size={14} />
-                            )}
-                            <span>{uploading ? 'Uploading...' : 'Attach File'}</span>
-                            <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
-                        </label>
-                    }
-                    className="border border-slate-200 shadow-sm rounded-md"
-                >
-                    {project.attachments?.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-8 text-slate-400">
-                            <Paperclip size={24} className="mb-2 opacity-20" />
-                            <p className="text-[11px] font-bold">No attachments yet</p>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                            {project.attachments?.map(file => (
-                                <div key={file.id} className="group flex items-center gap-3 p-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-white dark:hover:bg-slate-800 hover:border-blue-200 dark:hover:border-blue-500/30 hover:shadow-sm transition-all">
-                                    <div className="h-8 w-8 rounded-md bg-blue-100 dark:bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-                                        <FileText size={16} />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-[12px] font-black text-slate-900 dark:text-white truncate" title={file.filename}>
-                                            {file.filename}
-                                        </p>
-                                        <p className="text-[10px] font-bold text-slate-400">
-                                            {new Date(file.uploaded_at).toLocaleDateString()} • {file.uploaded_by_name}
-                                        </p>
-                                    </div>
-                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <button 
-                                            onClick={() => setViewerUrl(file.file)}
-                                            className="p-1.5 text-slate-400 hover:text-blue-600 transition"
-                                            title="View File"
-                                        >
-                                            <ExternalLink size={14} />
-                                        </button>
-                                        <button 
-                                            onClick={() => handleDeleteAttachment(file.id)}
-                                            className="p-1.5 text-slate-400 hover:text-red-600 transition"
-                                            title="Delete"
-                                        >
-                                            <Trash2 size={14} />
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
+                            <div className="sticky left-0 mt-6 min-w-full max-w-full pb-4">
+                                <SectionCard 
+                                    title="Project Attachments"
+                                    subtitle="Supporting documents and evidence"
+                                    rightNode={
+                                        <label className="btn-primary flex items-center justify-center gap-1.5 cursor-pointer text-xs !h-8 !px-3.5 !rounded-lg active:scale-95 transition-all duration-200">
+                                            {uploading ? (
+                                                <div className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            ) : (
+                                                <Plus size={14} />
+                                            )}
+                                            <span>{uploading ? 'Uploading...' : 'Attach File'}</span>
+                                            <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
+                                        </label>
+                                    }
+                                    className="border border-slate-200 shadow-sm rounded-md"
+                                >
+                                    {project.attachments?.length === 0 ? (
+                                        <div className="flex flex-col items-center justify-center py-8 text-slate-400">
+                                            <Paperclip size={24} className="mb-2 opacity-20" />
+                                            <p className="text-[11px] font-bold">No attachments yet</p>
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                            {project.attachments?.map(file => (
+                                                <div key={file.id} className="group flex items-center gap-3 p-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-white dark:hover:bg-slate-800 hover:border-blue-200 dark:hover:border-blue-500/30 hover:shadow-sm transition-all">
+                                                    <div className="h-8 w-8 rounded-md bg-blue-100 dark:bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                                                        <FileText size={16} />
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-[12px] font-black text-slate-900 dark:text-white truncate" title={file.filename}>
+                                                            {file.filename}
+                                                        </p>
+                                                        <p className="text-[10px] font-bold text-slate-400">
+                                                            {new Date(file.uploaded_at).toLocaleDateString()} • {file.uploaded_by_name}
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <button 
+                                                            onClick={() => setViewerUrl(file.file)}
+                                                            className="p-1.5 text-slate-400 hover:text-blue-600 transition"
+                                                            title="View File"
+                                                        >
+                                                            <ExternalLink size={14} />
+                                                        </button>
+                                                        <button 
+                                                            onClick={() => handleDeleteAttachment(file.id)}
+                                                            className="p-1.5 text-slate-400 hover:text-red-600 transition"
+                                                            title="Delete"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </SectionCard>
+                            </div>
                         </div>
                     )}
                 </SectionCard>

@@ -62,7 +62,7 @@ const AppSidebar = () => {
                   "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
                   collapsed ? "justify-center px-0" : "px-2.5",
                   isActive 
-                    ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
+                    ? "bg-blue-600 text-white shadow-md active" 
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
@@ -70,7 +70,7 @@ const AppSidebar = () => {
                   <>
                     <Icon size={18} className={clsx(
                       "transition-transform duration-300",
-                      isActive ? "text-emerald-600" : "text-slate-400 group-hover:text-slate-600",
+                      isActive ? "text-white" : "text-slate-400 group-hover:text-slate-600",
                       !collapsed && "group-hover:scale-110"
                     )} />
                     {!collapsed && <span className="truncate">{item.label}</span>}
@@ -94,7 +94,7 @@ const AppSidebar = () => {
                     "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
                     collapsed ? "justify-center px-0" : "px-2.5",
                     isActive 
-                      ? "bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-100 dark:border-emerald-500/20" 
+                      ? "bg-blue-600 text-white shadow-md active" 
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                   )}
                 >
@@ -102,7 +102,7 @@ const AppSidebar = () => {
                     <>
                       <Icon size={18} className={clsx(
                         "transition-transform duration-300",
-                        isActive ? "text-emerald-600" : "text-slate-400 group-hover:text-slate-600",
+                        isActive ? "text-white" : "text-slate-400 group-hover:text-slate-600",
                         !collapsed && "group-hover:scale-110"
                       )} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
