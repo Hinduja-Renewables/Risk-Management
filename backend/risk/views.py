@@ -514,14 +514,25 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def history(self, request):
         month = request.query_params.get('month')
         project_id = request.query_params.get('project')
+        latest = request.query_params.get('latest')
         snapshots = RiskSnapshot.objects.select_related('project', 'sub_risk__category').all()
 
         if month:
             try:
                 month_date = datetime.strptime(month, '%Y-%m').date()
-                snapshots = snapshots.filter(snapshot_date__year=month_date.year, snapshot_date__month=month_date.month)
             except ValueError:
                 return Response({'month': 'Use YYYY-MM format.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            snapshots = snapshots.filter(snapshot_date__year=month_date.year, snapshot_date__month=month_date.month)
+            
+            if latest == 'true':
+                from django.db.models import OuterRef, Subquery
+                latest_dates = RiskSnapshot.objects.filter(
+                    project=OuterRef('project'),
+                    snapshot_date__year=month_date.year,
+                    snapshot_date__month=month_date.month
+                ).order_by('-snapshot_date').values('snapshot_date')
+                snapshots = snapshots.filter(snapshot_date=Subquery(latest_dates[:1]))
 
         if project_id:
             snapshots = snapshots.filter(project_id=project_id)

@@ -206,6 +206,7 @@ FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:3000')
 CRONJOBS = [
     ('30 12 * * 1-5', 'django.core.management.call_command', ['send_daily_digest']),
     ('30 3 * * 1-5', 'django.core.management.call_command', ['send_reminder_emails']),
+    ('30 13 * * *', 'django.core.management.call_command', ['auto_create_snapshots']),
 ]
 
 # Media & Storage Settings

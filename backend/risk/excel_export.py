@@ -144,7 +144,7 @@ def export_risk_portfolio_to_excel(month_str=None, selected_project_codes=None):
                     sub_risk__name=sub_risk_name,
                     snapshot_date__year=year,
                     snapshot_date__month=month,
-                ).first()
+                ).order_by('-snapshot_date').first()
                 if snap:
                     # For historical data write the computed score directly into G
                     # (overrides the formula, which is acceptable for a snapshot export)
