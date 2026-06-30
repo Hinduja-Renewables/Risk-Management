@@ -213,6 +213,7 @@ class RiskChangeRequest(models.Model):
     risk_entry = models.ForeignKey(RiskEntry, on_delete=models.CASCADE, null=True, blank=True, related_name='change_requests')
     request_type = models.CharField(max_length=20, choices=REQUEST_TYPE_CHOICES)
     payload = models.JSONField(default=dict)
+    old_payload = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
     requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='risk_change_requests')
     reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_risk_change_requests')

@@ -489,24 +489,13 @@ const ProjectRiskSheet = () => {
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
 
-    const handleCaptureSnapshot = async () => {
-        if (!window.confirm("Capture monthly snapshot for all risks in this project?")) return;
-        try {
-            await axios.post(`/api/projects/${id}/snapshot/`);
-            pushToast({ type: 'success', title: 'Snapshot Captured', message: 'Monthly status has been archived.' });
-            fetchData();
-        } catch (err) {
-            console.error("Failed to capture snapshot", err);
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to capture snapshot.' });
-        }
-    };
 
     const fetchData = async (silent = false) => {
         if (!silent) setLoading(true);
         try {
             // Build the risk retrieval promise based on whether a historical month is selected
             const riskPromise = selectedMonth
-                ? axios.get(`/api/projects/history/?project=${id}&month=${selectedMonth}`)
+                ? axios.get(`/api/projects/history/?project=${id}&month=${selectedMonth}&latest=true`)
                 : axios.get(`/api/risks/?project=${id}`);
 
             const [projRes, riskRes, catRes, deptRes, approvalsRes] = await Promise.all([
@@ -1021,15 +1010,6 @@ const ProjectRiskSheet = () => {
                     rightNode={
                         canEditRisks && (
                             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                {riskAccess === 'all' && (
-                                    <button 
-                                        onClick={handleCaptureSnapshot}
-                                        className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold transition-all shadow-sm"
-                                    >
-                                        <Download size={16} />
-                                        Capture Monthly Snapshot
-                                    </button>
-                                )}
                                 <button 
                                     onClick={openAddModal}
                                     className="btn-primary flex items-center gap-2"

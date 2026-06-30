@@ -362,6 +362,275 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     
     module_name = 'audit_logs'
 
+    @action(detail=False, methods=['get'])
+    def export(self, request):
+        import openpyxl
+        from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+        from django.http import HttpResponse
+        import tempfile
+        import os
+        import re
+        from django.utils import timezone
+        from risk.models import Project, SubRisk, RiskChangeRequest, RiskEntry
+
+        logs = self.filter_queryset(self.get_queryset())
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Audit Logs"
+        ws.views.sheetView[0].showGridLines = True
+
+        # Header Row
+        headers = [
+            "Timestamp", 
+            "User", 
+            "Action", 
+            "Module", 
+            "Details", 
+            "Target Risk / Entity", 
+            "Proposed/Actual Changes", 
+            "IP Address"
+        ]
+        
+        # Styles
+        header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+        header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+        center_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        left_align = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        
+        thin_border = Border(
+            left=Side(style='thin', color='D9D9D9'),
+            right=Side(style='thin', color='D9D9D9'),
+            top=Side(style='thin', color='D9D9D9'),
+            bottom=Side(style='thin', color='D9D9D9')
+        )
+        
+        for col_idx, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.value = header
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = center_align
+            cell.border = thin_border
+
+        # Populate rows
+        for row_idx, log in enumerate(logs, 2):
+            target_risk = ""
+            proposed_changes = ""
+
+            if log.module == 'Risk':
+                project_code = None
+                sub_risk_name = None
+
+                match = re.search(r'(?:project|from)\s+([A-Z0-9\-]+):\s*(.*)', log.details, re.IGNORECASE)
+                if match:
+                    project_code = match.group(1)
+                    sub_risk_name = match.group(2).strip()
+                    if " (updated " in sub_risk_name:
+                        sub_risk_name = sub_risk_name.split(" (updated ")[0].strip()
+                else:
+                    match_for = re.search(r'for\s+([A-Z0-9\-]+)', log.details, re.IGNORECASE)
+                    if match_for:
+                        project_code = match_for.group(1)
+
+                if project_code:
+                    if sub_risk_name:
+                        target_risk = f"[{project_code}] {sub_risk_name}"
+                    else:
+                        target_risk = f"[{project_code}]"
+
+                # Find matching RiskChangeRequest or RiskEntry
+                change_req = None
+                if log.action in ('REQUEST_UPDATE', 'REQUEST_CREATE', 'APPROVE', 'REJECT'):
+                    start_time = log.timestamp - timezone.timedelta(minutes=2)
+                    end_time = log.timestamp + timezone.timedelta(minutes=2)
+                    
+                    qs = RiskChangeRequest.objects.filter(
+                        project__code=project_code,
+                        created_at__range=(start_time, end_time)
+                    )
+                    if log.action in ('APPROVE', 'REJECT'):
+                        qs = RiskChangeRequest.objects.filter(
+                            project__code=project_code,
+                            reviewed_by=log.user,
+                            reviewed_at__range=(start_time, end_time)
+                        )
+                    
+                    if sub_risk_name:
+                        matching_req = None
+                        for req in qs:
+                            if req.risk_entry and req.risk_entry.sub_risk.name == sub_risk_name:
+                                matching_req = req
+                                break
+                            payload = req.payload or {}
+                            sub_risk_id = payload.get('sub_risk') or payload.get('sub_risk_id')
+                            if sub_risk_id:
+                                try:
+                                    sub = SubRisk.objects.get(pk=sub_risk_id)
+                                    if sub.name == sub_risk_name:
+                                        matching_req = req
+                                        break
+                                except:
+                                    pass
+                            if payload.get('sub_risk_name') == sub_risk_name:
+                                matching_req = req
+                                break
+                        
+                        if matching_req:
+                            change_req = matching_req
+                        else:
+                            change_req = qs.first()
+                    else:
+                        change_req = qs.first()
+
+                if change_req:
+                    payload = change_req.payload or {}
+                    lines = []
+                    lines.append(f"Request Type: {change_req.request_type}")
+                    lines.append(f"Status: {change_req.status}")
+                    if change_req.review_comment:
+                        lines.append(f"Review Comment: {change_req.review_comment}")
+                    
+                    if change_req.request_type == 'UPDATE' and change_req.old_payload:
+                        old_p = change_req.old_payload
+                        lines.append("\nProposed Changes (Old ➔ New):")
+                        fields_to_compare = [
+                            ('description', 'Description'),
+                            ('likelihood', 'Likelihood'),
+                            ('impact', 'Impact'),
+                            ('weightage', 'Weightage'),
+                            ('justification', 'Justification'),
+                            ('existing_control', 'Existing Control'),
+                            ('mitigation_action', 'Mitigation Action'),
+                            ('financial_impact', 'Financial Impact'),
+                            ('other_impact', 'Other Impact'),
+                        ]
+                        
+                        has_changes = False
+                        for key, label in fields_to_compare:
+                            new_val = payload.get(key)
+                            old_val = old_p.get(key)
+                            if new_val == '': new_val = None
+                            if old_val == '': old_val = None
+                            
+                            str_new = str(new_val) if new_val is not None else '—'
+                            str_old = str(old_val) if old_val is not None else '—'
+                            
+                            if str_new != str_old:
+                                lines.append(f"  {label}: {str_old} ➔ {str_new}")
+                                has_changes = True
+                                
+                        new_owner_id = payload.get('owner') or payload.get('owner_id')
+                        old_owner_id = old_p.get('owner_id')
+                        if str(new_owner_id) != str(old_owner_id) and (new_owner_id is not None or old_owner_id is not None):
+                            from risk.models import Department
+                            new_owner_name = "—"
+                            old_owner_name = old_p.get('owner', '—')
+                            if new_owner_id:
+                                try:
+                                    new_owner_name = Department.objects.get(pk=new_owner_id).name
+                                except:
+                                    new_owner_name = str(new_owner_id)
+                            lines.append(f"  Owner Department: {old_owner_name} ➔ {new_owner_name}")
+                            has_changes = True
+
+                        if not has_changes:
+                            lines.append("  (No fields modified)")
+                    else:
+                        lines.append("\nProposed Values:")
+                        for key, val in payload.items():
+                            if key in ('project', 'sub_risk', 'owner', 'project_id', 'sub_risk_id', 'owner_id'):
+                                if key in ('sub_risk', 'sub_risk_id') and val:
+                                    try:
+                                        sub = SubRisk.objects.get(pk=val)
+                                        lines.append(f"  Sub Risk: {sub.name}")
+                                    except:
+                                        lines.append(f"  Sub Risk ID: {val}")
+                                elif key in ('owner', 'owner_id') and val:
+                                    from risk.models import Department
+                                    try:
+                                        dept = Department.objects.get(pk=val)
+                                        lines.append(f"  Owner Department: {dept.name}")
+                                    except:
+                                        lines.append(f"  Owner Department ID: {val}")
+                                continue
+                            
+                            if key in ['description', 'likelihood', 'impact', 'weightage', 'justification', 'existing_control', 'mitigation_action', 'financial_impact', 'other_impact']:
+                                field_name = key.replace('_', ' ').title()
+                                lines.append(f"  {field_name}: {val}")
+                    
+                    proposed_changes = "\n".join(lines)
+                
+                elif log.action in ('CREATE', 'UPDATE') and sub_risk_name and project_code:
+                    try:
+                        risk_entry = RiskEntry.objects.get(project__code=project_code, sub_risk__name=sub_risk_name)
+                        lines = [
+                            f"Action: Direct {log.action}",
+                            "\nCurrent Values:",
+                            f"  Description: {risk_entry.description}",
+                            f"  Likelihood: {risk_entry.likelihood}",
+                            f"  Impact: {risk_entry.impact}",
+                            f"  Weightage: {risk_entry.weightage}",
+                            f"  Owner: {risk_entry.owner.name if risk_entry.owner else 'None'}",
+                            f"  Mitigation: {risk_entry.mitigation_action}"
+                        ]
+                        proposed_changes = "\n".join(lines)
+                    except Exception:
+                        pass
+
+            ts_str = log.timestamp.strftime('%Y-%m-%d %H:%M:%S')
+            user_str = log.user.username if log.user else "System"
+
+            row_data = [
+                ts_str,
+                user_str,
+                log.action,
+                log.module,
+                log.details,
+                target_risk,
+                proposed_changes,
+                log.ip_address or "Internal"
+            ]
+
+            bg_color = "F2F2F2" if row_idx % 2 == 0 else "FFFFFF"
+            row_fill = PatternFill(start_color=bg_color, end_color=bg_color, fill_type="solid")
+
+            for col_idx, val in enumerate(row_data, 1):
+                cell = ws.cell(row=row_idx, column=col_idx, value=val)
+                cell.fill = row_fill
+                cell.alignment = left_align
+                cell.border = thin_border
+                cell.font = Font(name="Calibri", size=10)
+
+        for col in ws.columns:
+            max_len = 0
+            for cell in col:
+                val_str = str(cell.value or '')
+                lines = val_str.split('\n')
+                for line in lines:
+                    if len(line) > max_len:
+                        max_len = len(line)
+            col_letter = openpyxl.utils.get_column_letter(col[0].column)
+            target_width = min(max(max_len + 3, 10), 70 if col_letter in ('G', 'E') else 45)
+            ws.column_dimensions[col_letter].width = target_width
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
+            wb.save(tmp.name)
+            tmp_path = tmp.name
+
+        with open(tmp_path, 'rb') as f:
+            file_data = f.read()
+
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+        response = HttpResponse(
+            file_data,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="Audit_Logs.xlsx"'
+        return response
+
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
@@ -514,14 +783,25 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def history(self, request):
         month = request.query_params.get('month')
         project_id = request.query_params.get('project')
+        latest = request.query_params.get('latest')
         snapshots = RiskSnapshot.objects.select_related('project', 'sub_risk__category').all()
 
         if month:
             try:
                 month_date = datetime.strptime(month, '%Y-%m').date()
-                snapshots = snapshots.filter(snapshot_date__year=month_date.year, snapshot_date__month=month_date.month)
             except ValueError:
                 return Response({'month': 'Use YYYY-MM format.'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            snapshots = snapshots.filter(snapshot_date__year=month_date.year, snapshot_date__month=month_date.month)
+            
+            if latest == 'true':
+                from django.db.models import OuterRef, Subquery
+                latest_dates = RiskSnapshot.objects.filter(
+                    project=OuterRef('project'),
+                    snapshot_date__year=month_date.year,
+                    snapshot_date__month=month_date.month
+                ).order_by('-snapshot_date').values('snapshot_date')
+                snapshots = snapshots.filter(snapshot_date=Subquery(latest_dates[:1]))
 
         if project_id:
             snapshots = snapshots.filter(project_id=project_id)
@@ -808,6 +1088,23 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 requested_by=self.request.user,
             )
             try:
+                from risk.models import SubRisk
+                sub_risk_name = ""
+                if 'sub_risk' in payload:
+                    try:
+                        sub_risk_name = SubRisk.objects.get(pk=payload['sub_risk']).name
+                    except:
+                        pass
+                create_audit_log(
+                    self.request.user,
+                    "REQUEST_CREATE",
+                    "Risk",
+                    f"Proposed new risk for project {project.code}: {sub_risk_name or payload.get('description', '')}",
+                    self.request
+                )
+            except Exception as e:
+                logger.error(f"Failed to log create risk request audit log: {e}")
+            try:
                 notify_new_risk_request(change)
             except Exception as e:
                 logger.error(f"Failed to send new risk notification: {e}")
@@ -850,11 +1147,25 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 change.save()
                 create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Updated request payload for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             else:
+                old_data = {
+                    'description': risk.description,
+                    'likelihood': risk.likelihood,
+                    'impact': risk.impact,
+                    'weightage': risk.weightage,
+                    'justification': risk.justification,
+                    'existing_control': risk.existing_control,
+                    'mitigation_action': risk.mitigation_action,
+                    'financial_impact': str(risk.financial_impact) if risk.financial_impact is not None else None,
+                    'other_impact': risk.other_impact,
+                    'owner': risk.owner.name if risk.owner else 'None',
+                    'owner_id': risk.owner_id,
+                }
                 change = RiskChangeRequest.objects.create(
                     project=risk.project,
                     risk_entry=risk,
                     request_type='UPDATE',
                     payload=self.request.data,
+                    old_payload=old_data,
                     requested_by=self.request.user,
                 )
                 create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
