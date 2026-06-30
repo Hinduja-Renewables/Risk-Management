@@ -491,27 +491,73 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                     if change_req.review_comment:
                         lines.append(f"Review Comment: {change_req.review_comment}")
                     
-                    lines.append("\nProposed Values:")
-                    for key, val in payload.items():
-                        if key in ('project', 'sub_risk', 'owner', 'project_id', 'sub_risk_id', 'owner_id'):
-                            if key in ('sub_risk', 'sub_risk_id') and val:
-                                try:
-                                    sub = SubRisk.objects.get(pk=val)
-                                    lines.append(f"  Sub Risk: {sub.name}")
-                                except:
-                                    lines.append(f"  Sub Risk ID: {val}")
-                            elif key in ('owner', 'owner_id') and val:
-                                from risk.models import Department
-                                try:
-                                    dept = Department.objects.get(pk=val)
-                                    lines.append(f"  Owner Department: {dept.name}")
-                                except:
-                                    lines.append(f"  Owner Department ID: {val}")
-                            continue
+                    if change_req.request_type == 'UPDATE' and change_req.old_payload:
+                        old_p = change_req.old_payload
+                        lines.append("\nProposed Changes (Old ➔ New):")
+                        fields_to_compare = [
+                            ('description', 'Description'),
+                            ('likelihood', 'Likelihood'),
+                            ('impact', 'Impact'),
+                            ('weightage', 'Weightage'),
+                            ('justification', 'Justification'),
+                            ('existing_control', 'Existing Control'),
+                            ('mitigation_action', 'Mitigation Action'),
+                            ('financial_impact', 'Financial Impact'),
+                            ('other_impact', 'Other Impact'),
+                        ]
                         
-                        if key in ['description', 'likelihood', 'impact', 'weightage', 'justification', 'existing_control', 'mitigation_action', 'financial_impact', 'other_impact']:
-                            field_name = key.replace('_', ' ').title()
-                            lines.append(f"  {field_name}: {val}")
+                        has_changes = False
+                        for key, label in fields_to_compare:
+                            new_val = payload.get(key)
+                            old_val = old_p.get(key)
+                            if new_val == '': new_val = None
+                            if old_val == '': old_val = None
+                            
+                            str_new = str(new_val) if new_val is not None else '—'
+                            str_old = str(old_val) if old_val is not None else '—'
+                            
+                            if str_new != str_old:
+                                lines.append(f"  {label}: {str_old} ➔ {str_new}")
+                                has_changes = True
+                                
+                        new_owner_id = payload.get('owner') or payload.get('owner_id')
+                        old_owner_id = old_p.get('owner_id')
+                        if str(new_owner_id) != str(old_owner_id) and (new_owner_id is not None or old_owner_id is not None):
+                            from risk.models import Department
+                            new_owner_name = "—"
+                            old_owner_name = old_p.get('owner', '—')
+                            if new_owner_id:
+                                try:
+                                    new_owner_name = Department.objects.get(pk=new_owner_id).name
+                                except:
+                                    new_owner_name = str(new_owner_id)
+                            lines.append(f"  Owner Department: {old_owner_name} ➔ {new_owner_name}")
+                            has_changes = True
+
+                        if not has_changes:
+                            lines.append("  (No fields modified)")
+                    else:
+                        lines.append("\nProposed Values:")
+                        for key, val in payload.items():
+                            if key in ('project', 'sub_risk', 'owner', 'project_id', 'sub_risk_id', 'owner_id'):
+                                if key in ('sub_risk', 'sub_risk_id') and val:
+                                    try:
+                                        sub = SubRisk.objects.get(pk=val)
+                                        lines.append(f"  Sub Risk: {sub.name}")
+                                    except:
+                                        lines.append(f"  Sub Risk ID: {val}")
+                                elif key in ('owner', 'owner_id') and val:
+                                    from risk.models import Department
+                                    try:
+                                        dept = Department.objects.get(pk=val)
+                                        lines.append(f"  Owner Department: {dept.name}")
+                                    except:
+                                        lines.append(f"  Owner Department ID: {val}")
+                                continue
+                            
+                            if key in ['description', 'likelihood', 'impact', 'weightage', 'justification', 'existing_control', 'mitigation_action', 'financial_impact', 'other_impact']:
+                                field_name = key.replace('_', ' ').title()
+                                lines.append(f"  {field_name}: {val}")
                     
                     proposed_changes = "\n".join(lines)
                 
@@ -1101,11 +1147,25 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 change.save()
                 create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Updated request payload for project {risk.project.code}: {risk.sub_risk.name}", self.request)
             else:
+                old_data = {
+                    'description': risk.description,
+                    'likelihood': risk.likelihood,
+                    'impact': risk.impact,
+                    'weightage': risk.weightage,
+                    'justification': risk.justification,
+                    'existing_control': risk.existing_control,
+                    'mitigation_action': risk.mitigation_action,
+                    'financial_impact': str(risk.financial_impact) if risk.financial_impact is not None else None,
+                    'other_impact': risk.other_impact,
+                    'owner': risk.owner.name if risk.owner else 'None',
+                    'owner_id': risk.owner_id,
+                }
                 change = RiskChangeRequest.objects.create(
                     project=risk.project,
                     risk_entry=risk,
                     request_type='UPDATE',
                     payload=self.request.data,
+                    old_payload=old_data,
                     requested_by=self.request.user,
                 )
                 create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
