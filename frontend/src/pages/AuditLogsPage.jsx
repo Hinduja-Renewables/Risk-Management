@@ -3,7 +3,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { History, User, Info, Clock, Shield } from 'lucide-react';
+import { History, User, Info, Clock, Shield, Download } from 'lucide-react';
 import clsx from 'clsx';
 // Remove missing dependency import
 // import { format } from 'date-fns';
@@ -13,6 +13,7 @@ import clsx from 'clsx';
 const AuditLogsPage = () => {
     const [loading, setLoading] = useState(true);
     const [logs, setLogs] = useState([]);
+    const [exporting, setExporting] = useState(false);
 
     useEffect(() => {
         axios.get('/api/audit-logs/')
@@ -25,6 +26,27 @@ const AuditLogsPage = () => {
                 setLoading(false);
             });
     }, []);
+
+    const handleExport = async () => {
+        setExporting(true);
+        try {
+            const response = await axios.get('/api/audit-logs/export/', {
+                responseType: 'blob',
+            });
+            const url = window.URL.createObjectURL(new Blob([response.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', 'Audit_Logs.xlsx');
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } catch (err) {
+            console.error("Failed to export audit logs", err);
+            alert("Failed to export audit logs");
+        } finally {
+            setExporting(false);
+        }
+    };
 
     const getActionColor = (action) => {
         switch (action) {
@@ -39,7 +61,19 @@ const AuditLogsPage = () => {
 
     return (
         <div className="space-y-6 animate-slide-in h-full flex flex-col">
-            <PageTitleBar title="Audit Logs" />
+            <PageTitleBar 
+                title="Audit Logs" 
+                rightNode={
+                    <button 
+                        onClick={handleExport}
+                        disabled={exporting || logs.length === 0}
+                        className="btn-primary flex items-center gap-2"
+                    >
+                        <Download size={18} /> 
+                        {exporting ? 'Exporting...' : 'Export Logs'}
+                    </button>
+                }
+            />
 
             <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden flex-1 flex flex-col">
 
