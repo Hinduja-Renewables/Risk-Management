@@ -58,6 +58,10 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd /var/www/risk-register
+
+            # Re-authenticate Git using ephemeral token (avoids stale/missing SSH deploy-key issues)
+            git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+
             git clean -fd
             git pull origin main
             docker compose down
