@@ -5,7 +5,7 @@ import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
+import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, AlertTriangle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
@@ -571,6 +571,16 @@ const ProjectRiskSheet = () => {
             fetchData(true);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to delete risk.' });
+        }
+    };
+
+    const handleEscalateRisk = async (riskId) => {
+        if (!window.confirm("Escalate this risk to the department head now?")) return;
+        try {
+            await axios.post(`/api/risks/${riskId}/escalate/`);
+            pushToast({ type: 'success', title: 'Escalated', message: 'Escalation email sent.' });
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to escalate risk.' });
         }
     };
 
@@ -1620,11 +1630,20 @@ const ProjectRiskSheet = () => {
                                                                     </button>
                                                                 )}
                                                                 {riskAccess === 'all' && (
-                                                                    <button 
+                                                                    <button
                                                                         onClick={() => handleDeleteRisk(risk.id)}
                                                                         className="p-1 text-slate-400 hover:text-red-600 transition"
                                                                     >
                                                                         <Trash2 size={14} />
+                                                                    </button>
+                                                                )}
+                                                                {canEditApprovals() && (
+                                                                    <button
+                                                                        onClick={() => handleEscalateRisk(risk.id)}
+                                                                        className="p-1 text-slate-400 hover:text-amber-600 transition"
+                                                                        title="Escalate to department head"
+                                                                    >
+                                                                        <AlertTriangle size={14} />
                                                                     </button>
                                                                 )}
                                                             </div>

@@ -203,10 +203,12 @@ FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:3000')
 # Cron jobs (django-crontab)
 # Daily digest at 6:00 PM IST (12:30 UTC), weekdays only
 # Reminder check at 9:00 AM IST (3:30 UTC), weekdays only
+# Risk escalation sweep at 8:00 AM IST (2:30 UTC), every day (staleness isn't weekday-bound)
 CRONJOBS = [
     ('30 12 * * 1-5', 'django.core.management.call_command', ['send_daily_digest']),
     ('30 3 * * 1-5', 'django.core.management.call_command', ['send_reminder_emails']),
     ('30 13 * * *', 'django.core.management.call_command', ['auto_create_snapshots']),
+    ('30 2 * * *', 'django.core.management.call_command', ['escalate_stale_risks']),
 ]
 
 # Media & Storage Settings

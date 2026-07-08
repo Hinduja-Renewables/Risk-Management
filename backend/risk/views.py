@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, permissions, status, views, serializers as drf_serializers
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
@@ -27,9 +28,9 @@ logger = logging.getLogger(__name__)
 
 
 from .models import (
-    Department, Role, UserProfile, Project, 
+    Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
@@ -37,14 +38,15 @@ from .serializers import (
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
-    RiskChangeRequestSerializer, EnterpriseRiskSerializer
+    RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
     notify_approval_to_requester, notify_approval_to_admin,
-    notify_rejection, send_auto_email,
+    notify_rejection, send_auto_email, notify_risk_escalation,
+    resolve_escalation_extra_recipients,
 )
 
 
@@ -781,19 +783,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def history(self, request):
+        date_str = request.query_params.get('date')
         month = request.query_params.get('month')
         project_id = request.query_params.get('project')
         latest = request.query_params.get('latest')
         snapshots = RiskSnapshot.objects.select_related('project', 'sub_risk__category').all()
 
-        if month:
+        # `date` takes precedence over `month` when both are supplied.
+        if date_str:
+            try:
+                exact_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+            except ValueError:
+                return Response({'date': 'Use YYYY-MM-DD format.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            snapshots = snapshots.filter(snapshot_date=exact_date)
+
+        elif month:
             try:
                 month_date = datetime.strptime(month, '%Y-%m').date()
             except ValueError:
                 return Response({'month': 'Use YYYY-MM format.'}, status=status.HTTP_400_BAD_REQUEST)
-            
+
             snapshots = snapshots.filter(snapshot_date__year=month_date.year, snapshot_date__month=month_date.month)
-            
+
             if latest == 'true':
                 from django.db.models import OuterRef, Subquery
                 latest_dates = RiskSnapshot.objects.filter(
@@ -811,6 +823,107 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         serializer = RiskSnapshotSerializer(snapshots.order_by('-snapshot_date'), many=True)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def snapshot_dates(self, request):
+        project_id = request.query_params.get('project')
+        snapshots = RiskSnapshot.objects.all()
+
+        if project_id:
+            snapshots = snapshots.filter(project_id=project_id)
+
+        if not request.user.is_superuser:
+            snapshots = snapshots.filter(project__assigned_users__user=request.user)
+
+        dates = snapshots.order_by('snapshot_date').values_list('snapshot_date', flat=True).distinct()
+        return Response([d.isoformat() for d in dates])
+
+    @action(detail=False, methods=['get'])
+    def compare_snapshots(self, request):
+        project_id = request.query_params.get('project')
+        date_a_str = request.query_params.get('date_a')
+        date_b_str = request.query_params.get('date_b')
+
+        if not project_id:
+            return Response({'project': 'This field is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not date_a_str or not date_b_str:
+            return Response({'detail': 'Both date_a and date_b are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            date_a = datetime.strptime(date_a_str, '%Y-%m-%d').date()
+            date_b = datetime.strptime(date_b_str, '%Y-%m-%d').date()
+        except ValueError:
+            return Response({'detail': 'Dates must use YYYY-MM-DD format.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        project = get_object_or_404(self.get_queryset(), pk=project_id)
+
+        compare_fields = [
+            'likelihood', 'impact', 'weightage', 'risk_score',
+            'financial_impact', 'other_impact', 'justification', 'mitigation_action',
+        ]
+
+        def snapshots_by_sub_risk(snap_date):
+            rows = RiskSnapshot.objects.select_related('sub_risk__category').filter(
+                project=project, snapshot_date=snap_date
+            )
+            return {row.sub_risk_id: row for row in rows}
+
+        snaps_a = snapshots_by_sub_risk(date_a)
+        snaps_b = snapshots_by_sub_risk(date_b)
+
+        def field_value(snapshot, field):
+            value = getattr(snapshot, field)
+            return str(value) if value is not None else None
+
+        def values_differ(old_val, new_val):
+            if old_val is None or new_val is None:
+                return old_val != new_val
+            try:
+                return float(old_val) != float(new_val)
+            except (TypeError, ValueError):
+                return old_val != new_val
+
+        results = []
+        for sub_risk_id in set(snaps_a.keys()) | set(snaps_b.keys()):
+            row_a = snaps_a.get(sub_risk_id)
+            row_b = snaps_b.get(sub_risk_id)
+            sub_risk = (row_a or row_b).sub_risk
+
+            if row_a and not row_b:
+                status_label = 'removed'
+            elif row_b and not row_a:
+                status_label = 'added'
+            else:
+                status_label = 'changed'
+
+            old_data = {f: field_value(row_a, f) for f in compare_fields} if row_a else {f: None for f in compare_fields}
+            new_data = {f: field_value(row_b, f) for f in compare_fields} if row_b else {f: None for f in compare_fields}
+
+            if status_label == 'changed':
+                changed_fields = [f for f in compare_fields if values_differ(old_data[f], new_data[f])]
+                if not changed_fields:
+                    continue
+            else:
+                changed_fields = compare_fields
+
+            results.append({
+                'sub_risk_id': sub_risk_id,
+                'sub_risk_name': sub_risk.name,
+                'category_name': sub_risk.category.name,
+                'status': status_label,
+                'changed_fields': changed_fields,
+                'old': old_data,
+                'new': new_data,
+            })
+
+        results.sort(key=lambda r: (r['category_name'], r['sub_risk_name']))
+
+        return Response({
+            'project': project.id,
+            'date_a': date_a.isoformat(),
+            'date_b': date_b.isoformat(),
+            'results': results,
+        })
 
     @action(detail=False, methods=['get'])
     def export_portfolio(self, request):
@@ -997,6 +1110,60 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk.is_justification_acknowledged = True
         risk.save()
         return Response({'status': 'justification acknowledged'})
+
+    @action(detail=True, methods=['post'])
+    def escalate(self, request, pk=None):
+        risk = self.get_object()
+        user = request.user
+
+        has_system_approvals = False
+        try:
+            has_system_approvals = bool(user.profile.role and user.profile.role.module_permissions.get('system_approvals'))
+        except Exception:
+            has_system_approvals = False
+
+        has_project_approvals = False
+        try:
+            risk_app = user.profile.role.module_permissions.get('risk_approvals') if user.profile.role else None
+            if isinstance(risk_app, bool):
+                has_project_approvals = risk_app
+            elif isinstance(risk_app, dict):
+                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
+            elif isinstance(risk_app, str):
+                has_project_approvals = risk_app in ('view', 'edit')
+        except Exception:
+            has_project_approvals = False
+
+        if not (user.is_superuser or has_system_approvals or has_project_approvals):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        dept_head = risk.owner.head if risk.owner else None
+        extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
+
+        if not dept_head and not extra_recipients:
+            return Response(
+                {'detail': 'No escalation recipients configured. Set a department head or an escalation rule first.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        sent = notify_risk_escalation([risk], risk.project, dept_head, extra_recipients, cc_recipients, manual=True)
+        if not sent:
+            return Response({'detail': 'Failed to send escalation email.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        RiskEscalation.objects.create(
+            risk_entry=risk,
+            escalated_by=user,
+            risk_score_at_escalation=risk.risk_score
+        )
+        create_audit_log(
+            user, "ESCALATE", "Risk",
+            f"Manually escalated risk for project {risk.project.code}: {risk.sub_risk.name}",
+            request
+        )
+        return Response({'status': 'escalation email sent'})
 
     def get_queryset(self):
         # Subquery: latest snapshot justification & mitigation per (project, sub_risk)
@@ -1368,6 +1535,25 @@ class NotificationSettingViewSet(viewsets.ModelViewSet):
         name = str(instance)
         instance.delete()
         create_audit_log(self.request.user, "DELETE", "Notification", f"Deleted notification rule: {name}", self.request)
+
+class EscalationSettingViewSet(viewsets.ModelViewSet):
+    queryset = EscalationSetting.objects.all()
+    serializer_class = EscalationSettingSerializer
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'escalation_settings'
+
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        create_audit_log(self.request.user, "CREATE", "Escalation", f"Created escalation rule: {instance}", self.request)
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        create_audit_log(self.request.user, "UPDATE", "Escalation", f"Updated escalation rule: {instance}", self.request)
+
+    def perform_destroy(self, instance):
+        name = str(instance)
+        instance.delete()
+        create_audit_log(self.request.user, "DELETE", "Escalation", f"Deleted escalation rule: {name}", self.request)
 
 class InAppNotificationViewSet(viewsets.ModelViewSet):
     serializer_class = InAppNotificationSerializer

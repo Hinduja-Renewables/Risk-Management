@@ -24,23 +24,24 @@ class AutoCreateSnapshotsTest(TestCase):
 
     def test_run_non_snapshot_day(self):
         """On a non-snapshot day (e.g. June 2nd), command should not create snapshots unless --force is used."""
-        # June 2nd, 2026 is a Tuesday (non-snapshot day: 1, 7, 14, 21, 28, last day)
+        # June 2nd, 2026 is a Tuesday (non-snapshot day: not a Friday, not the last day of the month)
         target_dt = datetime(2026, 6, 2, 13, 30, tzinfo=datetime_timezone.utc)
-        
+
         with patch('django.utils.timezone.now', return_value=target_dt):
             call_command('auto_create_snapshots')
             self.assertEqual(RiskSnapshot.objects.count(), 0)
 
-    def test_run_snapshot_day_1st(self):
-        """On the 1st of the month, command should create snapshots."""
-        target_dt = datetime(2026, 6, 1, 13, 30, tzinfo=datetime_timezone.utc)
-        
+    def test_run_snapshot_day_friday(self):
+        """On a Friday, command should create snapshots."""
+        # June 5th, 2026 is a Friday
+        target_dt = datetime(2026, 6, 5, 13, 30, tzinfo=datetime_timezone.utc)
+
         with patch('django.utils.timezone.now', return_value=target_dt):
             call_command('auto_create_snapshots')
             self.assertEqual(RiskSnapshot.objects.count(), 1)
             snap = RiskSnapshot.objects.first()
             self.assertEqual(snap.project, self.project)
-            self.assertEqual(snap.snapshot_date, date(2026, 6, 1))
+            self.assertEqual(snap.snapshot_date, date(2026, 6, 5))
 
     def test_run_snapshot_day_last_day(self):
         """On the last day of the month (e.g. June 30th), command should create snapshots."""

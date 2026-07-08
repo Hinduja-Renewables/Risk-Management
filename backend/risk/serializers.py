@@ -1,9 +1,9 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from .models import (
-    Department, Role, UserProfile, Project, 
+    Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -24,6 +24,13 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_superuser']
 
 class DepartmentSerializer(serializers.ModelSerializer):
+    head_name = serializers.SerializerMethodField()
+
+    def get_head_name(self, obj):
+        if not obj.head:
+            return None
+        return f"{obj.head.first_name} {obj.head.last_name}".strip() or obj.head.username
+
     class Meta:
         model = Department
         fields = '__all__'
@@ -395,9 +402,18 @@ class NotificationSettingSerializer(serializers.ModelSerializer):
     project_details = ProjectSerializer(source='project', read_only=True)
     trigger_details = NotificationTriggerSerializer(source='triggers', many=True, read_only=True)
     recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
-    
+
     class Meta:
         model = NotificationSetting
+        fields = '__all__'
+
+class EscalationSettingSerializer(serializers.ModelSerializer):
+    project_details = ProjectSerializer(source='project', read_only=True)
+    recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
+    cc_recipient_details = UserSerializer(source='cc_recipients', many=True, read_only=True)
+
+    class Meta:
+        model = EscalationSetting
         fields = '__all__'
 
 class InAppNotificationSerializer(serializers.ModelSerializer):

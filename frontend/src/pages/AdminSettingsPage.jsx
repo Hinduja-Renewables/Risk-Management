@@ -4,7 +4,8 @@ import UserManagementPage from './UserManagementPage';
 import AdminDepartments from './admin/AdminDepartments';
 import AdminRoles from './admin/AdminRoles';
 import AdminNotifications from './admin/AdminNotifications';
-import { Users, Building2, Shield, Settings, UserPlus, Plus, Mail } from 'lucide-react';
+import AdminEscalationSettings from './admin/AdminEscalationSettings';
+import { Users, Building2, Shield, Settings, UserPlus, Plus, Mail, AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
 
 const AdminSettingsPage = () => {
@@ -15,6 +16,7 @@ const AdminSettingsPage = () => {
         { id: 'departments', label: 'Departments', icon: Building2 },
         { id: 'roles', label: 'Roles & permissions', icon: Shield },
         { id: 'notifications', label: 'Email notifications', icon: Mail },
+        { id: 'escalation', label: 'Escalation mail settings', icon: AlertTriangle },
     ];
 
     const renderContent = () => {
@@ -23,6 +25,7 @@ const AdminSettingsPage = () => {
             case 'departments': return <AdminDepartments />;
             case 'roles': return <AdminRoles />;
             case 'notifications': return <AdminNotifications />;
+            case 'escalation': return <AdminEscalationSettings />;
             default: return null;
         }
     };
@@ -80,8 +83,16 @@ const AdminSettingsPage = () => {
                         </button>
                     )}
                     {activeTab === 'notifications' && (
-                        <button 
+                        <button
                             onClick={() => window.dispatchEvent(new Event('open-notification-modal'))}
+                            className="btn-primary h-9 px-4 text-sm font-bold"
+                        >
+                            <Plus size={16} /> Add rule
+                        </button>
+                    )}
+                    {activeTab === 'escalation' && (
+                        <button
+                            onClick={() => window.dispatchEvent(new Event('open-escalation-modal'))}
                             className="btn-primary h-9 px-4 text-sm font-bold"
                         >
                             <Plus size={16} /> Add rule

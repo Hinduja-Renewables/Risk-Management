@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # Core send function
 # ---------------------------------------------------------------------------
 
-def send_auto_email(subject, message, recipient_list, html_message=None):
+def send_auto_email(subject, message, recipient_list, html_message=None, cc_list=None):
     """
     Send an email using the configured SMTP backend (Office365).
     Attaches the company logo inline under Content-ID '<company_logo>' if HTML message is provided.
@@ -41,10 +41,11 @@ def send_auto_email(subject, message, recipient_list, html_message=None):
                 subject=subject,
                 body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                to=recipient_list
+                to=recipient_list,
+                cc=cc_list or None
             )
             email_msg.attach_alternative(html_message, "text/html")
-            
+
             # Resolve company logo path:
             # 1. Look inside the backend/static/images directory (for production/packaged environment)
             # 2. Fall back to frontend directory (for local dev)
@@ -62,18 +63,18 @@ def send_auto_email(subject, message, recipient_list, html_message=None):
                 mime_image.add_header('Content-ID', '<company_logo>')
                 mime_image.add_header('Content-Disposition', 'inline', filename='company_logo_dark.png')
                 email_msg.attach(mime_image)
-            
+
             email_msg.send(fail_silently=False)
         else:
-            from django.core.mail import send_mail
-            send_mail(
+            email_msg = EmailMultiAlternatives(
                 subject=subject,
-                message=message,
+                body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=recipient_list,
-                fail_silently=False,
+                to=recipient_list,
+                cc=cc_list or None
             )
-        logger.info(f"Email sent successfully to {recipient_list}")
+            email_msg.send(fail_silently=False)
+        logger.info(f"Email sent successfully to {recipient_list}" + (f" (cc: {cc_list})" if cc_list else ""))
         return True
     except Exception as e:
         logger.error(f"Failed to send email to {recipient_list}: {str(e)}")
@@ -772,6 +773,75 @@ def notify_risk_creation(risk_entry):
     if recipients:
         return send_auto_email(subject, message, recipients)
     return False
+
+
+def resolve_escalation_extra_recipients(project):
+    """
+    Return (extra_recipients, cc_recipients) — lists of User objects configured via
+    EscalationSetting (global or project-specific, active only) as additional To/CC
+    recipients for escalation emails, on top of the risk's department head.
+    """
+    from .models import EscalationSetting
+    from django.db.models import Q
+
+    settings_qs = EscalationSetting.objects.filter(is_active=True).filter(
+        Q(project__isnull=True) | Q(project=project)
+    )
+    extra_recipients = []
+    cc_recipients = []
+    for setting in settings_qs:
+        extra_recipients.extend(setting.recipients.all())
+        cc_recipients.extend(setting.cc_recipients.all())
+
+    extra_recipients = list({u.id: u for u in extra_recipients}.values())
+    cc_recipients = list({u.id: u for u in cc_recipients}.values())
+    return extra_recipients, cc_recipients
+
+
+def notify_risk_escalation(risk_entries, project, dept_head, extra_recipients=None, cc_recipients=None, manual=False):
+    """
+    Send a single escalation email covering one or more risk entries in the same
+    project (grouped by the risks' shared owning department head), listing each
+    risk to highlight rather than sending one email per risk.
+    """
+    to_emails = []
+    if dept_head and dept_head.email:
+        to_emails.append(dept_head.email)
+    for user in (extra_recipients or []):
+        if user.email:
+            to_emails.append(user.email)
+    to_emails = list(set(to_emails))
+
+    cc_emails = list(set(user.email for user in (cc_recipients or []) if user.email))
+
+    if not to_emails:
+        logger.error(f"No escalation recipients resolved for project {project.code}; skipping escalation email.")
+        return False
+
+    count = len(risk_entries)
+    plural = count != 1
+    subject = f"Risk Escalation: {project.code} - {count} risk{'s' if plural else ''} requiring attention"
+
+    if manual:
+        intro = f"The following risk in project {project.name} ({project.code}) has been manually escalated for your attention."
+    else:
+        intro = (
+            f"The following risk{'s' if plural else ''} in project {project.name} ({project.code}) "
+            f"{'have' if plural else 'has'} a Risk Score above 2 and {'have' if plural else 'has'} "
+            f"not been updated in over 45 days."
+        )
+
+    lines = [intro, ""]
+    for risk in risk_entries:
+        lines.append(
+            f"- {risk.sub_risk.category.name} / {risk.sub_risk.name}: Score {risk.risk_score} "
+            f"(Likelihood {risk.likelihood}, Impact {risk.impact})\n"
+            f"  Justification: {risk.justification or '-'}\n"
+            f"  Mitigation: {risk.mitigation_action or '-'}"
+        )
+    message = "\n".join(lines)
+
+    return send_auto_email(subject, message, to_emails, cc_list=cc_emails or None)
 
 
 def notify_project_change(project, action_type="updated"):
