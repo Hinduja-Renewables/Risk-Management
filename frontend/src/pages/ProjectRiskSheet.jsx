@@ -2774,7 +2774,7 @@ const ProjectRiskSheet = () => {
                                         {selectedApproval.request_type === 'CREATE'
                                             ? (canSystemApprove() || user?.user?.is_superuser
                                                 ? 'System approval required. New risk proposals will be reflected across all projects.'
-                                                : 'This new risk proposal requires system approval. You can review it, but only system approvers can approve it.')
+                                                : 'Project approval required. Approving will add this risk to this project only; it will not be reflected across other projects.')
                                             : 'System approval active. Approving this request will update all projects.'}
                                     </span>
                                 </div>
@@ -2819,9 +2819,8 @@ const ProjectRiskSheet = () => {
                                             </button>
                                         )}
                                         
-                                        <button 
-                                            type="button" 
-                                            disabled={selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser}
+                                        <button
+                                            type="button"
                                             onClick={async () => {
                                                 const ok = await handleApproval(selectedApproval.id, 'approve', {
                                                     likelihood: approvalForm.likelihood,
@@ -2829,13 +2828,8 @@ const ProjectRiskSheet = () => {
                                                     weightage: approvalForm.weightage
                                                 });
                                                 if (ok) setSelectedApproval(null);
-                                            }} 
-                                            className={clsx(
-                                                "flex-1 inline-flex items-center justify-center gap-1 rounded-md py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none",
-                                                selectedApproval.request_type === 'CREATE' && !canSystemApprove() && !user?.user?.is_superuser
-                                                    ? "bg-emerald-300 text-white/80 cursor-not-allowed"
-                                                    : "bg-emerald-600 text-white hover:bg-emerald-700"
-                                            )}
+                                            }}
+                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md py-3 text-sm font-bold shadow-md shadow-emerald-250 dark:shadow-none bg-emerald-600 text-white hover:bg-emerald-700"
                                         >
                                             <Check size={16} /> Approve Request
                                         </button>
