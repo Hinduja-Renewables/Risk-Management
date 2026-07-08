@@ -10,23 +10,25 @@ import clsx from 'clsx';
 const AdminDepartments = () => {
     const { sidebarCollapsed } = useUi();
     const [departments, setDepartments] = useState([]);
+    const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingDept, setEditingDept] = useState(null);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [deptToDelete, setDeptToDelete] = useState(null);
-    const [formData, setFormData] = useState({ name: '', description: '' });
+    const [formData, setFormData] = useState({ name: '', description: '', head: '' });
     const { pushToast } = useToast();
 
     useEffect(() => {
         fetchDepartments();
-        
+        fetchUsers();
+
         const openModal = () => {
             setEditingDept(null);
-            setFormData({ name: '', description: '' });
+            setFormData({ name: '', description: '', head: '' });
             setIsModalOpen(true);
         };
-        
+
         window.addEventListener('open-department-modal', openModal);
         return () => window.removeEventListener('open-department-modal', openModal);
     }, []);
@@ -42,14 +44,24 @@ const AdminDepartments = () => {
         }
     };
 
+    const fetchUsers = async () => {
+        try {
+            const res = await axios.get('/api/users/');
+            setUsers(res.data);
+        } catch (err) {
+            console.error("Failed to fetch users", err);
+        }
+    };
+
     const handleSave = async (e) => {
         e.preventDefault();
         try {
+            const payload = { ...formData, head: formData.head || null };
             if (editingDept) {
-                await axios.patch(`/api/departments/${editingDept.id}/`, formData);
+                await axios.patch(`/api/departments/${editingDept.id}/`, payload);
                 pushToast({ type: 'success', title: 'Updated', message: 'Department details refreshed.' });
             } else {
-                await axios.post('/api/departments/', formData);
+                await axios.post('/api/departments/', payload);
                 pushToast({ type: 'success', title: 'Created', message: 'New department added.' });
             }
             setIsModalOpen(false);
@@ -80,8 +92,9 @@ const AdminDepartments = () => {
                         <table className="w-full text-left border-separate border-spacing-0">
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs tracking-tight">
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/3">Department name</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 w-1/2">Description</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/4">Department name</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 w-1/3">Description</th>
+                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 w-1/5">Department Head</th>
                                     <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
                                 </tr>
                             </thead>
@@ -102,12 +115,15 @@ const AdminDepartments = () => {
                                         <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-medium">
                                             {dept.description || 'Enterprise Operational Unit'}
                                         </td>
+                                        <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-medium">
+                                            {dept.head_name || <span className="italic text-slate-300 dark:text-slate-600">Not set</span>}
+                                        </td>
                                         <td className="py-1.5 px-3 text-right pr-5">
                                             <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button 
+                                                <button
                                                     onClick={() => {
                                                         setEditingDept(dept);
-                                                        setFormData({ name: dept.name, description: dept.description });
+                                                        setFormData({ name: dept.name, description: dept.description, head: dept.head || '' });
                                                         setIsModalOpen(true);
                                                     }}
                                                     className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
@@ -165,6 +181,20 @@ const AdminDepartments = () => {
                                         onChange={e => setFormData({...formData, description: e.target.value})}
                                         placeholder="Define the primary focus of this unit..."
                                     />
+                                </div>
+                                <div>
+                                    <label className="field-label">Department head</label>
+                                    <select
+                                        className="field-input"
+                                        value={formData.head}
+                                        onChange={e => setFormData({...formData, head: e.target.value})}
+                                    >
+                                        <option value="">No head assigned</option>
+                                        {users.map(u => (
+                                            <option key={u.id} value={u.id}>{u.first_name ? `${u.first_name} ${u.last_name}` : u.username}</option>
+                                        ))}
+                                    </select>
+                                    <p className="text-[10px] text-slate-400 mt-1">Receives risk escalation emails for this department's risks.</p>
                                 </div>
                             </div>
                             <div className="flex gap-3 pt-2">

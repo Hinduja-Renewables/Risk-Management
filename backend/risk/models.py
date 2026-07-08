@@ -6,6 +6,7 @@ from django.utils import timezone
 class Department(models.Model):
     name = models.CharField(max_length=255, unique=True)
     description = models.TextField(blank=True)
+    head = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='headed_departments')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -230,6 +231,19 @@ class RiskChangeRequest(models.Model):
     def __str__(self):
         return f"{self.request_type} {self.project.code} - {self.status}"
 
+class RiskEscalation(models.Model):
+    risk_entry = models.ForeignKey(RiskEntry, on_delete=models.CASCADE, related_name='escalations')
+    escalated_at = models.DateTimeField(auto_now_add=True)
+    escalated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_escalations')
+    risk_score_at_escalation = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        ordering = ['-escalated_at']
+
+    def __str__(self):
+        kind = f"manual by {self.escalated_by.username}" if self.escalated_by else "automatic"
+        return f"Escalation for {self.risk_entry_id} ({kind}) at {self.escalated_at}"
+
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
@@ -284,6 +298,17 @@ class NotificationSetting(models.Model):
         first_recipient = recipient_list[0].username if recipient_list else "No Recipients"
         count_str = f" (+{len(recipient_list)-1})" if len(recipient_list) > 1 else ""
         return f"{first_recipient}{count_str}{project_str}"
+
+class EscalationSetting(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='escalation_settings')
+    recipients = models.ManyToManyField(User, related_name='escalation_settings', blank=True)
+    cc_recipients = models.ManyToManyField(User, related_name='escalation_cc_settings', blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        project_str = f" (Project {self.project.code})" if self.project else " (Global)"
+        return f"Escalation setting{project_str}"
 
 class ProjectAttachment(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='attachments')

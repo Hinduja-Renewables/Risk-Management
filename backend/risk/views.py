@@ -28,9 +28,9 @@ logger = logging.getLogger(__name__)
 
 
 from .models import (
-    Department, Role, UserProfile, Project, 
+    Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
@@ -38,14 +38,15 @@ from .serializers import (
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
-    RiskChangeRequestSerializer, EnterpriseRiskSerializer
+    RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
 from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
     notify_approval_to_requester, notify_approval_to_admin,
-    notify_rejection, send_auto_email,
+    notify_rejection, send_auto_email, notify_risk_escalation,
+    resolve_escalation_extra_recipients,
 )
 
 
@@ -1110,6 +1111,60 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk.save()
         return Response({'status': 'justification acknowledged'})
 
+    @action(detail=True, methods=['post'])
+    def escalate(self, request, pk=None):
+        risk = self.get_object()
+        user = request.user
+
+        has_system_approvals = False
+        try:
+            has_system_approvals = bool(user.profile.role and user.profile.role.module_permissions.get('system_approvals'))
+        except Exception:
+            has_system_approvals = False
+
+        has_project_approvals = False
+        try:
+            risk_app = user.profile.role.module_permissions.get('risk_approvals') if user.profile.role else None
+            if isinstance(risk_app, bool):
+                has_project_approvals = risk_app
+            elif isinstance(risk_app, dict):
+                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
+            elif isinstance(risk_app, str):
+                has_project_approvals = risk_app in ('view', 'edit')
+        except Exception:
+            has_project_approvals = False
+
+        if not (user.is_superuser or has_system_approvals or has_project_approvals):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        dept_head = risk.owner.head if risk.owner else None
+        extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
+
+        if not dept_head and not extra_recipients:
+            return Response(
+                {'detail': 'No escalation recipients configured. Set a department head or an escalation rule first.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        sent = notify_risk_escalation([risk], risk.project, dept_head, extra_recipients, cc_recipients, manual=True)
+        if not sent:
+            return Response({'detail': 'Failed to send escalation email.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        RiskEscalation.objects.create(
+            risk_entry=risk,
+            escalated_by=user,
+            risk_score_at_escalation=risk.risk_score
+        )
+        create_audit_log(
+            user, "ESCALATE", "Risk",
+            f"Manually escalated risk for project {risk.project.code}: {risk.sub_risk.name}",
+            request
+        )
+        return Response({'status': 'escalation email sent'})
+
     def get_queryset(self):
         # Subquery: latest snapshot justification & mitigation per (project, sub_risk)
         latest_snapshot_qs = RiskSnapshot.objects.filter(
@@ -1480,6 +1535,25 @@ class NotificationSettingViewSet(viewsets.ModelViewSet):
         name = str(instance)
         instance.delete()
         create_audit_log(self.request.user, "DELETE", "Notification", f"Deleted notification rule: {name}", self.request)
+
+class EscalationSettingViewSet(viewsets.ModelViewSet):
+    queryset = EscalationSetting.objects.all()
+    serializer_class = EscalationSettingSerializer
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'escalation_settings'
+
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        create_audit_log(self.request.user, "CREATE", "Escalation", f"Created escalation rule: {instance}", self.request)
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        create_audit_log(self.request.user, "UPDATE", "Escalation", f"Updated escalation rule: {instance}", self.request)
+
+    def perform_destroy(self, instance):
+        name = str(instance)
+        instance.delete()
+        create_audit_log(self.request.user, "DELETE", "Escalation", f"Deleted escalation rule: {name}", self.request)
 
 class InAppNotificationViewSet(viewsets.ModelViewSet):
     serializer_class = InAppNotificationSerializer

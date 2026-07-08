@@ -7,11 +7,11 @@ from rest_framework_simplejwt.views import (
 from .views import (
     DepartmentViewSet, RoleViewSet, ProjectViewSet,
     RiskCategoryViewSet, SubRiskViewSet, RiskEntryViewSet,
-    UserProfileViewSet, DashboardViewSet, AuditLogViewSet, 
+    UserProfileViewSet, DashboardViewSet, AuditLogViewSet,
     AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
     ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView, DigiVerseCheckUserView,
     InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView, EnterpriseRiskViewSet, LogoutView,
-    ForgotPasswordView, ResetPasswordView, TestAssessmentOverdueEmailView
+    ForgotPasswordView, ResetPasswordView, TestAssessmentOverdueEmailView, EscalationSettingViewSet
 )
 
 
@@ -27,6 +27,7 @@ router.register(r'dashboard', DashboardViewSet, basename='dashboard')
 router.register(r'audit-logs', AuditLogViewSet, basename='auditlog')
 router.register(r'notification-settings', NotificationSettingViewSet)
 router.register(r'notification-triggers', NotificationTriggerViewSet)
+router.register(r'escalation-settings', EscalationSettingViewSet)
 router.register(r'users', UserViewSet)
 router.register(r'project-attachments', ProjectAttachmentViewSet)
 router.register(r'in-app-notifications', InAppNotificationViewSet, basename='in_app_notification')
