@@ -1129,16 +1129,85 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
 
     def perform_update(self, serializer):
-        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
+        if is_project_approver_only(self.request.user):
+            # Project approvers already have authority to approve change requests for
+            # this project, so Likelihood/Impact/Weightage save immediately instead of
+            # going through the pending change-request queue. Any other edited fields
+            # in the same request still go through the queue like a regular proposal.
             risk = self.get_object()
-            
+            raw_data = dict(self.request.data)
+            direct_fields = {k: raw_data.pop(k) for k in ('likelihood', 'impact', 'weightage') if k in raw_data}
+
+            with transaction.atomic():
+                if direct_fields:
+                    direct_serializer = RiskEntrySerializer(risk, data=direct_fields, partial=True)
+                    direct_serializer.is_valid(raise_exception=True)
+                    risk = direct_serializer.save(updated_by=self.request.user)
+                    create_audit_log(
+                        self.request.user,
+                        "UPDATE",
+                        "Risk",
+                        f"Directly updated {', '.join(direct_fields.keys())} for project {risk.project.code}: {risk.sub_risk.name}",
+                        self.request
+                    )
+
+                if not raw_data:
+                    return None
+
+                change = RiskChangeRequest.objects.filter(
+                    risk_entry=risk,
+                    status='PENDING',
+                    request_type='UPDATE'
+                ).first()
+
+                if change:
+                    updated_payload = dict(change.payload or {})
+                    for key, val in raw_data.items():
+                        updated_payload[key] = val
+                    change.payload = updated_payload
+                    change.requested_by = self.request.user
+                    change.created_at = timezone.now()
+                    change.save()
+                    create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Updated request payload for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                else:
+                    old_data = {
+                        'description': risk.description,
+                        'likelihood': risk.likelihood,
+                        'impact': risk.impact,
+                        'weightage': risk.weightage,
+                        'justification': risk.justification,
+                        'existing_control': risk.existing_control,
+                        'mitigation_action': risk.mitigation_action,
+                        'financial_impact': str(risk.financial_impact) if risk.financial_impact is not None else None,
+                        'other_impact': risk.other_impact,
+                        'owner': risk.owner.name if risk.owner else 'None',
+                        'owner_id': risk.owner_id,
+                    }
+                    change = RiskChangeRequest.objects.create(
+                        project=risk.project,
+                        risk_entry=risk,
+                        request_type='UPDATE',
+                        payload=raw_data,
+                        old_payload=old_data,
+                        requested_by=self.request.user,
+                    )
+                    create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                    try:
+                        notify_field_change_request(change)
+                    except Exception as e:
+                        logger.error(f"Failed to send field change notification: {e}")
+                return change
+
+        if get_risk_access_level(self.request.user) == 'department':
+            risk = self.get_object()
+
             # Find an existing PENDING UPDATE request for this risk entry
             change = RiskChangeRequest.objects.filter(
                 risk_entry=risk,
                 status='PENDING',
                 request_type='UPDATE'
             ).first()
-            
+
             if change:
                 # Merge the new request data into the existing payload
                 updated_payload = dict(change.payload or {})
@@ -1366,9 +1435,21 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         except Exception:
             has_system_approvals = False
 
-        if change.request_type == 'CREATE' and not (request.user.is_superuser or has_system_approvals):
+        has_project_approvals = False
+        try:
+            risk_app = request.user.profile.role.module_permissions.get('risk_approvals') if request.user.profile.role else None
+            if isinstance(risk_app, bool):
+                has_project_approvals = risk_app
+            elif isinstance(risk_app, dict):
+                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
+            elif isinstance(risk_app, str):
+                has_project_approvals = risk_app in ('view', 'edit')
+        except Exception:
+            has_project_approvals = False
+
+        if change.request_type == 'CREATE' and not (request.user.is_superuser or has_system_approvals or has_project_approvals):
             return Response(
-                {'error': 'New risk proposals require system approval.'},
+                {'error': 'New risk proposals require project or system approval.'},
                 status=status.HTTP_403_FORBIDDEN
             )
 
