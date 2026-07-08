@@ -223,6 +223,9 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
                         snapshot_date=as_snapshot_date,
                         defaults={
                             'risk_score': risk_score,
+                            'likelihood': likelihood,
+                            'impact': impact,
+                            'weightage': weight,
                             'justification': clean_val(ws_p.cell(row=r_row, column=9).value),
                             'mitigation_action': clean_val(ws_p.cell(row=r_row, column=11).value),
                         }
