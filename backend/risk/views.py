@@ -1236,6 +1236,20 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 notify_risk_edit(risk, self.request.user, changes)
             except Exception as e:
                 logger.error(f"Failed to send risk edit notification: {e}")
+
+            # Auto-resolve pending change requests since the admin has directly updated the risk
+            pending_crs = RiskChangeRequest.objects.filter(
+                risk_entry=risk,
+                status='PENDING',
+                request_type='UPDATE'
+            )
+            if pending_crs.exists():
+                pending_crs.update(
+                    status='APPROVED',
+                    reviewed_by=self.request.user,
+                    reviewed_at=timezone.now(),
+                    review_comment='Auto-approved: admin directly updated the risk entry.'
+                )
         
 
     

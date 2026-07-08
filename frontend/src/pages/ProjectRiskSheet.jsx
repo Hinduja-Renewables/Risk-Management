@@ -578,7 +578,12 @@ const ProjectRiskSheet = () => {
         e.preventDefault();
         setSaving(true);
         try {
-            await axios.post('/api/risks/', { ...riskFormData, project: id });
+            const addPayload = { ...riskFormData, project: id };
+            // Convert empty string to null for DecimalField (DRF rejects '' for decimal fields)
+            if (addPayload.financial_impact === '' || addPayload.financial_impact === undefined) {
+                addPayload.financial_impact = null;
+            }
+            await axios.post('/api/risks/', addPayload);
             pushToast({
                 type: 'success',
                 title: isDeptLevel ? 'Submitted' : 'Success',
@@ -607,6 +612,12 @@ const ProjectRiskSheet = () => {
             const payload = { ...riskFormData };
             delete payload.category_id;
             delete payload.sub_risk_name;
+            delete payload.sub_risk;
+
+            // Convert empty string to null for DecimalField (DRF rejects '' for decimal fields)
+            if (payload.financial_impact === '' || payload.financial_impact === undefined) {
+                payload.financial_impact = null;
+            }
 
             await axios.patch(`/api/risks/${riskId}/`, payload);
             pushToast({
@@ -654,7 +665,9 @@ const ProjectRiskSheet = () => {
         }
 
         try {
-            await axios.patch(`/api/risks/${risk.id}/`, { [field]: value });
+            // Convert empty string to null for decimal fields (DRF rejects '' for DecimalField)
+            const sanitizedValue = (field === 'financial_impact' && (value === '' || value === undefined)) ? null : value;
+            await axios.patch(`/api/risks/${risk.id}/`, { [field]: sanitizedValue });
             pushToast({
                 type: 'success',
                 title: isDeptLevel ? 'Submitted' : 'Success',
