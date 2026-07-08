@@ -596,7 +596,8 @@ const ProjectRiskSheet = () => {
             setIsAddModalOpen(false);
             fetchData(true);
         } catch (err) {
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to add risk entry.' });
+            console.error('Failed to add risk entry:', err.response?.data || err.message);
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to add risk entry.' });
         } finally {
             setSaving(false);
         }
@@ -633,7 +634,8 @@ const ProjectRiskSheet = () => {
             setEditingCell(null);
             fetchData(true);
         } catch (err) {
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to update risk.' });
+            console.error('Failed to update risk:', err.response?.data || err.message);
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update risk.' });
         } finally {
             setSaving(false);
         }
@@ -676,7 +678,8 @@ const ProjectRiskSheet = () => {
             setEditingCell(null);
             fetchData(true);
         } catch (err) {
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to update' });
+            console.error('Failed to update risk field:', err.response?.data || err.message);
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update' });
         }
     };
     
@@ -800,7 +803,8 @@ const ProjectRiskSheet = () => {
             await fetchData(true);
             return true;
         } catch (err) {
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to update approval.' });
+            console.error('Failed to update approval:', err.response?.data || err.message);
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update approval.' });
             return false;
         }
     };
@@ -845,8 +849,16 @@ const ProjectRiskSheet = () => {
         if (!selectedApproval) return;
         setSaving(true);
         try {
+            // Merge in the Risk Metrics section (likelihood/impact/weightage), which lives in
+            // separate state (approvalForm) since it's editable even outside "Edit Proposed" mode.
+            // Without this merge, saving text-field edits here silently discards any L/I/W change.
             const response = await axios.patch(`/api/risk-change-requests/${selectedApproval.id}/`, {
-                payload: approvalEditPayload
+                payload: {
+                    ...approvalEditPayload,
+                    likelihood: approvalForm.likelihood,
+                    impact: approvalForm.impact,
+                    weightage: approvalForm.weightage
+                }
             });
             pushToast({
                 type: 'success',
@@ -861,7 +873,7 @@ const ProjectRiskSheet = () => {
             pushToast({
                 type: 'error',
                 title: 'Error',
-                message: 'Failed to save changes to the change request.'
+                message: err.response?.data?.detail || 'Failed to save changes to the change request.'
             });
         } finally {
             setSaving(false);

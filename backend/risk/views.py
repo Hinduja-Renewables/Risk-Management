@@ -1122,7 +1122,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 )
             else:
                 create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request)
-            notify_risk_creation(risk)
+            try:
+                notify_risk_creation(risk)
+            except Exception as e:
+                logger.error(f"Failed to send risk creation notification: {e}")
 
 
     def perform_update(self, serializer):
@@ -1206,7 +1209,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 )
             else:
                 create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
-            notify_risk_creation(risk) # Send notification on update as well
+            try:
+                notify_risk_creation(risk)  # Send notification on update as well
+            except Exception as e:
+                logger.error(f"Failed to send risk update notification: {e}")
             
             new_data = {
                 'description': risk.description,
