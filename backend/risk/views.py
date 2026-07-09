@@ -3,6 +3,7 @@ from rest_framework import viewsets, permissions, status, views, serializers as 
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField
 from django.db.models.functions import Coalesce
 from django.db.models import Prefetch
@@ -40,7 +41,7 @@ from .serializers import (
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
-from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
+from .permissions import HasModuleAccess, HasColumnAccess, get_effective_risk_access_level, is_project_approver_only
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
@@ -1099,8 +1100,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         """Use restricted serializer for department-level users on write operations."""
-        access = get_risk_access_level(self.request.user)
-        if access == 'department' and self.request.method in ('PATCH', 'PUT'):
+        access = get_effective_risk_access_level(self.request.user)
+        if access in ('department', 'all_edit_own') and self.request.method in ('PATCH', 'PUT'):
             return DepartmentRiskEntrySerializer
         return RiskEntrySerializer
 
@@ -1188,7 +1189,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
         # Base queryset filters by user's department access
         # Ensure 'department' access users only see entries owned by their department
-        access_level = get_risk_access_level(self.request.user)
+        access_level = get_effective_risk_access_level(self.request.user)
         if access_level in ('department', 'department_view'):
             # departments is the user profile departments
             depts = self.request.user.profile.departments.all()
@@ -1236,7 +1237,13 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def perform_create(self, serializer):
-        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
+        access_level = get_effective_risk_access_level(self.request.user)
+        if access_level in ('department', 'all_edit_own') or is_project_approver_only(self.request.user):
+            if access_level == 'all_edit_own':
+                owner = serializer.validated_data.get('owner')
+                owner_id = owner.id if owner else None
+                if not (owner_id and self.request.user.profile.departments.filter(id=owner_id).exists()):
+                    raise PermissionDenied("You can only propose new risks for your own department.")
             payload = dict(serializer.validated_data)
             payload['project'] = payload['project'].id
             payload['sub_risk'] = payload['sub_risk'].id
@@ -1365,8 +1372,12 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                         logger.error(f"Failed to send field change notification: {e}")
                 return change
 
-        if get_risk_access_level(self.request.user) == 'department':
+        if get_effective_risk_access_level(self.request.user) in ('department', 'all_edit_own'):
             risk = self.get_object()
+
+            if get_effective_risk_access_level(self.request.user) == 'all_edit_own':
+                if not (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists()):
+                    raise PermissionDenied("You can only edit risks owned by your own department.")
 
             # Find an existing PENDING UPDATE request for this risk entry
             change = RiskChangeRequest.objects.filter(
@@ -1859,11 +1870,11 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             serializer.save()
             data = serializer.data
-            data['risk_access'] = get_risk_access_level(request.user)
+            data['risk_access'] = get_effective_risk_access_level(request.user)
             return Response(data)
         serializer = self.get_serializer(profile)
         data = serializer.data
-        data['risk_access'] = get_risk_access_level(request.user)
+        data['risk_access'] = get_effective_risk_access_level(request.user)
         return Response(data)
 
     @action(detail=False, methods=['post'], url_path='change-password')

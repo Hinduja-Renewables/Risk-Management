@@ -10,6 +10,7 @@ class HasModuleAccess(permissions.BasePermission):
       - Standard modules: { "dashboard": { "view": true, "edit": true } }
       - Wildcard:         { "all": "edit" }
       - Risks module:     { "risks": "all" } or { "risks": "all_view" } or { "risks": "department" } or { "risks": "department_view" }
+                          or { "risks": "all_edit_own" } (view all departments, edit/propose only own department's risks)
       - Approvals:        { "system_approvals": true, "risk_approvals": { "project": true } }
     """
     def has_permission(self, request, view):
@@ -51,8 +52,10 @@ class HasModuleAccess(permissions.BasePermission):
             # Handle the risks module special format.
             if module_name == 'risks':
                 if isinstance(perms, str):
-                    # "all"/"department" allow read+write; "*_view" variants are read-only.
-                    if perms in ('all', 'department'):
+                    # "all"/"department"/"all_edit_own" allow read+write; "*_view" variants are read-only.
+                    # "all_edit_own" is further restricted to the user's own department(s) at the object
+                    # level in views.py (RiskEntryViewSet), same as "department" is.
+                    if perms in ('all', 'department', 'all_edit_own'):
                         return True
                     if perms in ('all_view', 'department_view'):
                         return request.method in permissions.SAFE_METHODS
@@ -127,6 +130,8 @@ def get_risk_access_level(user):
       - 'all_view':   access to all risks (read-only)
       - 'department': access only to risks matching user's department (read/write)
       - 'department_view': access only to risks matching user's department (read-only)
+      - 'all_edit_own': view risks across all departments, but only propose/edit risks
+                        owned by the user's own department(s)
       - 'none':       no risk access
     Superusers always get 'all'.
     """
@@ -147,7 +152,7 @@ def get_risk_access_level(user):
             return 'all'
 
         risks_perm = perms_map.get('risks', {})
-        if isinstance(risks_perm, str) and risks_perm in ('all', 'all_view', 'department', 'department_view'):
+        if isinstance(risks_perm, str) and risks_perm in ('all', 'all_view', 'department', 'department_view', 'all_edit_own'):
             return risks_perm
 
         # Legacy dict format fallback
@@ -180,6 +185,39 @@ def is_project_approver_only(user):
         return False
     except Exception:
         return False
+
+
+def is_admin_or_approver(user):
+    """
+    Returns True if the user has elevated risk authority: superuser, system-level
+    approvals, or project-level risk approvals. Everyone else is a "regular user".
+    """
+    if user.is_superuser:
+        return True
+    try:
+        perms = user.profile.role.module_permissions if user.profile.role else {}
+    except Exception:
+        return False
+    if perms.get('system_approvals'):
+        return True
+    return is_project_approver_only(user)
+
+
+def get_effective_risk_access_level(user):
+    """
+    Like get_risk_access_level, but caps 'all'/'all_view' down to 'department'/'department_view'
+    for regular users (i.e. anyone who is not an admin/approver per is_admin_or_approver).
+    This ensures a regular user can only ever view/edit risks belonging to their own
+    department(s) -- "their own assigned work" -- regardless of how their role's 'risks'
+    permission happens to be configured. 'department', 'department_view', and 'all_edit_own'
+    are already department-scoped for editing, so they pass through unchanged.
+    """
+    level = get_risk_access_level(user)
+    if level == 'all' and not is_admin_or_approver(user):
+        return 'department'
+    if level == 'all_view' and not is_admin_or_approver(user):
+        return 'department_view'
+    return level
 
 
 def get_super_admins():

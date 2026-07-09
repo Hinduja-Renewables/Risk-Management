@@ -324,7 +324,9 @@ class RiskEntrySerializer(serializers.ModelSerializer):
 
 
 class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
-    """Restricted serializer for department-level users: only 3 editable fields."""
+    """Restricted serializer for department-scoped risk access ('department' and
+    'all_edit_own' levels): core taxonomy/score fields are read-only here, all writes
+    for these levels go through the RiskChangeRequest approval queue instead."""
     sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')

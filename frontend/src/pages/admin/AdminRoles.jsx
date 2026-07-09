@@ -144,6 +144,7 @@ const AdminRoles = () => {
         if (risksPerm === 'all_view') return { label: 'All View', color: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-100 dark:border-cyan-500/20' };
         if (risksPerm === 'department') return { label: 'Dept', color: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' };
         if (risksPerm === 'department_view') return { label: 'Dept View', color: 'bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-100 dark:border-cyan-500/20' };
+        if (risksPerm === 'all_edit_own') return { label: 'All View / Own Edit', color: 'bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-100 dark:border-teal-500/20' };
         return null;
     };
 
@@ -329,16 +330,18 @@ const AdminRoles = () => {
                                             {[
                                                 { value: 'none', label: 'No Access', color: 'slate' },
                                                 { value: 'department', label: 'Department Level', color: 'amber' },
+                                                { value: 'all_edit_own', label: 'View All, Edit Own Dept', color: 'teal' },
                                                 { value: 'all', label: 'All Risks', color: 'indigo' },
                                             ].map(opt => {
                                                 const currentRiskPerm = formData.permissions.risks || 'none';
                                                 const isActive =
                                                     (opt.value === 'department' && (currentRiskPerm === 'department' || currentRiskPerm === 'department_view')) ||
                                                     (opt.value === 'all' && (currentRiskPerm === 'all' || currentRiskPerm === 'all_view')) ||
-                                                    (opt.value !== 'department' && currentRiskPerm === opt.value);
+                                                    (opt.value !== 'department' && opt.value !== 'all' && currentRiskPerm === opt.value);
                                                 const colors = {
                                                     slate: isActive ? 'bg-slate-600 text-white shadow-lg shadow-slate-600/20 border-slate-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300',
                                                     amber: isActive ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 border-amber-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-amber-300',
+                                                    teal: isActive ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/20 border-teal-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-teal-300',
                                                     indigo: isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 border-indigo-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-300',
                                                 };
                                                 return (

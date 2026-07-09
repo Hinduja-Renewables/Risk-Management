@@ -323,7 +323,7 @@ const MonthPicker = ({ value, onChange, liveLabel = 'Current Live Risks' }) => {
 
 const ProjectRiskSheet = () => {
     const { id } = useParams();
-    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, user } = useAuth();
+    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -350,6 +350,11 @@ const ProjectRiskSheet = () => {
     const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
     const [rejectionApprovalId, setRejectionApprovalId] = useState(null);
     const [rejectionReason, setRejectionReason] = useState('');
+
+    const [approvalNoteModalOpen, setApprovalNoteModalOpen] = useState(false);
+    const [approvalNoteApprovalId, setApprovalNoteApprovalId] = useState(null);
+    const [approvalNoteOverrides, setApprovalNoteOverrides] = useState(null);
+    const [approvalNote, setApprovalNote] = useState('');
 
     const handleSort = (key) => {
         const cycleKeys = ['likelihood', 'impact', 'weightage', 'score'];
@@ -483,8 +488,14 @@ const ProjectRiskSheet = () => {
 
     const riskAccess = getRiskAccess();
     const isProjectApprovalOnly = canProjectApprove() && !canSystemApprove();
-    const isDeptLevel = riskAccess === 'department' || isProjectApprovalOnly;
-    const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || isProjectApprovalOnly);
+    const isDeptLevel = riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly;
+    const userDepartmentIds = (getUserDepartmentIds() || []).map(String);
+    const isOwnDepartmentRisk = (risk) => risk?.owner != null && userDepartmentIds.includes(String(risk.owner));
+    // Whether the user can ever edit risks in this project at all (gates the Add button etc).
+    const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly);
+    // Whether the user can edit this specific risk row. For 'all_edit_own', full visibility
+    // is granted but edits are restricted to risks owned by the user's own department(s).
+    const canEditRow = (risk) => canEditRisks && (riskAccess !== 'all_edit_own' || isOwnDepartmentRisk(risk));
     const canEditRiskDetails = !selectedMonth && canEditApprovals();
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
@@ -791,32 +802,22 @@ const ProjectRiskSheet = () => {
     };
 
     const openRiskEditFromCell = (risk) => {
-        if (!canEditRisks) return;
+        if (!canEditRow(risk)) return;
         openEditModal(risk);
     };
 
     const handleApproval = async (approvalId, action, overrides = null) => {
-        try {
-            const body = overrides ? { payload: overrides } : {};
-            if (action === 'reject') {
-                setRejectionApprovalId(approvalId);
-                setRejectionReason('');
-                setRejectionModalOpen(true);
-                return false;
-            }
-            await axios.post(`/api/risk-change-requests/${approvalId}/${action}/`, body);
-            pushToast({
-                type: action === 'approve' ? 'success' : 'error',
-                title: action === 'approve' ? 'Approved' : 'Rejected',
-                message: 'Approval queue updated.'
-            });
-            await fetchData(true);
-            return true;
-        } catch (err) {
-            console.error('Failed to update approval:', err.response?.data || err.message);
-            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update approval.' });
+        if (action === 'reject') {
+            setRejectionApprovalId(approvalId);
+            setRejectionReason('');
+            setRejectionModalOpen(true);
             return false;
         }
+        setApprovalNoteApprovalId(approvalId);
+        setApprovalNoteOverrides(overrides);
+        setApprovalNote('');
+        setApprovalNoteModalOpen(true);
+        return false;
     };
 
     const submitRejection = async () => {
@@ -839,6 +840,30 @@ const ProjectRiskSheet = () => {
             await fetchData(true);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to reject approval.' });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const submitApproval = async () => {
+        setSaving(true);
+        try {
+            const body = {
+                ...(approvalNoteOverrides ? { payload: approvalNoteOverrides } : {}),
+                review_comment: approvalNote.trim()
+            };
+            await axios.post(`/api/risk-change-requests/${approvalNoteApprovalId}/approve/`, body);
+            pushToast({
+                type: 'success',
+                title: 'Approved',
+                message: 'Approval queue updated.'
+            });
+            setApprovalNoteModalOpen(false);
+            setSelectedApproval(null);
+            await fetchData(true);
+        } catch (err) {
+            console.error('Failed to approve:', err.response?.data || err.message);
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to approve request.' });
         } finally {
             setSaving(false);
         }
@@ -1420,9 +1445,9 @@ const ProjectRiskSheet = () => {
                                                                     <td
                                                                         className={clsx(
                                                                             "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                         )}
-                                                                        onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
+                                                                        onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
                                                                     >
                                                                         {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
                                                                             <input 
@@ -1445,9 +1470,9 @@ const ProjectRiskSheet = () => {
                                                                     <td
                                                                         className={clsx(
                                                                             "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                         )}
-                                                                        onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'impact' })}
+                                                                        onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field: 'impact' })}
                                                                     >
                                                                         {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
                                                                             <input 
@@ -1470,9 +1495,9 @@ const ProjectRiskSheet = () => {
                                                                 <td 
                                                                     className={clsx(
                                                                         "py-3 px-4 text-center align-top transition-colors",
-                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                        canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                     )} 
-                                                                    onClick={() => canEditRisks && openRiskEditFromCell(risk)}
+                                                                    onClick={() => canEditRow(risk) && openRiskEditFromCell(risk)}
                                                                 >
                                                                     <span className={clsx(
                                                                         risk.proposed_metrics?.weightage !== undefined && risk.proposed_metrics?.weightage !== null
@@ -1512,7 +1537,7 @@ const ProjectRiskSheet = () => {
                                                                 </td>
                                                         <td className={clsx(
                                                             "py-3 px-4 text-[11px] leading-normal align-top italic relative group/just text-slate-500 dark:text-slate-400",
-                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                         )} onClick={() => openRiskEditFromCell(risk)}>
                                                             <div className="flex flex-col gap-1">
                                                                 {risk.proposed_metrics?.justification !== undefined ? (
@@ -1534,7 +1559,7 @@ const ProjectRiskSheet = () => {
                                                         <td
                                                             className={clsx(
                                                                 "py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top",
-                                                                canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                             )}
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
@@ -1550,7 +1575,7 @@ const ProjectRiskSheet = () => {
                                                         <td
                                                             className={clsx(
                                                                 "py-3 px-4 align-top",
-                                                                canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                             )}
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
@@ -1574,7 +1599,7 @@ const ProjectRiskSheet = () => {
                                                          <td
                                                              className={clsx(
                                                                  "py-3 px-4 align-top text-[11px] leading-normal",
-                                                                 canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                 canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                              )}
                                                              onClick={() => openRiskEditFromCell(risk)}
                                                          >
@@ -1621,8 +1646,8 @@ const ProjectRiskSheet = () => {
                                                         </td>
                                                         <td className="py-3 px-4 text-center align-top pr-5">
                                                             <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                {canEditRisks && (
-                                                                    <button 
+                                                                {canEditRow(risk) && (
+                                                                    <button
                                                                         onClick={() => openEditModal(risk)}
                                                                         className="p-1 text-slate-400 hover:text-blue-600 transition"
                                                                     >
@@ -2895,6 +2920,46 @@ const ProjectRiskSheet = () => {
                             className="flex-1 px-4 py-2 text-xs font-bold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition disabled:opacity-50"
                         >
                             {saving ? 'Rejecting...' : 'Confirm Rejection'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Approval Note Modal */}
+            <Modal
+                isOpen={approvalNoteModalOpen}
+                onClose={() => setApprovalNoteModalOpen(false)}
+                title="Approve Request"
+                widthClass="max-w-md"
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                            Add an optional note explaining this approval:
+                        </label>
+                        <textarea
+                            autoFocus
+                            className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                            placeholder="Type approval comment here..."
+                            value={approvalNote}
+                            onChange={(e) => setApprovalNote(e.target.value)}
+                        />
+                    </div>
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setApprovalNoteModalOpen(false)}
+                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={submitApproval}
+                            disabled={saving}
+                            className="flex-1 px-4 py-2 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition disabled:opacity-50"
+                        >
+                            {saving ? 'Approving...' : 'Confirm Approval'}
                         </button>
                     </div>
                 </div>
