@@ -86,43 +86,6 @@ class HasModuleAccess(permissions.BasePermission):
             return request.method in permissions.SAFE_METHODS
 
 
-class HasColumnAccess(permissions.BasePermission):
-    """
-    Checks column-level permissions.
-    Expects column_permissions in UserProfile.role to have:
-    { "likelihood": "edit", "impact": "view", ... }
-    """
-    def has_object_permission(self, request, view, obj):
-        if request.user.is_superuser:
-            return True
-            
-        # This is more for frontend logic, but backend can enforce on partial updates
-        # For simplicity, we'll implement the logic here for potential use in views
-        return True 
-
-
-class IsProjectAssigned(permissions.BasePermission):
-    """
-    Ensures user only accesses projects they are assigned to.
-    """
-    def has_object_permission(self, request, view, obj):
-        if request.user.is_superuser:
-            return True
-            
-        from .models import Project, RiskEntry
-        
-        project = None
-        if isinstance(obj, Project):
-            project = obj
-        elif isinstance(obj, RiskEntry):
-            project = obj.project
-            
-        if not project:
-            return True
-            
-        return project.assigned_users.filter(user=request.user).exists()
-
-
 def get_risk_access_level(user):
     """
     Returns the risk access level for a user:
@@ -179,7 +142,7 @@ def is_project_approver_only(user):
         if isinstance(risk_app, bool):
             return risk_app
         if isinstance(risk_app, dict):
-            return bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view'))
+            return bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
         if isinstance(risk_app, str):
             return risk_app in ('view', 'edit')
         return False
