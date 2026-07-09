@@ -182,6 +182,38 @@ def is_project_approver_only(user):
         return False
 
 
+def is_admin_or_approver(user):
+    """
+    Returns True if the user has elevated risk authority: superuser, system-level
+    approvals, or project-level risk approvals. Everyone else is a "regular user".
+    """
+    if user.is_superuser:
+        return True
+    try:
+        perms = user.profile.role.module_permissions if user.profile.role else {}
+    except Exception:
+        return False
+    if perms.get('system_approvals'):
+        return True
+    return is_project_approver_only(user)
+
+
+def get_effective_risk_access_level(user):
+    """
+    Like get_risk_access_level, but caps 'all'/'all_view' down to 'department'/'department_view'
+    for regular users (i.e. anyone who is not an admin/approver per is_admin_or_approver).
+    This ensures a regular user can only ever view/edit risks belonging to their own
+    department(s) -- "their own assigned work" -- regardless of how their role's 'risks'
+    permission happens to be configured.
+    """
+    level = get_risk_access_level(user)
+    if level == 'all' and not is_admin_or_approver(user):
+        return 'department'
+    if level == 'all_view' and not is_admin_or_approver(user):
+        return 'department_view'
+    return level
+
+
 def get_super_admins():
     """
     Return all users who have system-level approval permissions.

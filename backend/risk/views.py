@@ -40,7 +40,7 @@ from .serializers import (
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
-from .permissions import HasModuleAccess, HasColumnAccess, get_risk_access_level, is_project_approver_only
+from .permissions import HasModuleAccess, HasColumnAccess, get_effective_risk_access_level, is_project_approver_only
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
@@ -1099,7 +1099,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         """Use restricted serializer for department-level users on write operations."""
-        access = get_risk_access_level(self.request.user)
+        access = get_effective_risk_access_level(self.request.user)
         if access == 'department' and self.request.method in ('PATCH', 'PUT'):
             return DepartmentRiskEntrySerializer
         return RiskEntrySerializer
@@ -1188,7 +1188,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
         # Base queryset filters by user's department access
         # Ensure 'department' access users only see entries owned by their department
-        access_level = get_risk_access_level(self.request.user)
+        access_level = get_effective_risk_access_level(self.request.user)
         if access_level in ('department', 'department_view'):
             # departments is the user profile departments
             depts = self.request.user.profile.departments.all()
@@ -1236,7 +1236,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def perform_create(self, serializer):
-        if get_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
+        if get_effective_risk_access_level(self.request.user) == 'department' or is_project_approver_only(self.request.user):
             payload = dict(serializer.validated_data)
             payload['project'] = payload['project'].id
             payload['sub_risk'] = payload['sub_risk'].id
@@ -1365,7 +1365,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                         logger.error(f"Failed to send field change notification: {e}")
                 return change
 
-        if get_risk_access_level(self.request.user) == 'department':
+        if get_effective_risk_access_level(self.request.user) == 'department':
             risk = self.get_object()
 
             # Find an existing PENDING UPDATE request for this risk entry
@@ -1859,11 +1859,11 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             serializer.save()
             data = serializer.data
-            data['risk_access'] = get_risk_access_level(request.user)
+            data['risk_access'] = get_effective_risk_access_level(request.user)
             return Response(data)
         serializer = self.get_serializer(profile)
         data = serializer.data
-        data['risk_access'] = get_risk_access_level(request.user)
+        data['risk_access'] = get_effective_risk_access_level(request.user)
         return Response(data)
 
     @action(detail=False, methods=['post'], url_path='change-password')

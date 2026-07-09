@@ -351,6 +351,11 @@ const ProjectRiskSheet = () => {
     const [rejectionApprovalId, setRejectionApprovalId] = useState(null);
     const [rejectionReason, setRejectionReason] = useState('');
 
+    const [approvalNoteModalOpen, setApprovalNoteModalOpen] = useState(false);
+    const [approvalNoteApprovalId, setApprovalNoteApprovalId] = useState(null);
+    const [approvalNoteOverrides, setApprovalNoteOverrides] = useState(null);
+    const [approvalNote, setApprovalNote] = useState('');
+
     const handleSort = (key) => {
         const cycleKeys = ['likelihood', 'impact', 'weightage', 'score'];
         if (cycleKeys.includes(key)) {
@@ -796,27 +801,17 @@ const ProjectRiskSheet = () => {
     };
 
     const handleApproval = async (approvalId, action, overrides = null) => {
-        try {
-            const body = overrides ? { payload: overrides } : {};
-            if (action === 'reject') {
-                setRejectionApprovalId(approvalId);
-                setRejectionReason('');
-                setRejectionModalOpen(true);
-                return false;
-            }
-            await axios.post(`/api/risk-change-requests/${approvalId}/${action}/`, body);
-            pushToast({
-                type: action === 'approve' ? 'success' : 'error',
-                title: action === 'approve' ? 'Approved' : 'Rejected',
-                message: 'Approval queue updated.'
-            });
-            await fetchData(true);
-            return true;
-        } catch (err) {
-            console.error('Failed to update approval:', err.response?.data || err.message);
-            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update approval.' });
+        if (action === 'reject') {
+            setRejectionApprovalId(approvalId);
+            setRejectionReason('');
+            setRejectionModalOpen(true);
             return false;
         }
+        setApprovalNoteApprovalId(approvalId);
+        setApprovalNoteOverrides(overrides);
+        setApprovalNote('');
+        setApprovalNoteModalOpen(true);
+        return false;
     };
 
     const submitRejection = async () => {
@@ -839,6 +834,30 @@ const ProjectRiskSheet = () => {
             await fetchData(true);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: 'Failed to reject approval.' });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const submitApproval = async () => {
+        setSaving(true);
+        try {
+            const body = {
+                ...(approvalNoteOverrides ? { payload: approvalNoteOverrides } : {}),
+                review_comment: approvalNote.trim()
+            };
+            await axios.post(`/api/risk-change-requests/${approvalNoteApprovalId}/approve/`, body);
+            pushToast({
+                type: 'success',
+                title: 'Approved',
+                message: 'Approval queue updated.'
+            });
+            setApprovalNoteModalOpen(false);
+            setSelectedApproval(null);
+            await fetchData(true);
+        } catch (err) {
+            console.error('Failed to approve:', err.response?.data || err.message);
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to approve request.' });
         } finally {
             setSaving(false);
         }
@@ -2895,6 +2914,46 @@ const ProjectRiskSheet = () => {
                             className="flex-1 px-4 py-2 text-xs font-bold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition disabled:opacity-50"
                         >
                             {saving ? 'Rejecting...' : 'Confirm Rejection'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Approval Note Modal */}
+            <Modal
+                isOpen={approvalNoteModalOpen}
+                onClose={() => setApprovalNoteModalOpen(false)}
+                title="Approve Request"
+                widthClass="max-w-md"
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                            Add an optional note explaining this approval:
+                        </label>
+                        <textarea
+                            autoFocus
+                            className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                            placeholder="Type approval comment here..."
+                            value={approvalNote}
+                            onChange={(e) => setApprovalNote(e.target.value)}
+                        />
+                    </div>
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setApprovalNoteModalOpen(false)}
+                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={submitApproval}
+                            disabled={saving}
+                            className="flex-1 px-4 py-2 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition disabled:opacity-50"
+                        >
+                            {saving ? 'Approving...' : 'Confirm Approval'}
                         </button>
                     </div>
                 </div>
