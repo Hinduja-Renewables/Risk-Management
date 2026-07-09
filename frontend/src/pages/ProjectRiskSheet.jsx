@@ -323,7 +323,7 @@ const MonthPicker = ({ value, onChange, liveLabel = 'Current Live Risks' }) => {
 
 const ProjectRiskSheet = () => {
     const { id } = useParams();
-    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, user } = useAuth();
+    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -488,8 +488,14 @@ const ProjectRiskSheet = () => {
 
     const riskAccess = getRiskAccess();
     const isProjectApprovalOnly = canProjectApprove() && !canSystemApprove();
-    const isDeptLevel = riskAccess === 'department' || isProjectApprovalOnly;
-    const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || isProjectApprovalOnly);
+    const isDeptLevel = riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly;
+    const userDepartmentIds = (getUserDepartmentIds() || []).map(String);
+    const isOwnDepartmentRisk = (risk) => risk?.owner != null && userDepartmentIds.includes(String(risk.owner));
+    // Whether the user can ever edit risks in this project at all (gates the Add button etc).
+    const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly);
+    // Whether the user can edit this specific risk row. For 'all_edit_own', full visibility
+    // is granted but edits are restricted to risks owned by the user's own department(s).
+    const canEditRow = (risk) => canEditRisks && (riskAccess !== 'all_edit_own' || isOwnDepartmentRisk(risk));
     const canEditRiskDetails = !selectedMonth && canEditApprovals();
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
@@ -796,7 +802,7 @@ const ProjectRiskSheet = () => {
     };
 
     const openRiskEditFromCell = (risk) => {
-        if (!canEditRisks) return;
+        if (!canEditRow(risk)) return;
         openEditModal(risk);
     };
 
@@ -1439,9 +1445,9 @@ const ProjectRiskSheet = () => {
                                                                     <td
                                                                         className={clsx(
                                                                             "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                         )}
-                                                                        onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
+                                                                        onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
                                                                     >
                                                                         {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
                                                                             <input 
@@ -1464,9 +1470,9 @@ const ProjectRiskSheet = () => {
                                                                     <td
                                                                         className={clsx(
                                                                             "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                         )}
-                                                                        onClick={() => canEditRisks && setEditingCell({ riskId: risk.id, field: 'impact' })}
+                                                                        onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field: 'impact' })}
                                                                     >
                                                                         {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
                                                                             <input 
@@ -1489,9 +1495,9 @@ const ProjectRiskSheet = () => {
                                                                 <td 
                                                                     className={clsx(
                                                                         "py-3 px-4 text-center align-top transition-colors",
-                                                                        canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                        canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                                     )} 
-                                                                    onClick={() => canEditRisks && openRiskEditFromCell(risk)}
+                                                                    onClick={() => canEditRow(risk) && openRiskEditFromCell(risk)}
                                                                 >
                                                                     <span className={clsx(
                                                                         risk.proposed_metrics?.weightage !== undefined && risk.proposed_metrics?.weightage !== null
@@ -1531,7 +1537,7 @@ const ProjectRiskSheet = () => {
                                                                 </td>
                                                         <td className={clsx(
                                                             "py-3 px-4 text-[11px] leading-normal align-top italic relative group/just text-slate-500 dark:text-slate-400",
-                                                            canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                         )} onClick={() => openRiskEditFromCell(risk)}>
                                                             <div className="flex flex-col gap-1">
                                                                 {risk.proposed_metrics?.justification !== undefined ? (
@@ -1553,7 +1559,7 @@ const ProjectRiskSheet = () => {
                                                         <td
                                                             className={clsx(
                                                                 "py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top",
-                                                                canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                             )}
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
@@ -1569,7 +1575,7 @@ const ProjectRiskSheet = () => {
                                                         <td
                                                             className={clsx(
                                                                 "py-3 px-4 align-top",
-                                                                canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                             )}
                                                             onClick={() => openRiskEditFromCell(risk)}
                                                         >
@@ -1593,7 +1599,7 @@ const ProjectRiskSheet = () => {
                                                          <td
                                                              className={clsx(
                                                                  "py-3 px-4 align-top text-[11px] leading-normal",
-                                                                 canEditRisks && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
+                                                                 canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
                                                              )}
                                                              onClick={() => openRiskEditFromCell(risk)}
                                                          >
@@ -1640,8 +1646,8 @@ const ProjectRiskSheet = () => {
                                                         </td>
                                                         <td className="py-3 px-4 text-center align-top pr-5">
                                                             <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                {canEditRisks && (
-                                                                    <button 
+                                                                {canEditRow(risk) && (
+                                                                    <button
                                                                         onClick={() => openEditModal(risk)}
                                                                         className="p-1 text-slate-400 hover:text-blue-600 transition"
                                                                     >

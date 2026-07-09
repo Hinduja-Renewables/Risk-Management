@@ -72,7 +72,7 @@ const AuthProvider = ({ children }) => {
             return true;
         }
         if (moduleName === 'risks' && typeof perm === 'string') {
-            return perm === 'all' || perm === 'all_view' || perm === 'department' || perm === 'department_view';
+            return perm === 'all' || perm === 'all_view' || perm === 'department' || perm === 'department_view' || perm === 'all_edit_own';
         }
         if (typeof perm === 'object' && perm !== null) {
             return perm.view === true || perm.edit === true || perm.project === true || perm.system === true;
@@ -117,7 +117,12 @@ const AuthProvider = ({ children }) => {
     };
 
     const getUserDepartmentId = () => {
-        return user?.department || null;
+        return user?.department || getUserDepartmentIds()[0] || null;
+    };
+
+    // user.departments is the profile's department M2M field (array of department IDs).
+    const getUserDepartmentIds = () => {
+        return user?.departments || [];
     };
 
     const value = useMemo(() => ({
@@ -138,7 +143,8 @@ const AuthProvider = ({ children }) => {
         canEditApprovals,
         canEditColumn,
         getRiskAccess,
-        getUserDepartmentId
+        getUserDepartmentId,
+        getUserDepartmentIds
     }), [user, loading, logout, refreshUser, loginWithTokens]);
 
     return (
