@@ -1508,8 +1508,8 @@ const RiskDashboard = () => {
                 </SectionCard>
             </div>
 
-            {/* Category Intensity & Department Historical — side by side */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+            {/* Category Intensity & Department Historical — stacked vertically */}
+            <div className="grid grid-cols-1 gap-8">
                 <SectionCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[550px]"
                     title={
