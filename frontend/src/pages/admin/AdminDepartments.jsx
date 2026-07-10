@@ -10,7 +10,7 @@ import clsx from 'clsx';
 const AdminDepartments = () => {
     const { sidebarCollapsed } = useUi();
     const [departments, setDepartments] = useState([]);
-    const [users, setUsers] = useState([]);
+    const [profiles, setProfiles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingDept, setEditingDept] = useState(null);
@@ -21,7 +21,7 @@ const AdminDepartments = () => {
 
     useEffect(() => {
         fetchDepartments();
-        fetchUsers();
+        fetchProfiles();
 
         const openModal = () => {
             setEditingDept(null);
@@ -44,10 +44,10 @@ const AdminDepartments = () => {
         }
     };
 
-    const fetchUsers = async () => {
+    const fetchProfiles = async () => {
         try {
-            const res = await axios.get('/api/users/');
-            setUsers(res.data);
+            const res = await axios.get('/api/profiles/');
+            setProfiles(res.data);
         } catch (err) {
             console.error("Failed to fetch users", err);
         }
@@ -190,9 +190,11 @@ const AdminDepartments = () => {
                                         onChange={e => setFormData({...formData, head: e.target.value})}
                                     >
                                         <option value="">No head assigned</option>
-                                        {users.map(u => (
-                                            <option key={u.id} value={u.id}>{u.first_name ? `${u.first_name} ${u.last_name}` : u.username}</option>
-                                        ))}
+                                        {profiles
+                                            .filter(p => editingDept && p.departments.includes(editingDept.id))
+                                            .map(p => (
+                                                <option key={p.user.id} value={p.user.id}>{p.user.first_name ? `${p.user.first_name} ${p.user.last_name}` : p.user.username}</option>
+                                            ))}
                                     </select>
                                     <p className="text-[10px] text-slate-400 mt-1">Receives risk escalation emails for this department's risks.</p>
                                 </div>

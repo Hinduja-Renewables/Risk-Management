@@ -487,8 +487,14 @@ const CategoryIntensityTable = ({ data }) => {
     if (!data || data.length === 0) return null;
 
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ height: '450px', maxHeight: '450px' }}>
-            <table className="w-full text-left border-collapse">
+        <div className="w-full" style={{ height: '450px', maxHeight: '450px', overflowY: 'scroll' }}>
+            <table className="w-full text-left border-collapse table-fixed">
+                <colgroup>
+                    <col style={{ width: '30%' }} />
+                    <col style={{ width: '23%' }} />
+                    <col style={{ width: '23%' }} />
+                    <col style={{ width: '24%' }} />
+                </colgroup>
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
@@ -788,9 +794,9 @@ const CategoryTrendTable = ({ data }) => {
     const allCats = Array.from(new Set(
         data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
     )).sort();
-
-    const aprData = data.find(p => p.month === 'Apr 2026') || {};
-    const mayData = data.find(p => p.month === 'May 2026') || {};
+    const months = data.map(p => p.month);
+    const prevData = data[data.length - 2] || {};
+    const currData = data[data.length - 1] || {};
 
     return (
         <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
@@ -798,16 +804,17 @@ const CategoryTrendTable = ({ data }) => {
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Apr 2026</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">May 2026</th>
+                        {months.map(m => (
+                            <th key={m} className="py-3 px-4 text-center bg-white dark:bg-slate-900">{m}</th>
+                        ))}
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {allCats.map((cat, index) => {
-                        const aprScore = aprData[cat] || 0;
-                        const mayScore = mayData[cat] || 0;
-                        const diff = mayScore - aprScore;
+                        const prevScore = prevData[cat] || 0;
+                        const currScore = currData[cat] || 0;
+                        const diff = currScore - prevScore;
 
                         let trendLabel = 'Stable';
                         let trendColor = 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400';
@@ -822,8 +829,12 @@ const CategoryTrendTable = ({ data }) => {
                         return (
                             <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                                 <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat}</td>
-                                <td className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{aprScore > 0 ? aprScore.toFixed(2) : '-'}</td>
-                                <td className="py-4 px-4 text-center font-black text-slate-800 dark:text-slate-200">{mayScore > 0 ? mayScore.toFixed(2) : '-'}</td>
+                                {months.map(m => {
+                                    const score = data.find(p => p.month === m)?.[cat] || 0;
+                                    return (
+                                        <td key={m} className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{score > 0 ? score.toFixed(2) : '-'}</td>
+                                    );
+                                })}
                                 <td className="py-4 px-4 text-center">
                                     <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColor)}>
                                         {trendLabel}
@@ -850,8 +861,13 @@ const DeptHistoricalTable = ({ data, departmentStats, onDeptClick }) => {
     )).sort();
 
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
-            <table className="w-full text-left border-collapse">
+        <div className="w-full" style={{ height: '450px', maxHeight: '450px', overflowY: 'scroll' }}>
+            <table className="w-full text-left border-collapse table-fixed">
+                <colgroup>
+                    <col style={{ width: '30%' }} />
+                    <col style={{ width: '23%' }} />
+                    {months.map(m => <col key={m} style={{ width: `${47 / months.length}%` }} />)}
+                </colgroup>
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
@@ -1201,9 +1217,9 @@ const DeptTrendTable = ({ data }) => {
     const allDepts = Array.from(new Set(
         data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
     )).sort();
-
-    const aprData = data.find(p => p.month === 'Apr 2026') || {};
-    const mayData = data.find(p => p.month === 'May 2026') || {};
+    const months = data.map(p => p.month);
+    const prevData = data[data.length - 2] || {};
+    const currData = data[data.length - 1] || {};
 
     return (
         <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
@@ -1211,16 +1227,17 @@ const DeptTrendTable = ({ data }) => {
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
                         <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Apr 2026</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">May 2026</th>
+                        {months.map(m => (
+                            <th key={m} className="py-3 px-4 text-center bg-white dark:bg-slate-900">{m}</th>
+                        ))}
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
                     {allDepts.map((dept, index) => {
-                        const aprScore = aprData[dept] || 0;
-                        const mayScore = mayData[dept] || 0;
-                        const diff = mayScore - aprScore;
+                        const prevScore = prevData[dept] || 0;
+                        const currScore = currData[dept] || 0;
+                        const diff = currScore - prevScore;
 
                         let trendLabel = 'Stable';
                         let trendColor = 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400';
@@ -1235,8 +1252,12 @@ const DeptTrendTable = ({ data }) => {
                         return (
                             <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
                                 <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
-                                <td className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{aprScore > 0 ? aprScore.toFixed(2) : '-'}</td>
-                                <td className="py-4 px-4 text-center font-black text-slate-800 dark:text-slate-200">{mayScore > 0 ? mayScore.toFixed(2) : '-'}</td>
+                                {months.map(m => {
+                                    const score = data.find(p => p.month === m)?.[dept] || 0;
+                                    return (
+                                        <td key={m} className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{score > 0 ? score.toFixed(2) : '-'}</td>
+                                    );
+                                })}
                                 <td className="py-4 px-4 text-center">
                                     <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColor)}>
                                         {trendLabel}
