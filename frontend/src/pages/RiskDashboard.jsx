@@ -1508,8 +1508,8 @@ const RiskDashboard = () => {
                 </SectionCard>
             </div>
 
-            {/* Category Intensity (Stacked vertically if needed or side-by-side with more width) */}
-            <div className="grid grid-cols-1 gap-8">
+            {/* Category Intensity & Department Historical — side by side */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
                 <SectionCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[550px]"
                     title={
@@ -1530,12 +1530,10 @@ const RiskDashboard = () => {
                         <CategoryIntensityTable data={data.category_intensity} />
                     )}
                 </SectionCard>
-            </div>
 
-            {/* Department Level Risks Curve */}
-            <div className="grid grid-cols-1 gap-8">
+                {/* Department Level Risks Curve */}
                 <SectionCard
-                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo"
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[550px]"
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department Historical Performance</h3>
