@@ -2234,11 +2234,8 @@ class DashboardViewSet(viewsets.ViewSet):
                 'exposed_projects': exposed_projects
             })
 
-        # Department Historical Data (Only April and May 2026)
-        snapshots = RiskSnapshot.objects.filter(
-            snapshot_date__year=2026,
-            snapshot_date__month__in=[4, 5]
-        )
+        # Department Historical Data
+        snapshots = RiskSnapshot.objects.all()
         if not user.is_superuser:
             snapshots = snapshots.filter(project__assigned_users__user=user)
 
@@ -2249,11 +2246,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 continue
             dept_name = entry.owner.name if entry.owner else "Unassigned"
             month = s.snapshot_date.strftime('%b %Y')
-            
-            # Additional safety filter
-            if month not in ("Apr 2026", "May 2026"):
-                continue
-                
+
             if month not in historical_raw:
                 historical_raw[month] = {}
             if dept_name not in historical_raw[month]:
@@ -2268,7 +2261,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 point[dept] = min(5.0, round(sum(scores) / len(scores), 2))
             department_historical.append(point)
 
-        # Category Historical Data (Only April and May 2026)
+        # Category Historical Data
         category_historical_raw = {}
         for s in snapshots:
             entry = entry_map.get((s.project_id, s.sub_risk_id))
@@ -2276,10 +2269,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 continue
             cat_name = entry.sub_risk.category.name.replace(' Risk', '')
             month = s.snapshot_date.strftime('%b %Y')
-            
-            if month not in ("Apr 2026", "May 2026"):
-                continue
-                
+
             if month not in category_historical_raw:
                 category_historical_raw[month] = {}
             if cat_name not in category_historical_raw[month]:

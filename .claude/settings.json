@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python manage.py shell -c \"from risk.models import RiskSnapshot; from django.db.models import Min, Max; print\\(RiskSnapshot.objects.dates\\('snapshot_date','month'\\)\\)\")"
+    ]
+  }
+}
