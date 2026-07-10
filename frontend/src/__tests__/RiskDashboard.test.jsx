@@ -29,7 +29,7 @@ describe('RiskDashboard Component', () => {
     // expect(screen.getByText(/Loading/i)).toBeDefined();
 
     await waitFor(() => {
-      expect(screen.getByText('Enterprise Risk Insights')).toBeDefined();
+      expect(screen.getByText('Portfolio Risk Management')).toBeDefined();
     });
 
     expect(screen.getByText('Project Alpha')).toBeDefined();

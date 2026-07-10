@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
-from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField
+from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField, F
 from django.db.models.functions import Coalesce
 from django.db.models import Prefetch
 from django.db import transaction
@@ -41,7 +41,7 @@ from .serializers import (
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
-from .permissions import HasModuleAccess, HasColumnAccess, get_effective_risk_access_level, is_project_approver_only
+from .permissions import HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
@@ -51,65 +51,15 @@ from .email_utils import (
 )
 
 
-def notify_admins(title, message, project=None, link=None, audience='all'):
-    admin_users = []
-    
-    if audience in ('all', 'system'):
-        admin_users.extend(list(User.objects.filter(Q(is_superuser=True) | Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])).distinct()))
-    
-    all_users = User.objects.select_related('profile__role').exclude(id__in=[u.id for u in admin_users])
-    for user in all_users:
-        try:
-            role = user.profile.role
-            if role and role.module_permissions:
-                perms = role.module_permissions
-                system_approvals = bool(perms.get('system_approvals'))
-                risk_app = perms.get('risk_approvals')
-                has_risk_app = False
-                if isinstance(risk_app, bool):
-                    has_risk_app = risk_app
-                elif isinstance(risk_app, dict):
-                    has_risk_app = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
-                elif isinstance(risk_app, str):
-                    has_risk_app = risk_app in ('view', 'edit')
-                
-                if audience == 'system':
-                    if system_approvals:
-                        admin_users.append(user)
-                elif audience == 'project':
-                    if has_risk_app and not system_approvals:
-                        if project:
-                            if project.assigned_users.filter(user=user).exists():
-                                admin_users.append(user)
-                        else:
-                            admin_users.append(user)
-                else: # 'all'
-                    if system_approvals or has_risk_app:
-                        admin_users.append(user)
-        except Exception:
-            pass
-
-    emails = []
-    for admin in set(admin_users):
-        InAppNotification.objects.create(
-            user=admin,
-            project=project,
-            title=title,
-            message=message,
-            link=link
-        )
-        if admin.email:
-            emails.append(admin.email)
-    if emails:
-        from .email_utils import send_auto_email
-        send_auto_email(title, message, list(set(emails)))
-
-
 def notify_overdue_assessments(user):
     from django.template.loader import render_to_string
 
     today = timezone.now().date()
-    projects = list(Project.objects.filter(assessment_date__lt=today).distinct())
+    projects = list(
+        Project.objects.filter(assessment_date__lt=today)
+        .exclude(assessment_ack_for_date=F('assessment_date'))
+        .distinct()
+    )
     if not projects:
         return
 
@@ -212,6 +162,41 @@ def create_audit_log(user, action, module, details, request=None):
         details=details,
         ip_address=ip
     )
+
+
+def _set_auth_cookies(response, request, access_token, refresh_token):
+    """Set the httponly access/refresh JWT cookies shared by every login flow."""
+    response.set_cookie(
+        key='access_token',
+        value=access_token,
+        httponly=True,
+        secure=request.is_secure(),
+        samesite='Strict',
+        max_age=24 * 60 * 60
+    )
+    response.set_cookie(
+        key='refresh_token',
+        value=refresh_token,
+        httponly=True,
+        secure=request.is_secure(),
+        samesite='Strict',
+        max_age=7 * 24 * 60 * 60
+    )
+    return response
+
+
+def _diff_fields(old_data, new_data):
+    """Compare two {field: value} dicts and return the changed entries as
+    [{'field': 'Field Name', 'old': str, 'new': str}, ...] for edit-notification emails."""
+    changes = []
+    for key in old_data:
+        if old_data[key] != new_data[key]:
+            changes.append({
+                'field': key.replace('_', ' ').title(),
+                'old': str(old_data[key]) if old_data[key] is not None else '—',
+                'new': str(new_data[key]) if new_data[key] is not None else '—'
+            })
+    return changes
 
 
 def sync_risk_across_projects(source_risk, *, previous_sub_risk_id=None, delete=False):
@@ -324,22 +309,7 @@ class LoginView(TokenObtainPairView):
             access_token = response.data.pop('access', None)
             refresh_token = response.data.pop('refresh', None)
             
-            response.set_cookie(
-                key='access_token',
-                value=access_token,
-                httponly=True,
-                secure=request.is_secure(),
-                samesite='Strict',
-                max_age=24 * 60 * 60
-            )
-            response.set_cookie(
-                key='refresh_token',
-                value=refresh_token,
-                httponly=True,
-                secure=request.is_secure(),
-                samesite='Strict',
-                max_age=7 * 24 * 60 * 60
-            )
+            _set_auth_cookies(response, request, access_token, refresh_token)
         return response
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -726,15 +696,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             'next_review_date': project.next_review_date,
         }
 
-        changes = []
-        for key in old_data:
-            if old_data[key] != new_data[key]:
-                field_name = key.replace('_', ' ').title()
-                changes.append({
-                    'field': field_name,
-                    'old': str(old_data[key]) if old_data[key] is not None else '—',
-                    'new': str(new_data[key]) if new_data[key] is not None else '—'
-                })
+        changes = _diff_fields(old_data, new_data)
 
         try:
             from risk.email_utils import notify_project_edit
@@ -762,6 +724,31 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return Project.objects.filter(assigned_users__user=user).annotate(
             _has_pending_approvals=pending_exists
         ).prefetch_related('attachments')
+
+    @action(detail=True, methods=['post'])
+    def acknowledge_assessment(self, request, pk=None):
+        project = self.get_object()
+        user = request.user
+
+        if not is_admin_or_approver(user):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can acknowledge an assessment.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        if not project.assessment_date:
+            return Response({'detail': 'This project has no assessment date set.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        project.assessment_ack_for_date = project.assessment_date
+        project.assessment_acknowledged_by = user
+        project.assessment_acknowledged_at = timezone.now()
+        project.save(update_fields=['assessment_ack_for_date', 'assessment_acknowledged_by', 'assessment_acknowledged_at'])
+
+        create_audit_log(
+            user, "ACKNOWLEDGE", "Project",
+            f"Acknowledged assessment for {project.code} (due {project.assessment_date})",
+            request
+        )
+        return Response({'status': 'assessment acknowledged'})
 
     @action(detail=True, methods=['post'])
     def snapshot(self, request, pk=None):
@@ -929,25 +916,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def export_portfolio(self, request):
         user = request.user
-        
-        # 1. Check permissions (must be superuser, have system_approvals, or have project risk approvals)
-        has_system_approvals = user.is_superuser or (
-            hasattr(user, 'profile') and 
-            user.profile.role and 
-            user.profile.role.module_permissions.get('system_approvals')
-        )
-        
-        has_project_approvals = False
-        if hasattr(user, 'profile') and user.profile.role:
-            risk_app = user.profile.role.module_permissions.get('risk_approvals')
-            if isinstance(risk_app, bool):
-                has_project_approvals = risk_app
-            elif isinstance(risk_app, dict):
-                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
-            elif isinstance(risk_app, str):
-                has_project_approvals = risk_app in ('view', 'edit')
 
-        if not (has_system_approvals or has_project_approvals):
+        # Must be superuser, have system_approvals, or have project risk approvals.
+        if not is_admin_or_approver(user):
             return Response(
                 {'detail': 'Only users with project or system approval permissions can export the risk portfolio.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -1117,25 +1088,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk = self.get_object()
         user = request.user
 
-        has_system_approvals = False
-        try:
-            has_system_approvals = bool(user.profile.role and user.profile.role.module_permissions.get('system_approvals'))
-        except Exception:
-            has_system_approvals = False
-
-        has_project_approvals = False
-        try:
-            risk_app = user.profile.role.module_permissions.get('risk_approvals') if user.profile.role else None
-            if isinstance(risk_app, bool):
-                has_project_approvals = risk_app
-            elif isinstance(risk_app, dict):
-                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
-            elif isinstance(risk_app, str):
-                has_project_approvals = risk_app in ('view', 'edit')
-        except Exception:
-            has_project_approvals = False
-
-        if not (user.is_superuser or has_system_approvals or has_project_approvals):
+        if not is_admin_or_approver(user):
             return Response(
                 {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -1474,15 +1427,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 'owner': risk.owner.name if risk.owner else 'None',
             }
 
-            changes = []
-            for key in old_data:
-                if old_data[key] != new_data[key]:
-                    field_name = key.replace('_', ' ').title()
-                    changes.append({
-                        'field': field_name,
-                        'old': str(old_data[key]) if old_data[key] is not None else '—',
-                        'new': str(new_data[key]) if new_data[key] is not None else '—'
-                    })
+            changes = _diff_fields(old_data, new_data)
 
             try:
                 from risk.email_utils import notify_risk_edit
@@ -1632,19 +1577,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         except Exception:
             has_system_approvals = False
 
-        has_project_approvals = False
-        try:
-            risk_app = request.user.profile.role.module_permissions.get('risk_approvals') if request.user.profile.role else None
-            if isinstance(risk_app, bool):
-                has_project_approvals = risk_app
-            elif isinstance(risk_app, dict):
-                has_project_approvals = bool(risk_app.get('project') or risk_app.get('edit') or risk_app.get('view') or risk_app.get('system'))
-            elif isinstance(risk_app, str):
-                has_project_approvals = risk_app in ('view', 'edit')
-        except Exception:
-            has_project_approvals = False
-
-        if change.request_type == 'CREATE' and not (request.user.is_superuser or has_system_approvals or has_project_approvals):
+        if change.request_type == 'CREATE' and not is_admin_or_approver(request.user):
             return Response(
                 {'error': 'New risk proposals require project or system approval.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -1711,15 +1644,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                     'owner': risk.owner.name if risk.owner else 'None',
                 }
 
-                changes = []
-                for key in old_data:
-                    if old_data[key] != new_data[key]:
-                        field_name = key.replace('_', ' ').title()
-                        changes.append({
-                            'field': field_name,
-                            'old': str(old_data[key]) if old_data[key] is not None else '—',
-                            'new': str(new_data[key]) if new_data[key] is not None else '—'
-                        })
+                changes = _diff_fields(old_data, new_data)
 
             if cross_departments is not None:
                 normalized_depts = [d for d in cross_departments if d not in ('', None)]
@@ -1846,15 +1771,7 @@ class UserProfileViewSet(viewsets.ModelViewSet):
             'is_active': instance.is_active,
         }
 
-        changes = []
-        for key in old_data:
-            if old_data[key] != new_data[key]:
-                field_name = key.replace('_', ' ').title()
-                changes.append({
-                    'field': field_name,
-                    'old': str(old_data[key]),
-                    'new': str(new_data[key])
-                })
+        changes = _diff_fields(old_data, new_data)
 
         try:
             from risk.email_utils import notify_user_edit
@@ -1929,22 +1846,7 @@ class AzureLoginView(views.APIView):
             redirect_url = f"{frontend_url}/login?access={str(refresh.access_token)}&refresh={str(refresh)}"
             from django.shortcuts import redirect
             response = redirect(redirect_url)
-            response.set_cookie(
-                key='access_token',
-                value=str(refresh.access_token),
-                httponly=True,
-                secure=request.is_secure(),
-                samesite='Strict',
-                max_age=24 * 60 * 60
-            )
-            response.set_cookie(
-                key='refresh_token',
-                value=str(refresh),
-                httponly=True,
-                secure=request.is_secure(),
-                samesite='Strict',
-                max_age=7 * 24 * 60 * 60
-            )
+            _set_auth_cookies(response, request, str(refresh.access_token), str(refresh))
             return response
 
         code = request.query_params.get('code')
@@ -1993,22 +1895,7 @@ class AzureLoginView(views.APIView):
         
         from django.shortcuts import redirect
         response = redirect(redirect_url)
-        response.set_cookie(
-            key='access_token',
-            value=str(refresh.access_token),
-            httponly=True,
-            secure=request.is_secure(),
-            samesite='Strict',
-            max_age=24 * 60 * 60
-        )
-        response.set_cookie(
-            key='refresh_token',
-            value=str(refresh),
-            httponly=True,
-            secure=request.is_secure(),
-            samesite='Strict',
-            max_age=7 * 24 * 60 * 60
-        )
+        _set_auth_cookies(response, request, str(refresh.access_token), str(refresh))
         return response
 
 
@@ -2032,22 +1919,7 @@ class AzureLoginView(views.APIView):
                     'last_name': 'Admin',
                 }
             })
-            response.set_cookie(
-                key='access_token',
-                value=str(refresh.access_token),
-                httponly=True,
-                secure=request.is_secure(),
-                samesite='Strict',
-                max_age=24 * 60 * 60
-            )
-            response.set_cookie(
-                key='refresh_token',
-                value=str(refresh),
-                httponly=True,
-                secure=request.is_secure(),
-                samesite='Strict',
-                max_age=7 * 24 * 60 * 60
-            )
+            _set_auth_cookies(response, request, str(refresh.access_token), str(refresh))
             return response
 
         result = acquire_token_by_auth_code(code)
@@ -2091,22 +1963,7 @@ class AzureLoginView(views.APIView):
                 'last_name': user.last_name,
             }
         })
-        response.set_cookie(
-            key='access_token',
-            value=str(refresh.access_token),
-            httponly=True,
-            secure=request.is_secure(),
-            samesite='Strict',
-            max_age=24 * 60 * 60
-        )
-        response.set_cookie(
-            key='refresh_token',
-            value=str(refresh),
-            httponly=True,
-            secure=request.is_secure(),
-            samesite='Strict',
-            max_age=7 * 24 * 60 * 60
-        )
+        _set_auth_cookies(response, request, str(refresh.access_token), str(refresh))
         return response
 
 
@@ -2171,22 +2028,7 @@ class SetInitialPasswordView(views.APIView):
             'message': 'Password set successfully'
         }, status=status.HTTP_200_OK)
         
-        response.set_cookie(
-            key='access_token',
-            value=access_token,
-            httponly=True,
-            secure=request.is_secure(),
-            samesite='Strict',
-            max_age=24 * 60 * 60
-        )
-        response.set_cookie(
-            key='refresh_token',
-            value=refresh_token,
-            httponly=True,
-            secure=request.is_secure(),
-            samesite='Strict',
-            max_age=7 * 24 * 60 * 60
-        )
+        _set_auth_cookies(response, request, access_token, refresh_token)
         return response
 
 class LogoutView(views.APIView):
@@ -2903,67 +2745,3 @@ class ResetPasswordView(views.APIView):
         user.save()
         
         return Response({'detail': 'Password has been reset successfully.'}, status=status.HTTP_200_OK)
-
-
-class TestAssessmentOverdueEmailView(views.APIView):
-    """
-    Test endpoint to trigger a sample assessment overdue email.
-    POST with { "email": "recipient@example.com" }
-    """
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request):
-        from django.template.loader import render_to_string
-        from .email_utils import send_auto_email
-
-        email = request.data.get('email')
-        if not email:
-            return Response({'detail': 'email is required.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        today = timezone.now().date()
-        # Gather real overdue projects (if any), else use sample data
-        overdue_projects = list(Project.objects.filter(assessment_date__lt=today).distinct())
-
-        if overdue_projects:
-            project_data = [
-                {
-                    'code': p.code,
-                    'name': p.name,
-                    'assessment_date': p.assessment_date.strftime('%d %b %Y') if p.assessment_date else '—',
-                }
-                for p in overdue_projects
-            ]
-        else:
-            # Sample data so the template still renders
-            project_data = [
-                {'code': 'SEPL-253', 'name': 'Solar Energy Project Latur', 'assessment_date': '20 Jun 2026'},
-                {'code': 'KRPL-4.6', 'name': 'Kolhapur Renewable Plant', 'assessment_date': '18 Jun 2026'},
-                {'code': 'HRVPL-16.5', 'name': 'Hubli Renewable Venture', 'assessment_date': '19 Jun 2026'},
-            ]
-
-        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
-        display_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
-
-        context = {
-            'recipient_name': display_name,
-            'projects': project_data,
-            'portal_url': frontend_url,
-            'year': today.year,
-        }
-
-        try:
-            html_message = render_to_string('email/assessment_overdue.html', context)
-        except Exception as e:
-            return Response({'detail': f'Template render error: {e}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-        codes_str = ", ".join(p['code'] for p in project_data)
-        success = send_auto_email(
-            "Assessment overdue",
-            f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
-            [email],
-            html_message=html_message,
-        )
-
-        if success:
-            return Response({'detail': f'Test assessment overdue email sent to {email}.'})
-        return Response({'detail': 'Failed to send email. Check server logs.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

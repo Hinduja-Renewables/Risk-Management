@@ -10,7 +10,7 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
 
-const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave }) => {
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave, footer }) => {
     const [editing, setEditing] = React.useState(false);
     const [inputVal, setInputVal] = React.useState('');
     const themes = {
@@ -81,6 +81,7 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
               {sub}
             </p>
           )}
+          {footer}
         </div>
       </div>
     );
@@ -592,6 +593,17 @@ const ProjectRiskSheet = () => {
             pushToast({ type: 'success', title: 'Escalated', message: 'Escalation email sent.' });
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to escalate risk.' });
+        }
+    };
+
+    const handleAcknowledgeAssessment = async () => {
+        if (!window.confirm("Acknowledge this assessment? This will stop overdue reminders until the next assessment cycle.")) return;
+        try {
+            await axios.post(`/api/projects/${id}/acknowledge_assessment/`);
+            pushToast({ type: 'success', title: 'Acknowledged', message: 'Assessment acknowledged.' });
+            fetchData();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to acknowledge assessment.' });
         }
     };
 
@@ -1152,10 +1164,10 @@ const ProjectRiskSheet = () => {
                             icon={Plus}
                             theme="amber"
                         />
-                        <KpiCard 
-                            label="Assessment Date" 
-                            value={project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Pending'} 
-                            sub="5 business days prior"
+                        <KpiCard
+                            label="Assessment Date"
+                            value={project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Pending'}
+                            sub={project.is_assessment_acknowledged ? `Acknowledged${project.assessment_acknowledged_by_name ? ' by ' + project.assessment_acknowledged_by_name : ''}` : '5 business days prior'}
                             icon={AlertCircle}
                             theme="indigo"
                             editable={canSystemApprove()}
@@ -1165,6 +1177,15 @@ const ProjectRiskSheet = () => {
                                 pushToast({ type: 'success', title: 'Updated', message: 'Assessment date saved.' });
                                 fetchData();
                             }}
+                            footer={project.is_overdue && canEditApprovals() && (
+                                <button
+                                    type="button"
+                                    onClick={handleAcknowledgeAssessment}
+                                    className="mt-2 inline-flex items-center gap-1 rounded-md bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition"
+                                >
+                                    <Check size={12} /> Acknowledge
+                                </button>
+                            )}
                         />
                         <KpiCard 
                             label="Next Review" 

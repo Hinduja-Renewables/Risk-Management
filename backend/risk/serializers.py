@@ -64,11 +64,22 @@ class ProjectAttachmentSerializer(serializers.ModelSerializer):
 class ProjectSerializer(serializers.ModelSerializer):
     attachments = ProjectAttachmentSerializer(many=True, read_only=True)
     is_overdue = serializers.SerializerMethodField()
+    is_assessment_acknowledged = serializers.SerializerMethodField()
+    assessment_acknowledged_by_name = serializers.SerializerMethodField()
     has_pending_approvals = serializers.SerializerMethodField()
+
+    def get_is_assessment_acknowledged(self, obj):
+        return bool(obj.assessment_date) and obj.assessment_ack_for_date == obj.assessment_date
+
+    def get_assessment_acknowledged_by_name(self, obj):
+        if not self.get_is_assessment_acknowledged(obj) or not obj.assessment_acknowledged_by:
+            return None
+        u = obj.assessment_acknowledged_by
+        return f"{u.first_name} {u.last_name}".strip() or u.username
 
     def get_is_overdue(self, obj):
         from django.utils import timezone
-        if obj.assessment_date:
+        if obj.assessment_date and not self.get_is_assessment_acknowledged(obj):
             return obj.assessment_date < timezone.now().date()
         return False
 
@@ -323,60 +334,11 @@ class RiskEntrySerializer(serializers.ModelSerializer):
         read_only_fields = ['risk_score', 'updated_at', 'updated_by', 'owner_legacy']
 
 
-class DepartmentRiskEntrySerializer(serializers.ModelSerializer):
+class DepartmentRiskEntrySerializer(RiskEntrySerializer):
     """Restricted serializer for department-scoped risk access ('department' and
     'all_edit_own' levels): core taxonomy/score fields are read-only here, all writes
     for these levels go through the RiskChangeRequest approval queue instead."""
-    sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
-    category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
-    category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
-    owner_name = serializers.ReadOnlyField(source='owner.name', default='')
-    cross_function_department_names = serializers.SerializerMethodField()
-    previous_justification = serializers.SerializerMethodField()
-    previous_mitigation = serializers.SerializerMethodField()
-    pending_change_count = serializers.SerializerMethodField()
-    proposed_metrics = serializers.SerializerMethodField()
 
-    def get_previous_justification(self, obj):
-        if hasattr(obj, '_prev_justification'):
-            return obj._prev_justification or ""
-        project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
-        sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
-        if not project or not sub_risk:
-            return ""
-        last_snapshot = RiskSnapshot.objects.filter(
-            project=project, 
-            sub_risk=sub_risk
-        ).order_by('-snapshot_date').first()
-        return last_snapshot.justification if last_snapshot else ""
-
-    def get_previous_mitigation(self, obj):
-        if hasattr(obj, '_prev_mitigation'):
-            return obj._prev_mitigation or ""
-        project = getattr(obj, 'project', obj.get('project') if isinstance(obj, dict) else None)
-        sub_risk = getattr(obj, 'sub_risk', obj.get('sub_risk') if isinstance(obj, dict) else None)
-        if not project or not sub_risk:
-            return ""
-        last_snapshot = RiskSnapshot.objects.filter(
-            project=project, 
-            sub_risk=sub_risk
-        ).order_by('-snapshot_date').first()
-        return last_snapshot.mitigation_action if last_snapshot else ""
-
-    def get_cross_function_department_names(self, obj):
-        if hasattr(obj, 'cross_function_departments'):
-            return [dept.name for dept in obj.cross_function_departments.all()]
-        if isinstance(obj, dict):
-            depts = obj.get('cross_function_departments', [])
-            return [dept.name if hasattr(dept, 'name') else str(dept) for dept in depts]
-        return []
-
-    def get_pending_change_count(self, obj):
-        return len(_get_pending_changes(obj))
-
-    def get_proposed_metrics(self, obj):
-        return _build_proposed_metrics(obj)
-    
     class Meta:
         model = RiskEntry
         fields = '__all__'

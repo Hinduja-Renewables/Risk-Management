@@ -15,7 +15,6 @@ boto3
 django-crontab
 django-storages
 openpyxl
-reportlab
 bandit
 django-axes
 

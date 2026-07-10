@@ -1,7 +1,9 @@
+from datetime import date, timedelta
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.contrib.auth.models import User
 from risk.models import Department, Role, Project, UserProfile, RiskCategory, SubRisk, RiskEntry
+from risk.views import notify_overdue_assessments
 from unittest.mock import patch, MagicMock
 
 class RiskAPITest(APITestCase):
@@ -118,4 +120,74 @@ class RiskAPITest(APITestCase):
         response = self.client.get('/api/auth/azure-login/', {"code": "mock-code"})
         self.assertEqual(response.status_code, status.HTTP_302_FOUND)
         self.assertIn('/login?error=', response.url)
+
+
+class AssessmentAcknowledgeTest(APITestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(name="Finance")
+        self.approver_role = Role.objects.create(
+            name="Approver", department=self.dept,
+            module_permissions={"projects": "view", "system_approvals": True},
+        )
+        self.viewer_role = Role.objects.create(
+            name="Viewer", department=self.dept,
+            module_permissions={"projects": "view"},
+        )
+        self.approver = User.objects.create_user(username="approver", password="password")
+        self.approver.profile.role = self.approver_role
+        self.approver.profile.save()
+
+        self.viewer = User.objects.create_user(username="viewer", password="password")
+        self.viewer.profile.role = self.viewer_role
+        self.viewer.profile.save()
+
+        self.overdue_date = date.today() - timedelta(days=1)
+        self.project = Project.objects.create(
+            name="P1", code="P1", stage="Pipeline", assessment_date=self.overdue_date
+        )
+        self.approver.profile.assigned_projects.add(self.project)
+        self.viewer.profile.assigned_projects.add(self.project)
+
+    def test_regular_user_cannot_acknowledge(self):
+        self.client.force_authenticate(user=self.viewer)
+        response = self.client.post(f'/api/projects/{self.project.id}/acknowledge_assessment/')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_approver_can_acknowledge_and_it_clears_overdue_flag(self):
+        self.client.force_authenticate(user=self.approver)
+
+        detail = self.client.get(f'/api/projects/{self.project.id}/')
+        self.assertTrue(detail.data['is_overdue'])
+
+        response = self.client.post(f'/api/projects/{self.project.id}/acknowledge_assessment/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        detail = self.client.get(f'/api/projects/{self.project.id}/')
+        self.assertFalse(detail.data['is_overdue'])
+        self.assertTrue(detail.data['is_assessment_acknowledged'])
+
+    def test_acknowledgement_does_not_survive_a_new_assessment_cycle(self):
+        self.project.assessment_ack_for_date = self.overdue_date
+        self.project.save(update_fields=['assessment_ack_for_date'])
+
+        # New assessment cycle begins (mirrors how ProjectViewSet.perform_update syncs
+        # assessment_date via a queryset .update(), bypassing Project.save()'s recompute)
+        new_overdue_date = date.today() - timedelta(days=2)
+        Project.objects.filter(id=self.project.id).update(assessment_date=new_overdue_date)
+
+        self.client.force_authenticate(user=self.approver)
+        detail = self.client.get(f'/api/projects/{self.project.id}/')
+        self.assertTrue(detail.data['is_overdue'])
+        self.assertFalse(detail.data['is_assessment_acknowledged'])
+
+    def test_notify_overdue_assessments_skips_acknowledged_projects(self):
+        self.project.assessment_ack_for_date = self.overdue_date
+        self.project.save(update_fields=['assessment_ack_for_date'])
+
+        notify_overdue_assessments(self.approver)
+
+        from risk.models import InAppNotification
+        self.assertFalse(
+            InAppNotification.objects.filter(user=self.approver, title='Assessment overdue').exists()
+        )
 
