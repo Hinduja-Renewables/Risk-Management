@@ -4,7 +4,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2 } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
@@ -117,25 +117,58 @@ const PortfolioStackedBar = ({ data }) => {
     );
 };
 
+const SortableTh = ({ label, sortKey, sortConfig, onSort, className }) => (
+    <th
+        className={clsx("py-3 px-4 bg-white dark:bg-slate-900 cursor-pointer select-none hover:text-blue-600 dark:hover:text-blue-400 transition-colors", className)}
+        onClick={() => onSort(sortKey)}
+    >
+        <div className={clsx("flex items-center gap-1", (className || '').includes('text-center') && "justify-center", (className || '').includes('text-right') && "justify-end")}>
+            <span>{label}</span>
+            {sortConfig.key === sortKey && (
+                sortConfig.direction === 'asc' ? <ChevronUp size={11} /> : <ChevronDown size={11} />
+            )}
+        </div>
+    </th>
+);
+
 const PortfolioTable = ({ data }) => {
+    const [sortConfig, setSortConfig] = useState({ key: 'avg_score', direction: 'desc' });
+
     if (!data || data.length === 0) return null;
 
-    // Sort by avg_score desc
-    const sortedData = [...data].sort((a, b) => b.avg_score - a.avg_score);
+    const handleSort = (key) => {
+        setSortConfig(prev => {
+            if (prev.key !== key) return { key, direction: 'desc' };
+            if (prev.direction === 'desc') return { key, direction: 'asc' };
+            return { key: null, direction: 'desc' };
+        });
+    };
+
+    const sortedData = [...data].sort((a, b) => {
+        if (!sortConfig.key) return 0;
+        const aValue = a[sortConfig.key];
+        const bValue = b[sortConfig.key];
+        if (typeof aValue === 'string') {
+            return sortConfig.direction === 'asc'
+                ? aValue.localeCompare(bValue)
+                : bValue.localeCompare(aValue);
+        }
+        return sortConfig.direction === 'asc' ? aValue - bValue : bValue - aValue;
+    });
 
     return (
         <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
             <table className="w-full text-left border-collapse">
                 <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Project Name</th>
+                        <SortableTh label="Project Name" sortKey="name" sortConfig={sortConfig} onSort={handleSort} />
                         <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Stage</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Technology</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-amber-500">Medium</th>
-                        <th className="py-3 px-4 text-right bg-white dark:bg-slate-900">Avg Score</th>
+                        <SortableTh label="Stage" sortKey="stage" sortConfig={sortConfig} onSort={handleSort} className="text-center" />
+                        <SortableTh label="Technology" sortKey="technology" sortConfig={sortConfig} onSort={handleSort} className="text-center" />
+                        <SortableTh label="Critical" sortKey="critical_count" sortConfig={sortConfig} onSort={handleSort} className="text-center text-rose-500" />
+                        <SortableTh label="High" sortKey="high_count" sortConfig={sortConfig} onSort={handleSort} className="text-center text-orange-500" />
+                        <SortableTh label="Medium" sortKey="med_count" sortConfig={sortConfig} onSort={handleSort} className="text-center text-amber-500" />
+                        <SortableTh label="Avg Score" sortKey="avg_score" sortConfig={sortConfig} onSort={handleSort} className="text-right" />
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
@@ -1323,7 +1356,7 @@ const RiskDashboard = () => {
             isFetching ? "opacity-60 scale-[0.985] filter blur-[0.4px]" : "opacity-100 scale-100"
         )}>
             <PageTitleBar 
-                title="Enterprise Risk Insights" 
+                title="Portfolio Risk Management"
                 rightNode={
                     <div className={clsx(
                         "flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border shadow-sm shrink-0 transition-all duration-300",

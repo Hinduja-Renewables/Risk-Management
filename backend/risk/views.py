@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
-from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField
+from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField, F
 from django.db.models.functions import Coalesce
 from django.db.models import Prefetch
 from django.db import transaction
@@ -55,7 +55,11 @@ def notify_overdue_assessments(user):
     from django.template.loader import render_to_string
 
     today = timezone.now().date()
-    projects = list(Project.objects.filter(assessment_date__lt=today).distinct())
+    projects = list(
+        Project.objects.filter(assessment_date__lt=today)
+        .exclude(assessment_ack_for_date=F('assessment_date'))
+        .distinct()
+    )
     if not projects:
         return
 
@@ -720,6 +724,31 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return Project.objects.filter(assigned_users__user=user).annotate(
             _has_pending_approvals=pending_exists
         ).prefetch_related('attachments')
+
+    @action(detail=True, methods=['post'])
+    def acknowledge_assessment(self, request, pk=None):
+        project = self.get_object()
+        user = request.user
+
+        if not is_admin_or_approver(user):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can acknowledge an assessment.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        if not project.assessment_date:
+            return Response({'detail': 'This project has no assessment date set.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        project.assessment_ack_for_date = project.assessment_date
+        project.assessment_acknowledged_by = user
+        project.assessment_acknowledged_at = timezone.now()
+        project.save(update_fields=['assessment_ack_for_date', 'assessment_acknowledged_by', 'assessment_acknowledged_at'])
+
+        create_audit_log(
+            user, "ACKNOWLEDGE", "Project",
+            f"Acknowledged assessment for {project.code} (due {project.assessment_date})",
+            request
+        )
+        return Response({'status': 'assessment acknowledged'})
 
     @action(detail=True, methods=['post'])
     def snapshot(self, request, pk=None):

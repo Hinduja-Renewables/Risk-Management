@@ -64,11 +64,22 @@ class ProjectAttachmentSerializer(serializers.ModelSerializer):
 class ProjectSerializer(serializers.ModelSerializer):
     attachments = ProjectAttachmentSerializer(many=True, read_only=True)
     is_overdue = serializers.SerializerMethodField()
+    is_assessment_acknowledged = serializers.SerializerMethodField()
+    assessment_acknowledged_by_name = serializers.SerializerMethodField()
     has_pending_approvals = serializers.SerializerMethodField()
+
+    def get_is_assessment_acknowledged(self, obj):
+        return bool(obj.assessment_date) and obj.assessment_ack_for_date == obj.assessment_date
+
+    def get_assessment_acknowledged_by_name(self, obj):
+        if not self.get_is_assessment_acknowledged(obj) or not obj.assessment_acknowledged_by:
+            return None
+        u = obj.assessment_acknowledged_by
+        return f"{u.first_name} {u.last_name}".strip() or u.username
 
     def get_is_overdue(self, obj):
         from django.utils import timezone
-        if obj.assessment_date:
+        if obj.assessment_date and not self.get_is_assessment_acknowledged(obj):
             return obj.assessment_date < timezone.now().date()
         return False
 
