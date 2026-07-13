@@ -858,6 +858,10 @@ const ProjectRiskSheet = () => {
     };
 
     const submitApproval = async () => {
+        if (!approvalNote.trim()) {
+            pushToast({ type: 'warning', title: 'Note Required', message: 'An approval note is required.' });
+            return;
+        }
         setSaving(true);
         try {
             const body = {
@@ -2997,7 +3001,7 @@ const ProjectRiskSheet = () => {
                 <div className="space-y-4">
                     <div>
                         <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                            Add an optional note explaining this approval:
+                            Add a note explaining this approval:
                         </label>
                         <textarea
                             autoFocus
