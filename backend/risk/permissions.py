@@ -45,6 +45,8 @@ class HasModuleAccess(permissions.BasePermission):
                 return True
 
             if module_name == 'projects' and request.method not in permissions.SAFE_METHODS:
+                if getattr(view, 'action', None) == 'acknowledge_assessment':
+                    return is_admin_or_approver(request.user)
                 return system_approvals
 
             perms = permissions_map.get(module_name, {})

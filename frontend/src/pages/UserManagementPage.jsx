@@ -4,7 +4,7 @@ import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useToast } from '../contexts/ToastContext';
 import { useUi } from '../contexts/UiContext';
-import { Plus, Edit2, Trash2, X, UserPlus, Mail, Briefcase, ShieldCheck } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, UserPlus, Mail, Briefcase, ShieldCheck, Search } from 'lucide-react';
 import clsx from 'clsx';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -76,6 +76,20 @@ const UserManagementPage = () => {
     });
     const { pushToast } = useToast();
     const [usersView, setUsersView] = useState('table');
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const filteredUsers = users.filter(profile => {
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return true;
+        return (
+            profile.user?.username?.toLowerCase().includes(query) ||
+            profile.user?.email?.toLowerCase().includes(query) ||
+            profile.user?.first_name?.toLowerCase().includes(query) ||
+            profile.user?.last_name?.toLowerCase().includes(query) ||
+            profile.role_details?.name?.toLowerCase().includes(query) ||
+            profile.departments_details?.some(d => d.name?.toLowerCase().includes(query))
+        );
+    });
 
     useEffect(() => {
         fetchData();
@@ -160,7 +174,25 @@ const UserManagementPage = () => {
 
     return (
         <>
-            <div className="flex-1 animate-slide-in flex flex-col min-h-0">
+            <div className="flex-1 animate-slide-in flex flex-col min-h-0 space-y-3">
+                <div className="relative w-72 shrink-0">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={16} />
+                    <input
+                        type="text"
+                        placeholder="Search users..."
+                        className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 pl-9 pr-8 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:focus:border-blue-400 dark:focus:ring-blue-400 transition"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                        <button
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                        >
+                            <X size={14} />
+                        </button>
+                    )}
+                </div>
                 <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden min-h-0">
                     {usersView === 'viz' ? (
                         <div className="flex-1 min-h-0 overflow-y-auto">
@@ -180,7 +212,14 @@ const UserManagementPage = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                    {users.map((profile, idx) => (
+                                    {filteredUsers.length === 0 && (
+                                        <tr>
+                                            <td colSpan={6} className="py-8 text-center text-sm text-slate-400 italic">
+                                                No users match "{searchQuery}".
+                                            </td>
+                                        </tr>
+                                    )}
+                                    {filteredUsers.map((profile, idx) => (
                                         <tr key={profile.id} className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/80 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'}`}>
                                             <td className="py-1 px-3 pl-4">
                                                 <div className="flex items-center gap-2">
