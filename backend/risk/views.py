@@ -720,10 +720,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if user.is_superuser:
             return Project.objects.all().annotate(
                 _has_pending_approvals=pending_exists
-            ).prefetch_related('attachments')
+            ).prefetch_related('attachments', 'risk_entries')
         return Project.objects.filter(assigned_users__user=user).annotate(
             _has_pending_approvals=pending_exists
-        ).prefetch_related('attachments')
+        ).prefetch_related('attachments', 'risk_entries')
 
     @action(detail=True, methods=['post'])
     def acknowledge_assessment(self, request, pk=None):

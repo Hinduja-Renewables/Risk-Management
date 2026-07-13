@@ -1063,6 +1063,12 @@ const ProjectRiskSheet = () => {
         : avgRiskScore >= 2.0 ? 'amber'
         : 'emerald';
 
+    const riskScoreLabel = avgRiskScore === null ? 'No risks logged yet'
+        : avgRiskScore >= 3.5 ? 'Critical'
+        : avgRiskScore >= 2.8 ? 'High'
+        : avgRiskScore >= 2.0 ? 'Medium'
+        : 'Low';
+
     const getRisksByCategory = (catId) => {
         return risks.filter(r => {
             const matchesCategoryGroup = r.sub_risk_details.category === catId;
@@ -1158,21 +1164,20 @@ const ProjectRiskSheet = () => {
 
                 {/* Project Stats Banner */}
                 {riskAccess === 'all' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <KpiCard
                             label="Current Stage"
                             value={project.stage || 'Pipeline'}
-                            sub={project.technology || 'Solar'}
+                            sub={[project.generation_type || project.technology, project.capacity_mw ? `${project.capacity_mw} MW` : null].filter(Boolean).join(' • ')}
                             icon={TrendingUp}
+                            theme="blue"
+                        />
+                        <KpiCard
+                            label="Risk Score"
+                            value={avgRiskScore !== null ? avgRiskScore.toFixed(1) : 'N/A'}
+                            sub={riskScoreLabel}
+                            icon={AlertTriangle}
                             theme={riskScoreTheme}
-                            footer={avgRiskScore !== null && (
-                                <div className="mt-2 flex items-center gap-2">
-                                    <span className={clsx("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black border", getScoreBadge(avgRiskScore))}>
-                                        {avgRiskScore.toFixed(1)}
-                                    </span>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Risk Score</span>
-                                </div>
-                            )}
                         />
                         <KpiCard
                             label="Assessment Date"

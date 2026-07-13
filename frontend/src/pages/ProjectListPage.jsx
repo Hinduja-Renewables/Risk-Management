@@ -38,6 +38,14 @@ const ProjectListPage = () => {
     const { pushToast } = useToast();
     const { canEdit, getRiskAccess } = auth;
 
+    const getRiskScoreBadgeClass = (score) => {
+        const s = Number(score);
+        if (s >= 3.5) return "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400";
+        if (s >= 2.8) return "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400";
+        if (s >= 2.0) return "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400";
+        return "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400";
+    };
+
     const filteredProjects = projects.filter(project => {
         const query = searchQuery.trim().toLowerCase();
         if (!query) return true;
@@ -565,13 +573,20 @@ const ProjectListPage = () => {
                                         </h3>
                                         <p className="text-[12px] font-medium text-[#64748b] mt-0.5">{project.code}</p>
                                     </div>
-                                    <div className={clsx(
-                                        "p-2.5 rounded-[12px] shrink-0 transition-colors",
-                                        project.stage === 'Operational' ? 'bg-[#f0fdf4] dark:bg-emerald-500/10 text-[#10b981]' :
-                                        project.stage === 'Under Construction' ? 'bg-[#fffbeb] dark:bg-amber-500/10 text-[#f59e0b]' :
-                                        'bg-[#eff6ff] dark:bg-blue-500/10 text-[#3b82f6]'
-                                    )}>
-                                        <Activity size={18} strokeWidth={2.5} />
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        {getRiskAccess() !== 'none' && project.risk_score !== null && project.risk_score !== undefined && (
+                                            <span className={clsx("inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold min-w-[38px]", getRiskScoreBadgeClass(project.risk_score))}>
+                                                {Number(project.risk_score).toFixed(1)}
+                                            </span>
+                                        )}
+                                        <div className={clsx(
+                                            "p-2.5 rounded-[12px] shrink-0 transition-colors",
+                                            project.stage === 'Operational' ? 'bg-[#f0fdf4] dark:bg-emerald-500/10 text-[#10b981]' :
+                                            project.stage === 'Under Construction' ? 'bg-[#fffbeb] dark:bg-amber-500/10 text-[#f59e0b]' :
+                                            'bg-[#eff6ff] dark:bg-blue-500/10 text-[#3b82f6]'
+                                        )}>
+                                            <Activity size={18} strokeWidth={2.5} />
+                                        </div>
                                     </div>
                                 </div>
 
@@ -645,6 +660,7 @@ const ProjectListPage = () => {
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Stage</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Location</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Technology</th>
+                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Risk score</th>
                                         <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
                                     </tr>
                                 </thead>
@@ -687,6 +703,13 @@ const ProjectListPage = () => {
                                                 ) : (
                                                     project.technology || '-'
                                                 )}
+                                            </td>
+                                            <td className="py-1.5 px-3">
+                                                {getRiskAccess() !== 'none' && project.risk_score !== null && project.risk_score !== undefined ? (
+                                                    <span className={clsx("inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold min-w-[38px]", getRiskScoreBadgeClass(project.risk_score))}>
+                                                        {Number(project.risk_score).toFixed(1)}
+                                                    </span>
+                                                ) : '-'}
                                             </td>
                                             <td className="py-1.5 px-3 text-right pr-5">
                                                 <div className="flex justify-end gap-2">
