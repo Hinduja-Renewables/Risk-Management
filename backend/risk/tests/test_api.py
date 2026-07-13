@@ -133,6 +133,10 @@ class AssessmentAcknowledgeTest(APITestCase):
             name="Viewer", department=self.dept,
             module_permissions={"projects": "view"},
         )
+        self.project_approver_role = Role.objects.create(
+            name="Project Approver", department=self.dept,
+            module_permissions={"projects": "view", "risk_approvals": {"view": True, "edit": True, "project": True}},
+        )
         self.approver = User.objects.create_user(username="approver", password="password")
         self.approver.profile.role = self.approver_role
         self.approver.profile.save()
@@ -141,17 +145,27 @@ class AssessmentAcknowledgeTest(APITestCase):
         self.viewer.profile.role = self.viewer_role
         self.viewer.profile.save()
 
+        self.project_approver = User.objects.create_user(username="project_approver", password="password")
+        self.project_approver.profile.role = self.project_approver_role
+        self.project_approver.profile.save()
+
         self.overdue_date = date.today() - timedelta(days=1)
         self.project = Project.objects.create(
             name="P1", code="P1", stage="Pipeline", assessment_date=self.overdue_date
         )
         self.approver.profile.assigned_projects.add(self.project)
         self.viewer.profile.assigned_projects.add(self.project)
+        self.project_approver.profile.assigned_projects.add(self.project)
 
     def test_regular_user_cannot_acknowledge(self):
         self.client.force_authenticate(user=self.viewer)
         response = self.client.post(f'/api/projects/{self.project.id}/acknowledge_assessment/')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_project_approval_only_user_can_acknowledge(self):
+        self.client.force_authenticate(user=self.project_approver)
+        response = self.client.post(f'/api/projects/{self.project.id}/acknowledge_assessment/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_approver_can_acknowledge_and_it_clears_overdue_flag(self):
         self.client.force_authenticate(user=self.approver)
