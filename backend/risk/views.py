@@ -31,7 +31,8 @@ logger = logging.getLogger(__name__)
 from .models import (
     Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
-    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation,
+    EmailLog,
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
@@ -109,41 +110,49 @@ def notify_overdue_assessments(user):
             title='Assessment overdue',
             created_at__date=today,
         ).exists()
-        if exists:
+        if not exists:
+            InAppNotification.objects.create(
+                user=u,
+                project=None,
+                title='Assessment overdue',
+                message=message,
+                link='/projects',
+            )
+
+        if not u.email:
             continue
 
-        InAppNotification.objects.create(
-            user=u,
-            project=None,
-            title='Assessment overdue',
-            message=message,
-            link='/projects',
+        # Unique constraint makes this race-safe across concurrent requests,
+        # so the email goes out at most once per user per day.
+        _, email_due_today = EmailLog.objects.get_or_create(
+            user=u, key='assessment_overdue', sent_date=today,
         )
+        if not email_due_today:
+            continue
 
-        if u.email:
-            from .email_utils import send_auto_email
+        from .email_utils import send_auto_email
 
-            # Resolve display name
-            display_name = f"{u.first_name} {u.last_name}".strip() or u.username
+        # Resolve display name
+        display_name = f"{u.first_name} {u.last_name}".strip() or u.username
 
-            context = {
-                'recipient_name': display_name,
-                'projects': project_data,
-                'portal_url': frontend_url,
-                'year': today.year,
-            }
-            try:
-                html_message = render_to_string('email/assessment_overdue.html', context)
-            except Exception as e:
-                logger.error(f"Failed to render assessment_overdue template: {e}")
-                html_message = None
+        context = {
+            'recipient_name': display_name,
+            'projects': project_data,
+            'portal_url': frontend_url,
+            'year': today.year,
+        }
+        try:
+            html_message = render_to_string('email/assessment_overdue.html', context)
+        except Exception as e:
+            logger.error(f"Failed to render assessment_overdue template: {e}")
+            html_message = None
 
-            send_auto_email(
-                "Assessment overdue",
-                f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
-                [u.email],
-                html_message=html_message,
-            )
+        send_auto_email(
+            "Assessment overdue",
+            f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
+            [u.email],
+            html_message=html_message,
+        )
 
 
 def create_audit_log(user, action, module, details, request=None):

@@ -205,3 +205,24 @@ class AssessmentAcknowledgeTest(APITestCase):
             InAppNotification.objects.filter(user=self.approver, title='Assessment overdue').exists()
         )
 
+    @patch('risk.email_utils.send_auto_email')
+    def test_overdue_email_sent_at_most_once_per_day(self, mock_send_email):
+        # Make the approver part of the notified audience (dept match on the project).
+        self.approver.email = 'approver@example.com'
+        self.approver.save(update_fields=['email'])
+        self.approver.profile.departments.set([self.dept])
+
+        # project_approver isn't part of the notified audience, so their own
+        # per-user guard never flips true and every call re-runs the full scan -
+        # this is what happens when the same non-audience user's login
+        # (e.g. viewing /api/in-app-notifications/) re-triggers the check daily.
+        notify_overdue_assessments(self.project_approver)
+        notify_overdue_assessments(self.project_approver)
+        notify_overdue_assessments(self.project_approver)
+
+        from risk.models import InAppNotification
+        self.assertEqual(
+            InAppNotification.objects.filter(user=self.approver, title='Assessment overdue').count(), 1
+        )
+        self.assertEqual(mock_send_email.call_count, 1)
+
