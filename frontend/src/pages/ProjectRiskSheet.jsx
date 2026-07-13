@@ -1287,7 +1287,7 @@ const ProjectRiskSheet = () => {
                     {riskView === 'viz' ? (
                         <RiskHeatmap risks={risks} />
                     ) : (
-                        <div className="overflow-auto" style={{ height: 'calc(100vh - 240px)' }}>
+                        <div className="overflow-x-auto">
                             <table className="w-full min-w-[1400px] text-[12px] border-collapse">
                                 <thead>
                                     <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
