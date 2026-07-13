@@ -67,6 +67,11 @@ class ProjectSerializer(serializers.ModelSerializer):
     is_assessment_acknowledged = serializers.SerializerMethodField()
     assessment_acknowledged_by_name = serializers.SerializerMethodField()
     has_pending_approvals = serializers.SerializerMethodField()
+    risk_score = serializers.SerializerMethodField()
+
+    def get_risk_score(self, obj):
+        scores = [float(r.risk_score) for r in obj.risk_entries.all()]
+        return round(sum(scores) / len(scores), 1) if scores else None
 
     def get_is_assessment_acknowledged(self, obj):
         return bool(obj.assessment_date) and obj.assessment_ack_for_date == obj.assessment_date

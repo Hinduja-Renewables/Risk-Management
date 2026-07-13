@@ -352,6 +352,18 @@ class InAppNotification(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.title}"
 
+
+class EmailLog(models.Model):
+    """Tracks daily-throttled emails so a notification (e.g. overdue assessment)
+    sends at most once per user per day, independent of how many times the
+    triggering check (e.g. login) runs that day."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_logs')
+    key = models.CharField(max_length=100)
+    sent_date = models.DateField()
+
+    class Meta:
+        unique_together = ('user', 'key', 'sent_date')
+
 class EnterpriseRisk(models.Model):
     s_no = models.FloatField(null=True, blank=True)
     risk_code = models.CharField(max_length=50, blank=True, null=True)

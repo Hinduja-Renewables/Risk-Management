@@ -1054,6 +1054,28 @@ const ProjectRiskSheet = () => {
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-96" /></div>;
     if (!project) return <div className="p-8 text-center text-red-500">Project not found</div>;
 
+    const avgRiskScore = risks.length > 0
+        ? risks.reduce((acc, r) => acc + Number(r.risk_score), 0) / risks.length
+        : null;
+
+    const riskScoreTheme = avgRiskScore === null ? 'blue'
+        : avgRiskScore >= 3.5 ? 'rose'
+        : avgRiskScore >= 2.0 ? 'amber'
+        : 'emerald';
+
+    const riskScoreLabel = avgRiskScore === null ? 'No risks logged yet'
+        : avgRiskScore >= 3.5 ? 'Critical'
+        : avgRiskScore >= 2.8 ? 'High'
+        : avgRiskScore >= 2.0 ? 'Medium'
+        : 'Low';
+
+    const riskMeterTheme = {
+        rose: { fill: 'bg-rose-500', pill: 'bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400' },
+        amber: { fill: 'bg-amber-400', pill: 'bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400' },
+        emerald: { fill: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400' },
+        blue: { fill: 'bg-slate-200 dark:bg-slate-700', pill: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
+    }[riskScoreTheme];
+
     const getRisksByCategory = (catId) => {
         return risks.filter(r => {
             const matchesCategoryGroup = r.sub_risk_details.category === catId;
@@ -1150,19 +1172,36 @@ const ProjectRiskSheet = () => {
                 {/* Project Stats Banner */}
                 {riskAccess === 'all' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <KpiCard 
-                            label="Current Stage" 
-                            value={project.stage || 'Pipeline'} 
-                            sub="Operational Status"
+                        <KpiCard
+                            label="Current Stage"
+                            value={project.stage || 'Pipeline'}
+                            sub={[project.generation_type || project.technology, project.capacity_mw ? `${project.capacity_mw} MW` : null].filter(Boolean).join(' • ')}
                             icon={TrendingUp}
                             theme="blue"
                         />
-                        <KpiCard 
-                            label="Technology" 
-                            value={project.technology || 'Solar'} 
-                            sub="Generation Type"
-                            icon={Plus}
-                            theme="amber"
+                        <KpiCard
+                            label="Risk Score"
+                            value={
+                                <>
+                                    {avgRiskScore !== null ? avgRiskScore.toFixed(1) : '—'}
+                                    <span className="text-[14px] font-semibold text-slate-400 dark:text-slate-500 ml-1">/ 5.0</span>
+                                </>
+                            }
+                            icon={AlertTriangle}
+                            theme={riskScoreTheme}
+                            footer={
+                                <div className="mt-2">
+                                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                        <div
+                                            className={clsx("h-full rounded-full transition-all duration-500", riskMeterTheme.fill)}
+                                            style={{ width: `${avgRiskScore !== null ? Math.min(100, (avgRiskScore / 5) * 100) : 0}%` }}
+                                        />
+                                    </div>
+                                    <span className={clsx("mt-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide", riskMeterTheme.pill)}>
+                                        {riskScoreLabel}
+                                    </span>
+                                </div>
+                            }
                         />
                         <KpiCard
                             label="Assessment Date"
