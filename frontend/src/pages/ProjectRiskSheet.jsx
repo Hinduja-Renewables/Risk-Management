@@ -1054,8 +1054,10 @@ const ProjectRiskSheet = () => {
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-96" /></div>;
     if (!project) return <div className="p-8 text-center text-red-500">Project not found</div>;
 
-    const avgRiskScore = risks.length > 0
-        ? risks.reduce((acc, r) => acc + Number(r.risk_score), 0) / risks.length
+    // Match dashboard: only likelihood > 2 entries count toward the score
+    const scoredRisks = risks.filter(r => Number(r.likelihood) > 2);
+    const avgRiskScore = scoredRisks.length > 0
+        ? scoredRisks.reduce((acc, r) => acc + Number(r.risk_score), 0) / scoredRisks.length
         : null;
 
     const riskScoreTheme = avgRiskScore === null ? 'blue'
