@@ -70,7 +70,8 @@ class ProjectSerializer(serializers.ModelSerializer):
     risk_score = serializers.SerializerMethodField()
 
     def get_risk_score(self, obj):
-        scores = [float(r.risk_score) for r in obj.risk_entries.all()]
+        # Match dashboard: only likelihood > 2 entries count toward the score
+        scores = [float(r.risk_score) for r in obj.risk_entries.all() if r.likelihood > 2]
         return round(sum(scores) / len(scores), 1) if scores else None
 
     def get_is_assessment_acknowledged(self, obj):
