@@ -150,9 +150,12 @@ class AssessmentAcknowledgeTest(APITestCase):
         self.project_approver.profile.save()
 
         self.overdue_date = date.today() - timedelta(days=1)
-        self.project = Project.objects.create(
-            name="P1", code="P1", stage="Pipeline", assessment_date=self.overdue_date
-        )
+        self.project = Project.objects.create(name="P1", code="P1", stage="Pipeline")
+        # Project.save() derives assessment_date from next_review_date, clobbering the
+        # kwarg above on most calendar days; force the overdue date the way production
+        # does (queryset .update() bypasses the recompute).
+        Project.objects.filter(id=self.project.id).update(assessment_date=self.overdue_date)
+        self.project.refresh_from_db()
         self.approver.profile.assigned_projects.add(self.project)
         self.viewer.profile.assigned_projects.add(self.project)
         self.project_approver.profile.assigned_projects.add(self.project)
