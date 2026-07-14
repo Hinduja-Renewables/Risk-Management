@@ -2,9 +2,9 @@ name: CI/CD Pipeline - AWS Branch
 
 on:
   push:
-    branches: [ aws ]
+    branches: [ main ]
   pull_request:
-    branches: [ aws ]
+    branches: [ main ]
 
 jobs:
   test:
@@ -48,7 +48,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    if: github.ref_name == 'aws' && github.event_name == 'push'
+    if: github.ref_name == 'main' && github.event_name == 'push'
     steps:
       - name: Deploy to AWS Server via SSH
         uses: appleboy/ssh-action@v1.2.0
@@ -66,9 +66,10 @@ jobs:
             git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
             
             # 2. Pull code
-            git fetch origin aws
-            git checkout aws
-            git pull origin aws
+            git fetch origin main
+            git checkout main
+            git switch main
+            git pull origin main
             
             # Reset remote URL to SSH so manual pulls use SSH keys without asking for username/password
             git remote set-url origin git@github.com:${{ github.repository }}.git
