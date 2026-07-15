@@ -121,18 +121,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
         import logging
         logger = logging.getLogger(__name__)
         
-        def get_field(field_name, default=''):
-            if not request: return default
-            # Check JSON data first
-            val = request.data.get(field_name) if isinstance(request.data, dict) else None
-            if val is not None: return val
-            # Check POST data
-            return request.POST.get(field_name, default)
-            
-        username = get_field('username', None)
-        email = get_field('email', '')
-        first_name = get_field('first_name', '')
-        last_name = get_field('last_name', '')
+        data = request.data if request else {}
+        username = data.get('username')
+        email = data.get('email', '')
+        first_name = data.get('first_name', '')
+        last_name = data.get('last_name', '')
         
         if not username:
             raise serializers.ValidationError({'username': 'This field is required.'})
@@ -189,22 +182,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         request = self.context.get('request')
         
-        def get_field(field_name, default=None):
-            if not request:
-                return default
-            try:
-                if hasattr(request, 'data') and isinstance(request.data, dict):
-                    return request.data.get(field_name, default)
-            except:
-                pass
-            if hasattr(request, 'POST'):
-                return request.POST.get(field_name, default)
-            return default
-            
+        data = request.data if request else {}
         user = instance.user
-        email = get_field('email')
-        first_name = get_field('first_name')
-        last_name = get_field('last_name')
+        email = data.get('email')
+        first_name = data.get('first_name')
+        last_name = data.get('last_name')
         
         if email is not None: user.email = email
         if first_name is not None: user.first_name = first_name

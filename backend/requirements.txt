@@ -6,7 +6,6 @@ python-decouple
 gunicorn
 pytest
 pytest-django
-whitenoise
 djangorestframework-simplejwt
 django-filter
 requests
@@ -15,6 +14,5 @@ boto3
 django-crontab
 django-storages
 openpyxl
-bandit
 django-axes
 

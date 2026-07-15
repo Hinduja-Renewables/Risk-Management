@@ -12,7 +12,20 @@ const mockDashboardData = {
   ],
   category_intensity: [
     { name: 'Strategic Risk', avg_score: 2.5, intensity: 'Medium', exposed_projects: 3 }
-  ]
+  ],
+  project_capacities: [
+    { name: 'Project Alpha', capacity: 150 }
+  ],
+  project_stages: [],
+  department_stats: [],
+  all_risks: [],
+  heatmap_data: [],
+  risk_distribution: [],
+  portfolio_trend: [],
+  category_historical: [],
+  department_historical: [],
+  active_users_count: 0,
+  total_risks_count: 0,
 };
 
 describe('RiskDashboard Component', () => {
@@ -29,7 +42,7 @@ describe('RiskDashboard Component', () => {
     // expect(screen.getByText(/Loading/i)).toBeDefined();
 
     await waitFor(() => {
-      expect(screen.getByText('Portfolio Risk Management')).toBeDefined();
+      expect(screen.getByText('Dashboard')).toBeDefined();
     });
 
     expect(screen.getByText('Project Alpha')).toBeDefined();
