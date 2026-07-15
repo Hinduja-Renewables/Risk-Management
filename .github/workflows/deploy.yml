@@ -2,9 +2,9 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ UAT ]
   pull_request:
-    branches: [ main ]
+    branches: [ UAT ]
 
 jobs:
   test:
@@ -51,7 +51,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/UAT' && github.event_name == 'push'
     steps:
       - name: Deploy to Server via SSH
         uses: appleboy/ssh-action@v1.0.3
@@ -65,7 +65,7 @@ jobs:
             git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
 
             git clean -fd
-            git pull origin main
+            git pull origin UAT
             docker compose down
             docker compose up --build -d
             docker compose exec -T backend python manage.py migrate
