@@ -269,6 +269,8 @@ class AuditLog(models.Model):
     details = models.TextField()
     timestamp = models.DateTimeField(auto_now_add=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
+    risk_entry = models.ForeignKey('RiskEntry', on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
+    change_request = models.ForeignKey('RiskChangeRequest', on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
 
     class Meta:
         ordering = ['-timestamp']

@@ -155,7 +155,7 @@ def notify_overdue_assessments(user):
         )
 
 
-def create_audit_log(user, action, module, details, request=None):
+def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None):
     ip = None
     if request:
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
@@ -163,13 +163,15 @@ def create_audit_log(user, action, module, details, request=None):
             ip = x_forwarded_for.split(',')[0]
         else:
             ip = request.META.get('REMOTE_ADDR')
-    
+
     AuditLog.objects.create(
         user=user,
         action=action,
         module=module,
         details=details,
-        ip_address=ip
+        ip_address=ip,
+        risk_entry=risk_entry,
+        change_request=change_request,
     )
 
 
@@ -351,9 +353,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         from django.http import HttpResponse
         import tempfile
         import os
-        import re
-        from django.utils import timezone
-        from risk.models import Project, SubRisk, RiskChangeRequest, RiskEntry
+        from risk.models import SubRisk
 
         logs = self.filter_queryset(self.get_queryset())
 
@@ -401,69 +401,22 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             proposed_changes = ""
 
             if log.module == 'Risk':
-                project_code = None
-                sub_risk_name = None
+                risk_entry = log.risk_entry
+                change_req = log.change_request
+                if not risk_entry and change_req:
+                    risk_entry = change_req.risk_entry
 
-                match = re.search(r'(?:project|from)\s+([A-Z0-9\-]+):\s*(.*)', log.details, re.IGNORECASE)
-                if match:
-                    project_code = match.group(1)
-                    sub_risk_name = match.group(2).strip()
-                    if " (updated " in sub_risk_name:
-                        sub_risk_name = sub_risk_name.split(" (updated ")[0].strip()
-                else:
-                    match_for = re.search(r'for\s+([A-Z0-9\-]+)', log.details, re.IGNORECASE)
-                    if match_for:
-                        project_code = match_for.group(1)
-
-                if project_code:
-                    if sub_risk_name:
-                        target_risk = f"[{project_code}] {sub_risk_name}"
-                    else:
-                        target_risk = f"[{project_code}]"
-
-                # Find matching RiskChangeRequest or RiskEntry
-                change_req = None
-                if log.action in ('REQUEST_UPDATE', 'REQUEST_CREATE', 'APPROVE', 'REJECT'):
-                    start_time = log.timestamp - timezone.timedelta(minutes=2)
-                    end_time = log.timestamp + timezone.timedelta(minutes=2)
-                    
-                    qs = RiskChangeRequest.objects.filter(
-                        project__code=project_code,
-                        created_at__range=(start_time, end_time)
-                    )
-                    if log.action in ('APPROVE', 'REJECT'):
-                        qs = RiskChangeRequest.objects.filter(
-                            project__code=project_code,
-                            reviewed_by=log.user,
-                            reviewed_at__range=(start_time, end_time)
-                        )
-                    
-                    if sub_risk_name:
-                        matching_req = None
-                        for req in qs:
-                            if req.risk_entry and req.risk_entry.sub_risk.name == sub_risk_name:
-                                matching_req = req
-                                break
-                            payload = req.payload or {}
-                            sub_risk_id = payload.get('sub_risk') or payload.get('sub_risk_id')
-                            if sub_risk_id:
-                                try:
-                                    sub = SubRisk.objects.get(pk=sub_risk_id)
-                                    if sub.name == sub_risk_name:
-                                        matching_req = req
-                                        break
-                                except:
-                                    pass
-                            if payload.get('sub_risk_name') == sub_risk_name:
-                                matching_req = req
-                                break
-                        
-                        if matching_req:
-                            change_req = matching_req
-                        else:
-                            change_req = qs.first()
-                    else:
-                        change_req = qs.first()
+                if risk_entry:
+                    target_risk = f"[{risk_entry.project.code}] {risk_entry.sub_risk.name}"
+                elif change_req:
+                    sub_risk_name = None
+                    sub_risk_id = (change_req.payload or {}).get('sub_risk') or (change_req.payload or {}).get('sub_risk_id')
+                    if sub_risk_id:
+                        try:
+                            sub_risk_name = SubRisk.objects.get(pk=sub_risk_id).name
+                        except SubRisk.DoesNotExist:
+                            pass
+                    target_risk = f"[{change_req.project.code}]" + (f" {sub_risk_name}" if sub_risk_name else "")
 
                 if change_req:
                     payload = change_req.payload or {}
@@ -542,23 +495,19 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                                 lines.append(f"  {field_name}: {val}")
                     
                     proposed_changes = "\n".join(lines)
-                
-                elif log.action in ('CREATE', 'UPDATE') and sub_risk_name and project_code:
-                    try:
-                        risk_entry = RiskEntry.objects.get(project__code=project_code, sub_risk__name=sub_risk_name)
-                        lines = [
-                            f"Action: Direct {log.action}",
-                            "\nCurrent Values:",
-                            f"  Description: {risk_entry.description}",
-                            f"  Likelihood: {risk_entry.likelihood}",
-                            f"  Impact: {risk_entry.impact}",
-                            f"  Weightage: {risk_entry.weightage}",
-                            f"  Owner: {risk_entry.owner.name if risk_entry.owner else 'None'}",
-                            f"  Mitigation: {risk_entry.mitigation_action}"
-                        ]
-                        proposed_changes = "\n".join(lines)
-                    except Exception:
-                        pass
+
+                elif risk_entry and log.action in ('CREATE', 'UPDATE'):
+                    lines = [
+                        f"Action: Direct {log.action}",
+                        "\nCurrent Values:",
+                        f"  Description: {risk_entry.description}",
+                        f"  Likelihood: {risk_entry.likelihood}",
+                        f"  Impact: {risk_entry.impact}",
+                        f"  Weightage: {risk_entry.weightage}",
+                        f"  Owner: {risk_entry.owner.name if risk_entry.owner else 'None'}",
+                        f"  Mitigation: {risk_entry.mitigation_action}"
+                    ]
+                    proposed_changes = "\n".join(lines)
 
             ts_str = log.timestamp.strftime('%Y-%m-%d %H:%M:%S')
             user_str = log.user.username if log.user else "System"
@@ -1236,7 +1185,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     "REQUEST_CREATE",
                     "Risk",
                     f"Proposed new risk for project {project.code}: {sub_risk_name or payload.get('description', '')}",
-                    self.request
+                    self.request,
+                    change_request=change,
                 )
             except Exception as e:
                 logger.error(f"Failed to log create risk request audit log: {e}")
@@ -1254,10 +1204,11 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     "CREATE",
                     "Risk",
                     f"Created risk in all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
-                    self.request
+                    self.request,
+                    risk_entry=risk,
                 )
             else:
-                create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk)
             try:
                 notify_risk_creation(risk)
             except Exception as e:
@@ -1284,7 +1235,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                         "UPDATE",
                         "Risk",
                         f"Directly updated {', '.join(direct_fields.keys())} for project {risk.project.code}: {risk.sub_risk.name}",
-                        self.request
+                        self.request,
+                        risk_entry=risk,
                     )
 
                 if not raw_data:
@@ -1304,7 +1256,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     change.requested_by = self.request.user
                     change.created_at = timezone.now()
                     change.save()
-                    create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Updated request payload for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                    create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Updated request payload for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk, change_request=change)
                 else:
                     old_data = {
                         'description': risk.description,
@@ -1327,7 +1279,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                         old_payload=old_data,
                         requested_by=self.request.user,
                     )
-                    create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                    create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk, change_request=change)
                     try:
                         notify_field_change_request(change)
                     except Exception as e:
@@ -1380,7 +1332,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     old_payload=old_data,
                     requested_by=self.request.user,
                 )
-                create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                create_audit_log(self.request.user, "REQUEST_UPDATE", "Risk", f"Requested update for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk, change_request=change)
                 try:
                     notify_field_change_request(change)
                 except Exception as e:
@@ -1414,10 +1366,11 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     "UPDATE",
                     "Risk",
                     f"Updated risk across all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
-                    self.request
+                    self.request,
+                    risk_entry=risk,
                 )
             else:
-                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request)
+                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk)
             try:
                 notify_risk_creation(risk)  # Send notification on update as well
             except Exception as e:
@@ -1699,10 +1652,12 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                     "Risk",
                     f"Approved {change.request_type.lower()} request for {change.project.code} across all projects"
                     + (f" (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)" if sync_result else ""),
-                    request
+                    request,
+                    risk_entry=risk,
+                    change_request=change,
                 )
             else:
-                create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request)
+                create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request, risk_entry=risk, change_request=change)
         return Response(self.get_serializer(change).data)
 
     @action(detail=True, methods=['post'])
@@ -1727,7 +1682,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         except Exception as e:
             logger.error(f"Failed to notify requester of rejection: {e}")
 
-        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}. Reason: {reason}", request)
+        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}. Reason: {reason}", request, change_request=change)
         return Response(self.get_serializer(change).data)
 
 class UserViewSet(viewsets.ReadOnlyModelViewSet):
@@ -2009,21 +1964,18 @@ class SetInitialPasswordView(views.APIView):
         if not identifier or not password:
             return Response({"error": "Identifier and password are required"}, status=status.HTTP_400_BAD_REQUEST)
             
-        print(f"Setting password for: {identifier}")
         from django.db.models import Q
         user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
-        
+
         if not user:
             return Response({"error": "No user found with that username or email."}, status=status.HTTP_404_NOT_FOUND)
-            
+
         if user.has_usable_password():
-            print(f"User {user.username} already has a password.")
             return Response({"error": "Password already set. Please login."}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         user.set_password(password)
         user.save()
-        print(f"Password set successfully for {user.username}")
-        
+
         refresh = RefreshToken.for_user(user)
         access_token = str(refresh.access_token)
         refresh_token = str(refresh)

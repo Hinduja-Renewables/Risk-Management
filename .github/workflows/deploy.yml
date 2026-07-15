@@ -16,6 +16,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
 
       - name: Install Backend Dependencies
         run: |
@@ -37,13 +39,14 @@ jobs:
       - name: Install Frontend Dependencies
         run: |
           cd frontend
-          npm install
+          npm ci
 
       - name: Run Frontend Tests
         run: |
           cd frontend
-          # Using --run to prevent vitest from watching in CI
-          npm run test -- --run || echo "No tests found or tests failed, continuing..."
+          # --run prevents vitest from watching in CI; a failure here fails the job
+          # and blocks the deploy job below (deploy needs: test).
+          npm run test -- --run
 
   deploy:
     needs: test
