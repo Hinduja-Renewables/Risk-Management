@@ -1,13 +1,139 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import XLSX from 'xlsx-js-style';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
+
+const EXCEL_BORDER = { style: 'thin', color: { rgb: 'D9DEE5' } };
+const EXCEL_BORDERS = { top: EXCEL_BORDER, bottom: EXCEL_BORDER, left: EXCEL_BORDER, right: EXCEL_BORDER };
+
+const downloadExcel = (rows, filename, { sheetName = 'Sheet1', headerColor = '1e293b' } = {}) => {
+    if (!rows || rows.length === 0) return;
+    const headers = Object.keys(rows[0]);
+    const ws = XLSX.utils.json_to_sheet(rows);
+
+    headers.forEach((_, c) => {
+        const ref = XLSX.utils.encode_cell({ r: 0, c });
+        ws[ref].s = {
+            font: { bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: headerColor } },
+            alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
+            border: EXCEL_BORDERS
+        };
+    });
+    for (let r = 1; r <= rows.length; r++) {
+        headers.forEach((_, c) => {
+            const ref = XLSX.utils.encode_cell({ r, c });
+            if (!ws[ref]) return;
+            ws[ref].s = {
+                border: EXCEL_BORDERS,
+                alignment: { vertical: 'center' },
+                fill: r % 2 === 0 ? { fgColor: { rgb: 'F8FAFC' } } : undefined
+            };
+        });
+    }
+
+    ws['!cols'] = headers.map(h => ({
+        wch: Math.min(Math.max(h.length, ...rows.map(row => String(row[h] ?? '').length)) + 2, 45)
+    }));
+    ws['!rows'] = [{ hpt: 22 }];
+    ws['!autofilter'] = { ref: ws['!ref'] };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+};
+
+const HEATMAP_CELL_STYLE = (avgScore, count) => {
+    if (count === 0) return { fill: 'F8FAFC', font: '94A3B8' };
+    if (avgScore >= 3.5) return { fill: 'DC2626', font: 'FFFFFF' };
+    if (avgScore >= 2.8) return { fill: 'F97316', font: 'FFFFFF' };
+    if (avgScore >= 2.0) return { fill: 'F59E0B', font: 'FFFFFF' };
+    return { fill: '10B981', font: 'FFFFFF' };
+};
+
+const downloadHeatmapExcel = (heatmapData, filename = 'Likelihood_Impact_Heatmap') => {
+    const likelihoods = [5, 4, 3, 2, 1];
+    const impacts = [1, 2, 3, 4, 5];
+    const findCell = (l, i) => heatmapData.find(d => d.likelihood === l && d.impact === i)
+        || { likelihood: l, impact: i, count: 0, avg_score: (l * i) / 5, avg_weight: 1.0 };
+
+    const aoa = [
+        ['Likelihood \\ Impact', ...impacts.map(i => `Impact ${i}`)],
+        ...likelihoods.map(l => [
+            `Likelihood ${l}`,
+            ...impacts.map(i => {
+                const cell = findCell(l, i);
+                const risks = cell.count === 0 ? '0 risks' : `${cell.count} risk${cell.count === 1 ? '' : 's'}`;
+                return `${cell.avg_score.toFixed(1)}  |  ${risks}  |  wt ${cell.avg_weight.toFixed(2)}`;
+            })
+        ])
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    impacts.forEach((_, cIdx) => {
+        const ref = XLSX.utils.encode_cell({ r: 0, c: cIdx + 1 });
+        ws[ref].s = {
+            font: { bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: '1e293b' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: EXCEL_BORDERS
+        };
+    });
+    ws[XLSX.utils.encode_cell({ r: 0, c: 0 })].s = {
+        font: { bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '1e293b' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: EXCEL_BORDERS
+    };
+
+    likelihoods.forEach((l, rIdx) => {
+        const r = rIdx + 1;
+        ws[XLSX.utils.encode_cell({ r, c: 0 })].s = {
+            font: { bold: true },
+            fill: { fgColor: { rgb: 'F1F5F9' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: EXCEL_BORDERS
+        };
+        impacts.forEach((i, cIdx) => {
+            const c = cIdx + 1;
+            const cell = findCell(l, i);
+            const { fill, font } = HEATMAP_CELL_STYLE(cell.avg_score, cell.count);
+            const ref = XLSX.utils.encode_cell({ r, c });
+            ws[ref].s = {
+                font: { bold: true, color: { rgb: font } },
+                fill: { fgColor: { rgb: fill } },
+                alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+                border: EXCEL_BORDERS
+            };
+        });
+    });
+
+    ws['!cols'] = [{ wch: 18 }, ...impacts.map(() => ({ wch: 20 }))];
+    ws['!rows'] = aoa.map(() => ({ hpt: 30 }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Heatmap');
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+};
+
+const DownloadButton = ({ onClick, title = 'Download Excel' }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm transition-all shrink-0"
+    >
+        <Download size={14} strokeWidth={2.5} />
+    </button>
+);
 
 const ViewToggle = ({ view, onChange, showTrend = false }) => {
     return (
@@ -1488,6 +1614,21 @@ const RiskDashboard = () => {
                                 View all <ArrowRight size={14} />
                             </Link>
                             <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} />
+                            <DownloadButton title="Download Portfolio Risk Concentration (Excel)" onClick={() => downloadExcel(
+                                data.portfolio_summary.map(p => ({
+                                    'Project Name': p.name,
+                                    'Code': p.code,
+                                    'Stage': p.stage,
+                                    'Technology': p.technology,
+                                    'Critical': p.critical_count,
+                                    'High': p.high_count,
+                                    'Medium': p.med_count,
+                                    'Avg Score': p.avg_score,
+                                    'Trend': p.trend
+                                })),
+                                'Portfolio_Risk_Concentration',
+                                { sheetName: 'Portfolio', headerColor: '10b981' }
+                            )} />
                         </div>
                     }
                 >
@@ -1510,6 +1651,20 @@ const RiskDashboard = () => {
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>
                         </div>
                     }
+                    rightNode={
+                        <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
+                            data.all_risks.map(r => ({
+                                'Risk Name': r.risk_name,
+                                'Project Name': r.project_name,
+                                'Project Code': r.project_code,
+                                'Criticality': r.rating,
+                                'Score': r.score,
+                                'Department': r.department_name
+                            })),
+                            'System_Wide_Risk_Profile',
+                            { sheetName: 'Risk Profile', headerColor: 'f59e0b' }
+                        )} />
+                    }
                 >
                     <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
                 </SectionCard>
@@ -1523,6 +1678,9 @@ const RiskDashboard = () => {
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
                         </div>
+                    }
+                    rightNode={
+                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
                     }
                 >
                     <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
@@ -1538,7 +1696,21 @@ const RiskDashboard = () => {
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Intensity Map</h3>
                         </div>
                     }
-                    rightNode={<ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />
+                            <DownloadButton title="Download Category Intensity Map (Excel)" onClick={() => downloadExcel(
+                                data.category_intensity.map(c => ({
+                                    'Taxonomy Category': c.name,
+                                    'Exposed Projects': c.exposed_projects,
+                                    'Intensity Level': c.intensity,
+                                    'Avg Score': c.avg_score
+                                })),
+                                'Category_Intensity_Map',
+                                { sheetName: 'Category Intensity', headerColor: '3b82f6' }
+                            )} />
+                        </div>
+                    }
                 >
                     {categoryView === 'graph' ? (
                         <CategoryIntensityChart data={data.category_intensity} />
@@ -1560,7 +1732,30 @@ const RiskDashboard = () => {
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department Historical Performance</h3>
                         </div>
                     }
-                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />
+                            <DownloadButton title="Download Department Historical Performance (Excel)" onClick={() => {
+                                const months = data.department_historical.map(p => p.month);
+                                const depts = Array.from(new Set(
+                                    data.department_historical.flatMap(p => Object.keys(p).filter(k => k !== 'month'))
+                                )).sort();
+                                const rows = depts.map(dept => {
+                                    const stat = data.department_stats?.find(s => s.department === dept);
+                                    const row = {
+                                        'Department': dept,
+                                        'Exposed Projects': stat ? stat.exposed_projects : 0
+                                    };
+                                    months.forEach(m => {
+                                        const point = data.department_historical.find(p => p.month === m);
+                                        row[m] = point ? point[dept] : 0;
+                                    });
+                                    return row;
+                                });
+                                downloadExcel(rows, 'Department_Historical_Performance', { sheetName: 'Department Historical', headerColor: '6366f1' });
+                            }} />
+                        </div>
+                    }
                 >
                     {deptView === 'graph' ? (
                         <DeptHistoricalChart data={data.department_historical} />
