@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
@@ -10,10 +10,117 @@ import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
 
-const downloadExcel = (rows, filename, sheetName = 'Sheet1') => {
+const EXCEL_BORDER = { style: 'thin', color: { rgb: 'D9DEE5' } };
+const EXCEL_BORDERS = { top: EXCEL_BORDER, bottom: EXCEL_BORDER, left: EXCEL_BORDER, right: EXCEL_BORDER };
+
+const downloadExcel = (rows, filename, { sheetName = 'Sheet1', headerColor = '1e293b' } = {}) => {
+    if (!rows || rows.length === 0) return;
+    const headers = Object.keys(rows[0]);
     const ws = XLSX.utils.json_to_sheet(rows);
+
+    headers.forEach((_, c) => {
+        const ref = XLSX.utils.encode_cell({ r: 0, c });
+        ws[ref].s = {
+            font: { bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: headerColor } },
+            alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
+            border: EXCEL_BORDERS
+        };
+    });
+    for (let r = 1; r <= rows.length; r++) {
+        headers.forEach((_, c) => {
+            const ref = XLSX.utils.encode_cell({ r, c });
+            if (!ws[ref]) return;
+            ws[ref].s = {
+                border: EXCEL_BORDERS,
+                alignment: { vertical: 'center' },
+                fill: r % 2 === 0 ? { fgColor: { rgb: 'F8FAFC' } } : undefined
+            };
+        });
+    }
+
+    ws['!cols'] = headers.map(h => ({
+        wch: Math.min(Math.max(h.length, ...rows.map(row => String(row[h] ?? '').length)) + 2, 45)
+    }));
+    ws['!rows'] = [{ hpt: 22 }];
+    ws['!autofilter'] = { ref: ws['!ref'] };
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+};
+
+const HEATMAP_CELL_STYLE = (avgScore, count) => {
+    if (count === 0) return { fill: 'F8FAFC', font: '94A3B8' };
+    if (avgScore >= 3.5) return { fill: 'DC2626', font: 'FFFFFF' };
+    if (avgScore >= 2.8) return { fill: 'F97316', font: 'FFFFFF' };
+    if (avgScore >= 2.0) return { fill: 'F59E0B', font: 'FFFFFF' };
+    return { fill: '10B981', font: 'FFFFFF' };
+};
+
+const downloadHeatmapExcel = (heatmapData, filename = 'Likelihood_Impact_Heatmap') => {
+    const likelihoods = [5, 4, 3, 2, 1];
+    const impacts = [1, 2, 3, 4, 5];
+    const findCell = (l, i) => heatmapData.find(d => d.likelihood === l && d.impact === i)
+        || { likelihood: l, impact: i, count: 0, avg_score: (l * i) / 5, avg_weight: 1.0 };
+
+    const aoa = [
+        ['Likelihood \\ Impact', ...impacts.map(i => `Impact ${i}`)],
+        ...likelihoods.map(l => [
+            `Likelihood ${l}`,
+            ...impacts.map(i => {
+                const cell = findCell(l, i);
+                const risks = cell.count === 0 ? '0 risks' : `${cell.count} risk${cell.count === 1 ? '' : 's'}`;
+                return `${cell.avg_score.toFixed(1)}  |  ${risks}  |  wt ${cell.avg_weight.toFixed(2)}`;
+            })
+        ])
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    impacts.forEach((_, cIdx) => {
+        const ref = XLSX.utils.encode_cell({ r: 0, c: cIdx + 1 });
+        ws[ref].s = {
+            font: { bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: '1e293b' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: EXCEL_BORDERS
+        };
+    });
+    ws[XLSX.utils.encode_cell({ r: 0, c: 0 })].s = {
+        font: { bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '1e293b' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: EXCEL_BORDERS
+    };
+
+    likelihoods.forEach((l, rIdx) => {
+        const r = rIdx + 1;
+        ws[XLSX.utils.encode_cell({ r, c: 0 })].s = {
+            font: { bold: true },
+            fill: { fgColor: { rgb: 'F1F5F9' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: EXCEL_BORDERS
+        };
+        impacts.forEach((i, cIdx) => {
+            const c = cIdx + 1;
+            const cell = findCell(l, i);
+            const { fill, font } = HEATMAP_CELL_STYLE(cell.avg_score, cell.count);
+            const ref = XLSX.utils.encode_cell({ r, c });
+            ws[ref].s = {
+                font: { bold: true, color: { rgb: font } },
+                fill: { fgColor: { rgb: fill } },
+                alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+                border: EXCEL_BORDERS
+            };
+        });
+    });
+
+    ws['!cols'] = [{ wch: 18 }, ...impacts.map(() => ({ wch: 20 }))];
+    ws['!rows'] = aoa.map(() => ({ hpt: 30 }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Heatmap');
     XLSX.writeFile(wb, `${filename}.xlsx`);
 };
 
@@ -1519,7 +1626,8 @@ const RiskDashboard = () => {
                                     'Avg Score': p.avg_score,
                                     'Trend': p.trend
                                 })),
-                                'Portfolio_Risk_Concentration'
+                                'Portfolio_Risk_Concentration',
+                                { sheetName: 'Portfolio', headerColor: '10b981' }
                             )} />
                         </div>
                     }
@@ -1553,7 +1661,8 @@ const RiskDashboard = () => {
                                 'Score': r.score,
                                 'Department': r.department_name
                             })),
-                            'System_Wide_Risk_Profile'
+                            'System_Wide_Risk_Profile',
+                            { sheetName: 'Risk Profile', headerColor: 'f59e0b' }
                         )} />
                     }
                 >
@@ -1571,16 +1680,7 @@ const RiskDashboard = () => {
                         </div>
                     }
                     rightNode={
-                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadExcel(
-                            data.heatmap_data.map(h => ({
-                                'Likelihood': h.likelihood,
-                                'Impact': h.impact,
-                                'Risk Count': h.count,
-                                'Avg Score': h.avg_score,
-                                'Avg Weight': h.avg_weight
-                            })),
-                            'Likelihood_Impact_Heatmap'
-                        )} />
+                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
                     }
                 >
                     <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
@@ -1606,7 +1706,8 @@ const RiskDashboard = () => {
                                     'Intensity Level': c.intensity,
                                     'Avg Score': c.avg_score
                                 })),
-                                'Category_Intensity_Map'
+                                'Category_Intensity_Map',
+                                { sheetName: 'Category Intensity', headerColor: '3b82f6' }
                             )} />
                         </div>
                     }
@@ -1651,7 +1752,7 @@ const RiskDashboard = () => {
                                     });
                                     return row;
                                 });
-                                downloadExcel(rows, 'Department_Historical_Performance');
+                                downloadExcel(rows, 'Department_Historical_Performance', { sheetName: 'Department Historical', headerColor: '6366f1' });
                             }} />
                         </div>
                     }
