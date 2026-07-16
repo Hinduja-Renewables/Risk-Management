@@ -1,13 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
+import * as XLSX from 'xlsx';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
+
+const downloadExcel = (rows, filename, sheetName = 'Sheet1') => {
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+};
+
+const DownloadButton = ({ onClick, title = 'Download Excel' }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm transition-all shrink-0"
+    >
+        <Download size={14} strokeWidth={2.5} />
+    </button>
+);
 
 const ViewToggle = ({ view, onChange, showTrend = false }) => {
     return (
@@ -1488,6 +1507,20 @@ const RiskDashboard = () => {
                                 View all <ArrowRight size={14} />
                             </Link>
                             <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} />
+                            <DownloadButton title="Download Portfolio Risk Concentration (Excel)" onClick={() => downloadExcel(
+                                data.portfolio_summary.map(p => ({
+                                    'Project Name': p.name,
+                                    'Code': p.code,
+                                    'Stage': p.stage,
+                                    'Technology': p.technology,
+                                    'Critical': p.critical_count,
+                                    'High': p.high_count,
+                                    'Medium': p.med_count,
+                                    'Avg Score': p.avg_score,
+                                    'Trend': p.trend
+                                })),
+                                'Portfolio_Risk_Concentration'
+                            )} />
                         </div>
                     }
                 >
@@ -1510,6 +1543,19 @@ const RiskDashboard = () => {
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>
                         </div>
                     }
+                    rightNode={
+                        <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
+                            data.all_risks.map(r => ({
+                                'Risk Name': r.risk_name,
+                                'Project Name': r.project_name,
+                                'Project Code': r.project_code,
+                                'Criticality': r.rating,
+                                'Score': r.score,
+                                'Department': r.department_name
+                            })),
+                            'System_Wide_Risk_Profile'
+                        )} />
+                    }
                 >
                     <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
                 </SectionCard>
@@ -1523,6 +1569,18 @@ const RiskDashboard = () => {
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
                         </div>
+                    }
+                    rightNode={
+                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadExcel(
+                            data.heatmap_data.map(h => ({
+                                'Likelihood': h.likelihood,
+                                'Impact': h.impact,
+                                'Risk Count': h.count,
+                                'Avg Score': h.avg_score,
+                                'Avg Weight': h.avg_weight
+                            })),
+                            'Likelihood_Impact_Heatmap'
+                        )} />
                     }
                 >
                     <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
@@ -1538,7 +1596,20 @@ const RiskDashboard = () => {
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Intensity Map</h3>
                         </div>
                     }
-                    rightNode={<ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />
+                            <DownloadButton title="Download Category Intensity Map (Excel)" onClick={() => downloadExcel(
+                                data.category_intensity.map(c => ({
+                                    'Taxonomy Category': c.name,
+                                    'Exposed Projects': c.exposed_projects,
+                                    'Intensity Level': c.intensity,
+                                    'Avg Score': c.avg_score
+                                })),
+                                'Category_Intensity_Map'
+                            )} />
+                        </div>
+                    }
                 >
                     {categoryView === 'graph' ? (
                         <CategoryIntensityChart data={data.category_intensity} />
@@ -1560,7 +1631,30 @@ const RiskDashboard = () => {
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department Historical Performance</h3>
                         </div>
                     }
-                    rightNode={<ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />
+                            <DownloadButton title="Download Department Historical Performance (Excel)" onClick={() => {
+                                const months = data.department_historical.map(p => p.month);
+                                const depts = Array.from(new Set(
+                                    data.department_historical.flatMap(p => Object.keys(p).filter(k => k !== 'month'))
+                                )).sort();
+                                const rows = depts.map(dept => {
+                                    const stat = data.department_stats?.find(s => s.department === dept);
+                                    const row = {
+                                        'Department': dept,
+                                        'Exposed Projects': stat ? stat.exposed_projects : 0
+                                    };
+                                    months.forEach(m => {
+                                        const point = data.department_historical.find(p => p.month === m);
+                                        row[m] = point ? point[dept] : 0;
+                                    });
+                                    return row;
+                                });
+                                downloadExcel(rows, 'Department_Historical_Performance');
+                            }} />
+                        </div>
+                    }
                 >
                     {deptView === 'graph' ? (
                         <DeptHistoricalChart data={data.department_historical} />
