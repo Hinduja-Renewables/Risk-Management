@@ -2305,7 +2305,10 @@ class DashboardViewSet(viewsets.ViewSet):
                 'risk_name': entry.sub_risk.name,
                 'rating': rating,
                 'score': round(score, 1),
-                'department_name': entry.owner.name if entry.owner else 'Unassigned'
+                'department_name': entry.owner.name if entry.owner else 'Unassigned',
+                'justification': entry.justification,
+                'existing_control': entry.existing_control,
+                'mitigation_action': entry.mitigation_action
             })
 
         # Portfolio Trend Data
