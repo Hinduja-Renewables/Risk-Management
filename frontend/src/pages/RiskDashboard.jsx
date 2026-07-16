@@ -13,7 +13,7 @@ import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine
 const EXCEL_BORDER = { style: 'thin', color: { rgb: 'D9DEE5' } };
 const EXCEL_BORDERS = { top: EXCEL_BORDER, bottom: EXCEL_BORDER, left: EXCEL_BORDER, right: EXCEL_BORDER };
 
-const downloadExcel = (rows, filename, { sheetName = 'Sheet1', headerColor = '1e293b' } = {}) => {
+const downloadExcel = (rows, filename, { sheetName = 'Sheet1', headerColor = '1e293b', wrapColumns = [] } = {}) => {
     if (!rows || rows.length === 0) return;
     const headers = Object.keys(rows[0]);
     const ws = XLSX.utils.json_to_sheet(rows);
@@ -28,21 +28,21 @@ const downloadExcel = (rows, filename, { sheetName = 'Sheet1', headerColor = '1e
         };
     });
     for (let r = 1; r <= rows.length; r++) {
-        headers.forEach((_, c) => {
+        headers.forEach((h, c) => {
             const ref = XLSX.utils.encode_cell({ r, c });
             if (!ws[ref]) return;
             ws[ref].s = {
                 border: EXCEL_BORDERS,
-                alignment: { vertical: 'center' },
+                alignment: { vertical: 'center', wrapText: wrapColumns.includes(h) },
                 fill: r % 2 === 0 ? { fgColor: { rgb: 'F8FAFC' } } : undefined
             };
         });
     }
 
     ws['!cols'] = headers.map(h => ({
-        wch: Math.min(Math.max(h.length, ...rows.map(row => String(row[h] ?? '').length)) + 2, 45)
+        wch: wrapColumns.includes(h) ? 50 : Math.min(Math.max(h.length, ...rows.map(row => String(row[h] ?? '').length)) + 2, 45)
     }));
-    ws['!rows'] = [{ hpt: 22 }];
+    ws['!rows'] = [{ hpt: 22 }, ...(wrapColumns.length ? rows.map(() => ({ hpt: 90 })) : [])];
     ws['!autofilter'] = { ref: ws['!ref'] };
 
     const wb = XLSX.utils.book_new();
@@ -1659,10 +1659,13 @@ const RiskDashboard = () => {
                                 'Project Code': r.project_code,
                                 'Criticality': r.rating,
                                 'Score': r.score,
-                                'Department': r.department_name
+                                'Department': r.department_name,
+                                'Justification': r.justification || '-',
+                                'Existing Controls': r.existing_control || '-',
+                                'Mitigation Action': r.mitigation_action || '-'
                             })),
                             'System_Wide_Risk_Profile',
-                            { sheetName: 'Risk Profile', headerColor: 'f59e0b' }
+                            { sheetName: 'Risk Profile', headerColor: 'f59e0b', wrapColumns: ['Justification', 'Existing Controls', 'Mitigation Action'] }
                         )} />
                     }
                 >
