@@ -5,10 +5,11 @@ import XLSX from 'xlsx-js-style';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download } from 'lucide-react';
+import DataTable from '../components/common/DataTable';
+import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download, Clock, Award } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie } from 'recharts';
+import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie, Treemap } from 'recharts';
 
 const EXCEL_BORDER = { style: 'thin', color: { rgb: 'D9DEE5' } };
 const EXCEL_BORDERS = { top: EXCEL_BORDER, bottom: EXCEL_BORDER, left: EXCEL_BORDER, right: EXCEL_BORDER };
@@ -243,120 +244,74 @@ const PortfolioStackedBar = ({ data }) => {
     );
 };
 
-const SortableTh = ({ label, sortKey, sortConfig, onSort, className }) => (
-    <th
-        className={clsx("py-3 px-4 bg-white dark:bg-slate-900 cursor-pointer select-none hover:text-blue-600 dark:hover:text-blue-400 transition-colors", className)}
-        onClick={() => onSort(sortKey)}
-    >
-        <div className={clsx("flex items-center gap-1", (className || '').includes('text-center') && "justify-center", (className || '').includes('text-right') && "justify-end")}>
-            <span>{label}</span>
-            {sortConfig.key === sortKey && (
-                sortConfig.direction === 'asc' ? <ChevronUp size={11} /> : <ChevronDown size={11} />
-            )}
-        </div>
-    </th>
+const TREND_BADGE = {
+    down: <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold"><TrendingDown size={12} strokeWidth={3} />Decreasing</span>,
+    up: <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 text-[11px] font-bold"><TrendingUp size={12} strokeWidth={3} />Increasing</span>,
+    stable: <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold"><Minus size={12} strokeWidth={3} />No Change</span>,
+};
+
+const scoreBadgeClass = (score) => clsx(
+    "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[38px]",
+    score >= 3.5 ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+        score >= 2.8 ? "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400" :
+            score >= 2.0 ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
+                "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
 );
 
 const PortfolioTable = ({ data }) => {
-    const [sortConfig, setSortConfig] = useState({ key: 'avg_score', direction: 'desc' });
-
     if (!data || data.length === 0) return null;
 
-    const handleSort = (key) => {
-        setSortConfig(prev => {
-            if (prev.key !== key) return { key, direction: 'desc' };
-            if (prev.direction === 'desc') return { key, direction: 'asc' };
-            return { key: null, direction: 'desc' };
-        });
-    };
-
-    const sortedData = [...data].sort((a, b) => {
-        if (!sortConfig.key) return 0;
-        const aValue = a[sortConfig.key];
-        const bValue = b[sortConfig.key];
-        if (typeof aValue === 'string') {
-            return sortConfig.direction === 'asc'
-                ? aValue.localeCompare(bValue)
-                : bValue.localeCompare(aValue);
-        }
-        return sortConfig.direction === 'asc' ? aValue - bValue : bValue - aValue;
-    });
+    const columns = [
+        {
+            key: 'name',
+            label: 'Project Name',
+            render: (val, proj) => (
+                <Link to={`/projects/${proj.id}/risks`} title={val} className="block max-w-[200px] truncate font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                    {val}
+                </Link>
+            ),
+        },
+        {
+            key: 'trend',
+            label: 'Trend',
+            filterType: 'select',
+            filterOptions: [{ value: 'down', label: 'Decreasing' }, { value: 'up', label: 'Increasing' }, { value: 'stable', label: 'No Change' }],
+            render: (val) => <div className="inline-flex items-center justify-center">{TREND_BADGE[val] || TREND_BADGE.stable}</div>,
+        },
+        {
+            key: 'stage',
+            label: 'Stage',
+            filterType: 'select',
+            filterOptions: ['Pipeline', 'Under Construction', 'Operational'],
+            render: (val) => <span className="text-slate-600 dark:text-slate-400">{val}</span>,
+        },
+        {
+            key: 'technology',
+            label: 'Technology',
+            render: (val) => (
+                val && val.toLowerCase().includes('hybrid') ? (
+                    <div className="flex flex-col leading-tight">
+                        <span className="font-semibold text-slate-850 dark:text-slate-200">Hybrid</span>
+                        <span className="text-[9px] text-slate-400 font-semibold">Solar + Wind</span>
+                    </div>
+                ) : (
+                    <span className="text-slate-600 dark:text-slate-400">{val || '-'}</span>
+                )
+            ),
+        },
+        { key: 'critical_count', label: 'Critical', render: (val) => <span className="font-bold text-rose-600">{val}</span> },
+        { key: 'high_count', label: 'High', render: (val) => <span className="font-bold text-orange-500">{val}</span> },
+        { key: 'med_count', label: 'Medium', render: (val) => <span className="font-bold text-amber-500">{val}</span> },
+        {
+            key: 'avg_score',
+            label: 'Avg Score',
+            render: (val) => <span className={scoreBadgeClass(val)}>{val.toFixed(1)}</span>,
+        },
+    ];
 
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
-            <table className="w-full text-left border-collapse">
-                <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <SortableTh label="Project Name" sortKey="name" sortConfig={sortConfig} onSort={handleSort} />
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
-                        <SortableTh label="Stage" sortKey="stage" sortConfig={sortConfig} onSort={handleSort} className="text-center" />
-                        <SortableTh label="Technology" sortKey="technology" sortConfig={sortConfig} onSort={handleSort} className="text-center" />
-                        <SortableTh label="Critical" sortKey="critical_count" sortConfig={sortConfig} onSort={handleSort} className="text-center text-rose-500" />
-                        <SortableTh label="High" sortKey="high_count" sortConfig={sortConfig} onSort={handleSort} className="text-center text-orange-500" />
-                        <SortableTh label="Medium" sortKey="med_count" sortConfig={sortConfig} onSort={handleSort} className="text-center text-amber-500" />
-                        <SortableTh label="Avg Score" sortKey="avg_score" sortConfig={sortConfig} onSort={handleSort} className="text-right" />
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {sortedData.map((proj) => (
-                        <tr key={proj.id} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                            <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300 max-w-[200px] truncate" title={proj.name}>
-                                <Link
-                                    to={`/projects/${proj.id}/risks`}
-                                    className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                                >
-                                    {proj.name}
-                                </Link>
-                            </td>
-                            <td className="py-3 px-4 text-center">
-                                <div className="inline-flex items-center justify-center">
-                                    {proj.trend === 'down' ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
-                                            <TrendingDown size={12} strokeWidth={3} />
-                                            Decreasing
-                                        </span>
-                                    ) : proj.trend === 'up' ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 text-[11px] font-bold">
-                                            <TrendingUp size={12} strokeWidth={3} />
-                                            Increasing
-                                        </span>
-                                    ) : (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
-                                            <Minus size={12} strokeWidth={3} />
-                                            No Change
-                                        </span>
-                                    )}
-                                </div>
-                            </td>
-                            <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{proj.stage}</td>
-                            <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">
-                                {proj.technology && proj.technology.toLowerCase().includes('hybrid') ? (
-                                    <div className="flex flex-col items-center justify-center leading-tight">
-                                        <span className="font-semibold text-slate-850 dark:text-slate-200">Hybrid</span>
-                                        <span className="text-[9px] text-slate-400 font-semibold">Solar + Wind</span>
-                                    </div>
-                                ) : (
-                                    proj.technology || '-'
-                                )}
-                            </td>
-                            <td className="py-3 px-4 text-center font-bold text-rose-600">{proj.critical_count}</td>
-                            <td className="py-3 px-4 text-center font-bold text-orange-500">{proj.high_count}</td>
-                            <td className="py-3 px-4 text-center font-bold text-amber-500">{proj.med_count}</td>
-                            <td className="py-3 px-4 text-right">
-                                <span className={clsx(
-                                    "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[38px]",
-                                    proj.avg_score >= 3.5 ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
-                                        proj.avg_score >= 2.8 ? "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400" :
-                                            proj.avg_score >= 2.0 ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
-                                                "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
-                                )}>
-                                    {proj.avg_score.toFixed(1)}
-                                </span>
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+        <div className="w-full" style={{ height: '450px' }}>
+            <DataTable columns={columns} rows={data} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
 };
@@ -609,49 +564,147 @@ const CategoryIntensityChart = ({ data }) => {
     );
 };
 
+const AgingRisksChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+    const chartData = data.map(r => ({ name: r.risk_name, code: r.project_code, Days: r.aging_days })).slice(0, 10).reverse();
+
+    return (
+        <div className="flex-1 min-h-[400px] w-full px-2 py-4">
+            <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 40, left: 20, bottom: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <XAxis type="number" hide />
+                    <YAxis
+                        dataKey="name"
+                        type="category"
+                        tick={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={140}
+                    />
+                    <Tooltip
+                        formatter={(v, n, p) => [`${v} days`, p.payload.code]}
+                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                    />
+                    <Bar dataKey="Days" fill="#f59e0b" radius={[0, 6, 6, 0]} maxBarSize={22}>
+                        <LabelList dataKey="Days" position="right" offset={8} formatter={(v) => `${v}d`} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
+                    </Bar>
+                </BarChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
+const ScoreDeltaChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+    const chartData = data.map(r => ({ name: r.risk_name, code: r.project_code, 'Delta': r.delta })).slice(0, 10).reverse();
+
+    return (
+        <div className="flex-1 min-h-[400px] w-full px-2 py-4">
+            <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 40, left: 20, bottom: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <XAxis type="number" hide />
+                    <YAxis
+                        dataKey="name"
+                        type="category"
+                        tick={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={140}
+                    />
+                    <Tooltip
+                        formatter={(v, n, p) => [(v > 0 ? '+' : '') + v.toFixed(1), p.payload.code]}
+                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                    />
+                    <ReferenceLine x={0} stroke="#cbd5e1" />
+                    <Bar dataKey="Delta" radius={[0, 6, 6, 0]} maxBarSize={22}>
+                        <LabelList dataKey="Delta" position="right" offset={8} formatter={(v) => (v > 0 ? '+' : '') + v.toFixed(1)} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
+                        {chartData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.Delta > 0 ? '#ef4444' : '#10b981'} />
+                        ))}
+                    </Bar>
+                </BarChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
+const scoreSeverityColor = (val) => (
+    val >= 3.5 ? '#ef4444' : val >= 2.8 ? '#f97316' : val >= 2.0 ? '#eab308' : '#10b981'
+);
+
+const HighestEverTreemapCell = (props) => {
+    const { x, y, width, height, name, score } = props;
+    if (!width || !height || width <= 0 || height <= 0 || score === undefined) return null;
+    const showLabel = width > 55 && height > 34;
+    return (
+        <g>
+            <rect x={x} y={y} width={width} height={height} style={{ fill: scoreSeverityColor(score), stroke: '#fff', strokeWidth: 2 }} />
+            {showLabel && (
+                <>
+                    <text x={x + 8} y={y + 20} fill="#fff" fontSize={13} fontWeight={800}>{score.toFixed(1)}</text>
+                    <text x={x + 8} y={y + 34} fill="#fff" fillOpacity={0.9} fontSize={9} fontWeight={600}>
+                        {name && name.length > (width / 6) ? `${name.slice(0, Math.max(6, Math.floor(width / 6)))}…` : name}
+                    </text>
+                </>
+            )}
+        </g>
+    );
+};
+
+const HighestEverChart = ({ data }) => {
+    if (!data || data.length === 0) return null;
+    const chartData = data.slice(0, 10).map(r => ({ name: r.risk_name, code: r.project_code, score: r.score, size: Math.max(r.score, 0.1) }));
+
+    return (
+        <div className="flex-1 min-h-[400px] w-full px-2 py-4">
+            <ResponsiveContainer width="100%" height="100%">
+                <Treemap data={chartData} dataKey="size" stroke="#fff" content={<HighestEverTreemapCell />}>
+                    <Tooltip
+                        formatter={(_v, _n, p) => [p.payload.score?.toFixed(1) ?? '-', p.payload.code]}
+                        labelFormatter={(_l, p) => p?.[0]?.payload?.name}
+                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                    />
+                </Treemap>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
 const CategoryIntensityTable = ({ data }) => {
     if (!data || data.length === 0) return null;
 
+    const columns = [
+        { key: 'name', label: 'Taxonomy Category', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        { key: 'exposed_projects', label: 'Exposed Projects', render: (val) => <span className="text-slate-600 dark:text-slate-400 font-bold">{val}</span> },
+        {
+            key: 'intensity',
+            label: 'Intensity Level',
+            filterType: 'select',
+            filterOptions: ['Critical', 'High', 'Medium', 'Low'],
+            render: (val) => (
+                <span className={clsx(
+                    "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[70px]",
+                    val === 'Critical' ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
+                        val === 'High' ? "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400" :
+                            val === 'Medium' ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
+                                "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
+                )}>
+                    {val}
+                </span>
+            ),
+        },
+        {
+            key: 'avg_score',
+            label: 'Avg Score',
+            render: (val) => <span className="font-black text-slate-800 dark:text-slate-200">{val.toFixed(1)}</span>,
+        },
+    ];
+
     return (
-        <div className="w-full" style={{ height: '450px', maxHeight: '450px', overflowY: 'scroll' }}>
-            <table className="w-full text-left border-collapse table-fixed">
-                <colgroup>
-                    <col style={{ width: '30%' }} />
-                    <col style={{ width: '23%' }} />
-                    <col style={{ width: '23%' }} />
-                    <col style={{ width: '24%' }} />
-                </colgroup>
-                <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Intensity Level</th>
-                        <th className="py-3 px-4 text-right bg-white dark:bg-slate-900">Avg Score</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {data.map((cat, index) => (
-                        <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                            <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat.name}</td>
-                            <td className="py-4 px-4 text-center text-slate-600 dark:text-slate-400 font-bold">{cat.exposed_projects}</td>
-                            <td className="py-4 px-4 text-center font-bold">
-                                <span className={clsx(
-                                    "inline-block px-2.5 py-1 rounded-full text-[11px] font-bold text-center min-w-[70px]",
-                                    cat.intensity === 'Critical' ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" :
-                                        cat.intensity === 'High' ? "bg-orange-50 text-orange-600 dark:bg-orange-950/30 dark:text-orange-400" :
-                                            cat.intensity === 'Medium' ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400" :
-                                                "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
-                                )}>
-                                    {cat.intensity}
-                                </span>
-                            </td>
-                            <td className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
-                                {cat.avg_score.toFixed(1)}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+        <div className="w-full" style={{ height: '450px' }}>
+            <DataTable columns={columns} rows={data} rowKey="name" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
 };
@@ -1408,6 +1461,9 @@ const RiskDashboard = () => {
     const [portfolioView, setPortfolioView] = useState('table');
     const [categoryView, setCategoryView] = useState('table');
     const [deptView, setDeptView] = useState('table');
+    const [agingView, setAgingView] = useState('table');
+    const [deltaView, setDeltaView] = useState('table');
+    const [highestEverView, setHighestEverView] = useState('table');
     const [activeModalRating, setActiveModalRating] = useState(null);
     const [activeModalDept, setActiveModalDept] = useState(null);
 
@@ -1772,6 +1828,134 @@ const RiskDashboard = () => {
                             departmentStats={data.department_stats}
                             onDeptClick={setActiveModalDept}
                         />
+                    )}
+                </SectionCard>
+            </div>
+
+            {/* Risk Watchlist: aging, biggest movers, all-time highs */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                <SectionCard
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
+                    title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Aging Risks</h3></div>}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={agingView} onChange={setAgingView} />
+                            <DownloadButton title="Download Highest Aging Risks (Excel)" onClick={() => downloadExcel(
+                                (data.top_aging_risks || []).map(r => ({
+                                    'Project': r.project_code,
+                                    'Risk': r.risk_name,
+                                    'Score': r.score,
+                                    'Aging (days)': r.aging_days
+                                })),
+                                'Highest_Aging_Risks',
+                                { sheetName: 'Aging Risks', headerColor: 'f59e0b' }
+                            )} />
+                        </div>
+                    }
+                >
+                    {agingView === 'graph' ? (
+                        <AgingRisksChart data={data.top_aging_risks} />
+                    ) : (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px] max-h-[400px] overflow-y-auto">
+                            {(!data.top_aging_risks || data.top_aging_risks.length === 0) ? (
+                                <p className="p-4 text-slate-400 text-sm">No risks are overdue for owner review.</p>
+                            ) : data.top_aging_risks.map((r, i) => (
+                                <Link key={i} to={`/projects/${r.project_id}/risks`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">{r.risk_name}</p>
+                                        <p className="text-[11px] text-slate-400">{r.project_code}</p>
+                                    </div>
+                                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 text-[11px] font-bold px-2.5 py-1">
+                                        <Clock size={11} /> {r.aging_days}d
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
+                    )}
+                </SectionCard>
+
+                <SectionCard
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-rose min-h-[500px]"
+                    title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Score Delta</h3></div>}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={deltaView} onChange={setDeltaView} />
+                            <DownloadButton title="Download Highest Score Delta (Excel)" onClick={() => downloadExcel(
+                                (data.top_score_deltas || []).map(r => ({
+                                    'Project': r.project_code,
+                                    'Risk': r.risk_name,
+                                    'Previous Score': r.previous_score,
+                                    'Current Score': r.score,
+                                    'Delta': r.delta
+                                })),
+                                'Highest_Score_Delta',
+                                { sheetName: 'Score Delta', headerColor: 'ef4444' }
+                            )} />
+                        </div>
+                    }
+                >
+                    {deltaView === 'graph' ? (
+                        <ScoreDeltaChart data={data.top_score_deltas} />
+                    ) : (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px] max-h-[400px] overflow-y-auto">
+                            {(!data.top_score_deltas || data.top_score_deltas.length === 0) ? (
+                                <p className="p-4 text-slate-400 text-sm">No risk score changes since the last snapshot.</p>
+                            ) : data.top_score_deltas.map((r, i) => (
+                                <Link key={i} to={`/projects/${r.project_id}/risks`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">{r.risk_name}</p>
+                                        <p className="text-[11px] text-slate-400">{r.project_code} &middot; {r.previous_score.toFixed(1)} &rarr; {r.score.toFixed(1)}</p>
+                                    </div>
+                                    <span className={clsx(
+                                        "shrink-0 inline-flex items-center gap-1 rounded-full text-[11px] font-bold px-2.5 py-1",
+                                        r.delta > 0 ? "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400"
+                                    )}>
+                                        {r.delta > 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+                                        {r.delta > 0 ? '+' : ''}{r.delta.toFixed(1)}
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
+                    )}
+                </SectionCard>
+
+                <SectionCard
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
+                    title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Scores To Date</h3></div>}
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <ViewToggle view={highestEverView} onChange={setHighestEverView} />
+                            <DownloadButton title="Download Highest Scores To Date (Excel)" onClick={() => downloadExcel(
+                                (data.top_highest_ever_risks || []).map(r => ({
+                                    'Project': r.project_code,
+                                    'Risk': r.risk_name,
+                                    'Score': r.score,
+                                    'Previous High': r.previous_high
+                                })),
+                                'Highest_Scores_To_Date',
+                                { sheetName: 'Highest Scores', headerColor: '10b981' }
+                            )} />
+                        </div>
+                    }
+                >
+                    {highestEverView === 'graph' ? (
+                        <HighestEverChart data={data.top_highest_ever_risks} />
+                    ) : (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px] max-h-[400px] overflow-y-auto">
+                            {(!data.top_highest_ever_risks || data.top_highest_ever_risks.length === 0) ? (
+                                <p className="p-4 text-slate-400 text-sm">No risks at an all-time high right now.</p>
+                            ) : data.top_highest_ever_risks.map((r, i) => (
+                                <Link key={i} to={`/projects/${r.project_id}/risks`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">{r.risk_name}</p>
+                                        <p className="text-[11px] text-slate-400">{r.project_code}</p>
+                                    </div>
+                                    <span className={scoreBadgeClass(r.score)}>
+                                        <Award size={11} className="inline mr-1 -mt-0.5" />{r.score.toFixed(1)}
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
                     )}
                 </SectionCard>
             </div>

@@ -120,8 +120,11 @@ const DataTable = ({
   onSelectedRowsChange,
   emptyTitle = 'No records found',
   emptyDescription = 'Try adjusting your search or filters.',
+  rowClassName,
+  onRowClick,
+  defaultSort,
 }) => {
-  const [sortConfig, setSortConfig] = useState({ key: '', direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState(defaultSort || { key: '', direction: 'asc' });
   const [filters, setFilters] = useState({});
   const [globalSearch, setGlobalSearch] = useState('');
   const [activePopup, setActivePopup] = useState(null);
@@ -299,11 +302,17 @@ const DataTable = ({
               filteredRows.map((row, idx) => {
                 const key = row[rowKey];
                 return (
-                  <tr 
-                    key={key} 
+                  <tr
+                    key={key}
+                    onClick={onRowClick ? (e) => {
+                      if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input')) return;
+                      onRowClick(row);
+                    } : undefined}
                     className={clsx(
                       "transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/80",
-                      idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/50 dark:bg-slate-800/30"
+                      onRowClick && "cursor-pointer",
+                      idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/50 dark:bg-slate-800/30",
+                      rowClassName && rowClassName(row)
                     )}
                   >
                     {selectable ? (

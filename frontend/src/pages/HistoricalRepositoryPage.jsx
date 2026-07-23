@@ -73,8 +73,12 @@ const HistoricalRepositoryPage = () => {
 
   const summary = useMemo(() => {
     const projectsSeen = new Set(snapshots.map((item) => item.project));
-    const avg = snapshots.length
-      ? snapshots.reduce((sum, item) => sum + Number(item.risk_score || 0), 0) / snapshots.length
+    // Match the Dashboard's average score, which only counts risks with likelihood > 2.
+    // Older snapshots were archived before this field was captured (likelihood is null) —
+    // don't exclude those, only exclude rows we positively know are likelihood <= 2.
+    const scored = snapshots.filter((item) => item.likelihood === null || item.likelihood === undefined || Number(item.likelihood) > 2);
+    const avg = scored.length
+      ? scored.reduce((sum, item) => sum + Number(item.risk_score || 0), 0) / scored.length
       : 0;
     return { projects: projectsSeen.size, risks: snapshots.length, avg: avg.toFixed(1) };
   }, [snapshots]);

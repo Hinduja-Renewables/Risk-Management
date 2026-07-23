@@ -61,101 +61,87 @@ def notify_overdue_assessments(user):
         .exclude(assessment_ack_for_date=F('assessment_date'))
         .distinct()
     )
+    overdue_project_ids = {p.id for p in projects}
+
+    # Auto-resolve: a project that is no longer overdue (assessment acknowledged,
+    # or date pushed out) shouldn't leave a stale "Assessment overdue" alert behind.
+    InAppNotification.objects.filter(
+        title='Assessment overdue', is_read=False,
+    ).exclude(project_id__in=overdue_project_ids).update(is_read=True)
+
     if not projects:
         return
 
-    # Check if this user has already been notified today
-    already_notified = InAppNotification.objects.filter(
-        user=user,
-        title='Assessment overdue',
-        created_at__date=today,
-    ).exists()
-    if already_notified:
-        return
-
-    project_codes = [p.code for p in projects]
-    codes_str = ", ".join(project_codes)
-    message = f"Assessment date has been crossed for projects: {codes_str}."
-
-    # Build project data for the HTML template
-    project_data = []
-    for p in projects:
-        project_data.append({
-            'code': p.code,
-            'name': p.name,
-            'assessment_date': p.assessment_date.strftime('%d %b %Y') if p.assessment_date else '—',
-        })
-
     frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
 
-    # Find all users associated with these overdue projects
-    user_ids_to_notify = set()
     for project in projects:
         risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
         assigned_user_depts = list(project.assigned_users.values_list('departments__id', flat=True))
         dept_ids = set([d for d in (risk_owner_depts + assigned_user_depts) if d is not None])
-        
+
         matching_users = User.objects.filter(
-            Q(profile__departments__id__in=dept_ids) | 
-            Q(is_superuser=True) | 
+            Q(profile__departments__id__in=dept_ids) |
+            Q(is_superuser=True) |
             Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])
         ).distinct()
-        for u in matching_users:
-            user_ids_to_notify.add(u.id)
 
-    users_to_notify = User.objects.filter(id__in=user_ids_to_notify)
-    for u in users_to_notify:
-        exists = InAppNotification.objects.filter(
-            user=u,
-            title='Assessment overdue',
-            created_at__date=today,
-        ).exists()
-        if not exists:
-            InAppNotification.objects.create(
-                user=u,
-                project=None,
-                title='Assessment overdue',
-                message=message,
-                link='/projects',
+        message = f"Assessment date has been crossed for project {project.code}."
+
+        for u in matching_users:
+            # Skip if this project already has an unresolved overdue alert for this user
+            # (rather than re-alerting every day the project stays overdue).
+            already_alerted = InAppNotification.objects.filter(
+                user=u, project=project, title='Assessment overdue', is_read=False,
+            ).exists()
+            if not already_alerted:
+                InAppNotification.objects.create(
+                    user=u,
+                    project=project,
+                    title='Assessment overdue',
+                    message=message,
+                    link='/projects',
+                )
+
+            if not u.email:
+                continue
+
+            # Unique constraint makes this race-safe across concurrent requests,
+            # so the email goes out at most once per user per project per day.
+            _, email_due_today = EmailLog.objects.get_or_create(
+                user=u, key=f'assessment_overdue_{project.id}', sent_date=today,
+            )
+            if not email_due_today:
+                continue
+
+            from .email_utils import send_auto_email
+
+            display_name = f"{u.first_name} {u.last_name}".strip() or u.username
+
+            context = {
+                'recipient_name': display_name,
+                'projects': [{
+                    'code': project.code,
+                    'name': project.name,
+                    'assessment_date': project.assessment_date.strftime('%d %b %Y') if project.assessment_date else '—',
+                }],
+                'portal_url': frontend_url,
+                'year': today.year,
+            }
+            try:
+                html_message = render_to_string('email/assessment_overdue.html', context)
+            except Exception as e:
+                logger.error(f"Failed to render assessment_overdue template: {e}")
+                html_message = None
+
+            send_auto_email(
+                "Assessment overdue",
+                f"Assessment date has been crossed for project {project.code}.\n\nPlease review it in the Risk Management Portal.",
+                [u.email],
+                html_message=html_message,
             )
 
-        if not u.email:
-            continue
 
-        # Unique constraint makes this race-safe across concurrent requests,
-        # so the email goes out at most once per user per day.
-        _, email_due_today = EmailLog.objects.get_or_create(
-            user=u, key='assessment_overdue', sent_date=today,
-        )
-        if not email_due_today:
-            continue
-
-        from .email_utils import send_auto_email
-
-        # Resolve display name
-        display_name = f"{u.first_name} {u.last_name}".strip() or u.username
-
-        context = {
-            'recipient_name': display_name,
-            'projects': project_data,
-            'portal_url': frontend_url,
-            'year': today.year,
-        }
-        try:
-            html_message = render_to_string('email/assessment_overdue.html', context)
-        except Exception as e:
-            logger.error(f"Failed to render assessment_overdue template: {e}")
-            html_message = None
-
-        send_auto_email(
-            "Assessment overdue",
-            f"Assessment date has been crossed for the following projects: {codes_str}.\n\nPlease review them in the Risk Management Portal.",
-            [u.email],
-            html_message=html_message,
-        )
-
-
-def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None):
+def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None, comment=''):
     ip = None
     if request:
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
@@ -169,10 +155,22 @@ def create_audit_log(user, action, module, details, request=None, risk_entry=Non
         action=action,
         module=module,
         details=details,
+        comment=comment,
         ip_address=ip,
         risk_entry=risk_entry,
         change_request=change_request,
     )
+
+
+def _maybe_ack_owner(risk, user):
+    """
+    Stamp owner_last_acknowledged_at when the given user belongs to the risk's
+    owning department, so "risk aging" reflects the owner's own activity rather
+    than an admin/approver edit made on the owner's behalf.
+    """
+    if risk.owner_id and hasattr(user, 'profile') and user.profile.departments.filter(id=risk.owner_id).exists():
+        risk.owner_last_acknowledged_at = timezone.now()
+        risk.save(update_fields=['owner_last_acknowledged_at'])
 
 
 def _set_auth_cookies(response, request, access_token, refresh_token):
@@ -669,10 +667,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        # Card status reflects this user's own pending requests, not the whole project's.
         pending_exists = Exists(
             RiskChangeRequest.objects.filter(
                 project=OuterRef('pk'),
-                status='PENDING'
+                status='PENDING',
+                requested_by=user
             )
         )
         if user.is_superuser:
@@ -700,6 +700,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project.assessment_acknowledged_by = user
         project.assessment_acknowledged_at = timezone.now()
         project.save(update_fields=['assessment_ack_for_date', 'assessment_acknowledged_by', 'assessment_acknowledged_at'])
+
+        InAppNotification.objects.filter(
+            project=project, title='Assessment overdue', is_read=False,
+        ).update(is_read=True)
 
         create_audit_log(
             user, "ACKNOWLEDGE", "Project",
@@ -1197,6 +1201,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             return change
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
+            _maybe_ack_owner(risk, self.request.user)
             if self.request.user.is_superuser:
                 sync_result = self._sync_superuser_risk_across_projects(risk)
                 create_audit_log(
@@ -1230,6 +1235,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     direct_serializer = RiskEntrySerializer(risk, data=direct_fields, partial=True)
                     direct_serializer.is_valid(raise_exception=True)
                     risk = direct_serializer.save(updated_by=self.request.user)
+                    _maybe_ack_owner(risk, self.request.user)
                     create_audit_log(
                         self.request.user,
                         "UPDATE",
@@ -1356,6 +1362,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
+            _maybe_ack_owner(risk, self.request.user)
             if self.request.user.is_superuser:
                 sync_result = self._sync_superuser_risk_across_projects(
                     risk,
@@ -1608,6 +1615,9 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
 
                 changes = _diff_fields(old_data, new_data)
 
+            if change.requested_by:
+                _maybe_ack_owner(risk, change.requested_by)
+
             if cross_departments is not None:
                 normalized_depts = [d for d in cross_departments if d not in ('', None)]
                 risk.cross_function_departments.set(normalized_depts)
@@ -1624,6 +1634,8 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             change.reviewed_by = request.user
             change.reviewed_at = timezone.now()
             change.review_comment = request.data.get('review_comment', '')
+            if change.request_type == 'CREATE':
+                change.risk_entry = risk
             change.save()
 
             # Notify requester (User) of approval
@@ -1655,9 +1667,10 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                     request,
                     risk_entry=risk,
                     change_request=change,
+                    comment=change.review_comment,
                 )
             else:
-                create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request, risk_entry=risk, change_request=change)
+                create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request, risk_entry=risk, change_request=change, comment=change.review_comment)
         return Response(self.get_serializer(change).data)
 
     @action(detail=True, methods=['post'])
@@ -1682,7 +1695,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         except Exception as e:
             logger.error(f"Failed to notify requester of rejection: {e}")
 
-        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}. Reason: {reason}", request, change_request=change)
+        create_audit_log(request.user, "REJECT", "Risk", f"Rejected {change.request_type.lower()} request for {change.project.code}", request, change_request=change, comment=reason)
         return Response(self.get_serializer(change).data)
 
 class UserViewSet(viewsets.ReadOnlyModelViewSet):
@@ -1799,7 +1812,7 @@ class AzureLoginView(views.APIView):
 
     def get(self, request):
         # Handle the mock login bypass first
-        if config('AZURE_CLIENT_ID', default='') in ('mock-client-id', 'your-azure-client-id') or config('MOCK_AZURE', default=False, cast=bool) or request.query_params.get('mock') == 'true':
+        if config('AZURE_CLIENT_ID', default='') in ('mock-client-id', 'your-azure-client-id') or config('MOCK_AZURE', default=False, cast=bool):
             # MOCK LOGIN: Bypass Microsoft and use a local user
             user = User.objects.filter(is_superuser=True).first()
             if not user:
@@ -2070,8 +2083,9 @@ class DashboardViewSet(viewsets.ViewSet):
         portfolio_summary = []
         filtered_project_ids = set()
         
-        # Pre-fetch snapshots for trend calculation
-        trend_snapshots_qs = RiskSnapshot.objects.filter(snapshot_date__year=2026, snapshot_date__month=4)
+        # Pre-fetch snapshots for trend calculation: compare against the prior calendar month
+        prev_month_end = timezone.now().date().replace(day=1) - timedelta(days=1)
+        trend_snapshots_qs = RiskSnapshot.objects.filter(snapshot_date__year=prev_month_end.year, snapshot_date__month=prev_month_end.month)
         if not user.is_superuser:
             trend_snapshots_qs = trend_snapshots_qs.filter(project__assigned_users__user=user)
         trend_snapshots_list = list(trend_snapshots_qs)
@@ -2108,10 +2122,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 else:
                     project_trend = 'stable'
             else:
-                if '360' in p.name or 'Nanded' in p.name:
-                    project_trend = 'down'
-                else:
-                    project_trend = 'stable'
+                project_trend = 'stable'
 
             portfolio_summary.append({
                 'id': p.id,
@@ -2311,6 +2322,76 @@ class DashboardViewSet(viewsets.ViewSet):
                 'mitigation_action': entry.mitigation_action
             })
 
+        # Top aging risks: unresolved for AGING_THRESHOLD_DAYS+ since the owner last acknowledged them
+        AGING_THRESHOLD_DAYS = 30
+        now_dt = timezone.now()
+        aging_candidates = []
+        for entry in filtered_entries:
+            reference = entry.owner_last_acknowledged_at or entry.updated_at
+            if not reference:
+                continue
+            aging_days = (now_dt - reference).days
+            if aging_days >= AGING_THRESHOLD_DAYS:
+                aging_candidates.append({
+                    'project_id': entry.project_id,
+                    'project_name': entry.project.name,
+                    'project_code': entry.project.code,
+                    'risk_name': entry.sub_risk.name,
+                    'score': round(float(entry.risk_score), 1),
+                    'aging_days': aging_days,
+                })
+        aging_candidates.sort(key=lambda r: r['aging_days'], reverse=True)
+        top_aging_risks = aging_candidates[:10]
+
+        # Top score-delta and highest-ever-score risks, both based on prior RiskSnapshot history
+        history_snapshots = list(
+            RiskSnapshot.objects.filter(project_id__in=filtered_project_ids)
+            .order_by('project_id', 'sub_risk_id', '-snapshot_date')
+        )
+        latest_snapshot_by_risk = {}
+        historical_max_by_risk = {}
+        for snap in history_snapshots:
+            key = (snap.project_id, snap.sub_risk_id)
+            if key not in latest_snapshot_by_risk:
+                latest_snapshot_by_risk[key] = snap
+            historical_max_by_risk[key] = max(historical_max_by_risk.get(key, 0), float(snap.risk_score))
+
+        delta_candidates = []
+        highest_ever_candidates = []
+        for entry in filtered_entries:
+            key = (entry.project_id, entry.sub_risk_id)
+            score = float(entry.risk_score)
+
+            prior = latest_snapshot_by_risk.get(key)
+            if prior:
+                delta = round(score - float(prior.risk_score), 1)
+                if delta != 0:
+                    delta_candidates.append({
+                        'project_id': entry.project_id,
+                        'project_name': entry.project.name,
+                        'project_code': entry.project.code,
+                        'risk_name': entry.sub_risk.name,
+                        'score': round(score, 1),
+                        'previous_score': round(float(prior.risk_score), 1),
+                        'delta': delta,
+                    })
+
+            prior_max = historical_max_by_risk.get(key)
+            if prior_max is None or score >= prior_max:
+                highest_ever_candidates.append({
+                    'project_id': entry.project_id,
+                    'project_name': entry.project.name,
+                    'project_code': entry.project.code,
+                    'risk_name': entry.sub_risk.name,
+                    'score': round(score, 1),
+                    'previous_high': round(prior_max, 1) if prior_max is not None else None,
+                })
+
+        delta_candidates.sort(key=lambda r: abs(r['delta']), reverse=True)
+        top_score_deltas = delta_candidates[:10]
+        highest_ever_candidates.sort(key=lambda r: r['score'], reverse=True)
+        top_highest_ever_risks = highest_ever_candidates[:10]
+
         # Portfolio Trend Data
         trend_snapshots = RiskSnapshot.objects.filter(project_id__in=filtered_project_ids)
         if not user.is_superuser:
@@ -2440,7 +2521,10 @@ class DashboardViewSet(viewsets.ViewSet):
             'all_risks': all_risks,
             'active_users_count': active_users_count,
             'total_risks_count': total_risks_count,
-            'heatmap_data': heatmap_data
+            'heatmap_data': heatmap_data,
+            'top_aging_risks': top_aging_risks,
+            'top_score_deltas': top_score_deltas,
+            'top_highest_ever_risks': top_highest_ever_risks,
         })
 
 class EnterpriseRiskViewSet(viewsets.ModelViewSet):

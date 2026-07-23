@@ -70,10 +70,12 @@ const UserManagementPage = () => {
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
-    const [formData, setFormData] = useState({ 
+    const [formData, setFormData] = useState({
         username: '', email: '', first_name: '', last_name: '',
         role: '', departments: [], assigned_projects: []
     });
+    const [assignStageFilter, setAssignStageFilter] = useState('');
+    const [assignGenTypeFilter, setAssignGenTypeFilter] = useState('');
     const { pushToast } = useToast();
     const [usersView, setUsersView] = useState('table');
     const [searchQuery, setSearchQuery] = useState('');
@@ -91,9 +93,14 @@ const UserManagementPage = () => {
         );
     });
 
+    const filteredAssignProjects = projects.filter(proj =>
+        (assignStageFilter === '' || proj.stage === assignStageFilter) &&
+        (assignGenTypeFilter === '' || proj.generation_type === assignGenTypeFilter)
+    );
+
     useEffect(() => {
         fetchData();
-        
+
         const openModal = () => {
             setEditingUser(null);
             setFormData({ username: '', email: '', first_name: '', last_name: '', role: '', departments: [], assigned_projects: [] });
@@ -387,21 +394,47 @@ const UserManagementPage = () => {
                                     <div className="flex justify-between items-center mb-1.5">
                                         <label className="field-label mb-0">Assigned projects</label>
                                         {projects.length > 0 && (
-                                            <button 
+                                            <button
                                                 type="button"
                                                 onClick={() => {
-                                                    const allIds = projects.map(p => p.id);
-                                                    const isAllSelected = formData.assigned_projects.length === projects.length;
-                                                    setFormData({...formData, assigned_projects: isAllSelected ? [] : allIds});
+                                                    const visibleIds = filteredAssignProjects.map(p => p.id);
+                                                    const isAllSelected = visibleIds.length > 0 && visibleIds.every(id => formData.assigned_projects.includes(id));
+                                                    setFormData({
+                                                        ...formData,
+                                                        assigned_projects: isAllSelected
+                                                            ? formData.assigned_projects.filter(id => !visibleIds.includes(id))
+                                                            : [...new Set([...formData.assigned_projects, ...visibleIds])]
+                                                    });
                                                 }}
                                                 className="text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors"
                                             >
-                                                {formData.assigned_projects.length === projects.length ? 'Deselect all' : 'Select all'}
+                                                {filteredAssignProjects.length > 0 && filteredAssignProjects.every(p => formData.assigned_projects.includes(p.id)) ? 'Deselect all' : 'Select all'}
                                             </button>
                                         )}
                                     </div>
+                                    <div className="flex gap-2 mb-2">
+                                        <select
+                                            className="field-input flex-1 text-sm"
+                                            value={assignStageFilter}
+                                            onChange={e => setAssignStageFilter(e.target.value)}
+                                        >
+                                            <option value="">All stages</option>
+                                            <option value="Pipeline">Pipeline</option>
+                                            <option value="Under Construction">Under Construction</option>
+                                            <option value="Operational">Operational</option>
+                                        </select>
+                                        <select
+                                            className="field-input flex-1 text-sm"
+                                            value={assignGenTypeFilter}
+                                            onChange={e => setAssignGenTypeFilter(e.target.value)}
+                                        >
+                                            <option value="">Utility & C&I</option>
+                                            <option value="Utility">Utility</option>
+                                            <option value="C&I">C&I</option>
+                                        </select>
+                                    </div>
                                     <div className="border border-slate-200 dark:border-slate-800 rounded-sm bg-slate-50 dark:bg-slate-800/50 p-3 max-h-32 overflow-y-auto space-y-2">
-                                        {projects.map(proj => (
+                                        {filteredAssignProjects.map(proj => (
                                             <label key={proj.id} className="flex items-center gap-3 cursor-pointer group">
                                                 <input 
                                                     type="checkbox" 
@@ -421,6 +454,7 @@ const UserManagementPage = () => {
                                             </label>
                                         ))}
                                         {projects.length === 0 && <p className="text-[11px] text-slate-400 italic">No projects available</p>}
+                                        {projects.length > 0 && filteredAssignProjects.length === 0 && <p className="text-[11px] text-slate-400 italic">No projects match this filter</p>}
                                     </div>
                                 </div>
                             </div>

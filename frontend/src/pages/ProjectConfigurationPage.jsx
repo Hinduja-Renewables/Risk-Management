@@ -144,6 +144,7 @@ const ProjectConfigurationPage = () => {
         location: '', 
         technology: 'Solar',
         generation_type: '',
+        installation_type: '',
         capacity_mw: '',
         next_review_date: '',
         assessment_date: ''
@@ -226,6 +227,7 @@ const ProjectConfigurationPage = () => {
             location: project.location,
             technology: project.technology,
             generation_type: project.generation_type || '',
+            installation_type: project.installation_type || '',
             capacity_mw: project.capacity_mw || '',
             next_review_date: project.next_review_date || '',
             assessment_date: project.assessment_date || ''
@@ -398,12 +400,27 @@ const ProjectConfigurationPage = () => {
                                         </div>
                                         <div>
                                             <label className="field-label">Generation type</label>
-                                            <input 
-                                                className="field-input h-10" 
+                                            <select
+                                                className="field-input h-10"
                                                 value={formData.generation_type}
                                                 onChange={e => setFormData({...formData, generation_type: e.target.value})}
-                                                placeholder="e.g. Utility Scale"
-                                            />
+                                            >
+                                                <option value="">Select generation type</option>
+                                                <option value="Utility">Utility</option>
+                                                <option value="C&I">C&I</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="field-label">Installation type</label>
+                                            <select
+                                                className="field-input h-10"
+                                                value={formData.installation_type}
+                                                onChange={e => setFormData({...formData, installation_type: e.target.value})}
+                                            >
+                                                <option value="">Select installation type</option>
+                                                <option value="Ground Mount">Ground Mount</option>
+                                                <option value="Roof Top">Roof Top</option>
+                                            </select>
                                         </div>
                                     </div>
                                 </div>
@@ -715,7 +732,7 @@ const ProjectConfigurationPage = () => {
                                                 </div>
                                                 <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                                                     <Layers size={12} />
-                                                    {project.generation_type || 'Commercial Utility'}
+                                                    {[project.generation_type, project.installation_type].filter(Boolean).join(' • ') || '—'}
                                                 </div>
                                             </div>
                                         </td>

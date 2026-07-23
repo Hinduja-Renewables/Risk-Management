@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -75,24 +75,23 @@
   
   body {
     @apply bg-slate-50 dark:bg-slate-950 text-black dark:text-white antialiased;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Poppins', sans-serif;
     font-size: 0.875rem; /* 14px */
     line-height: 1.6;
   }
 
   /* Scoped App Styles to ensure Login Screen remains untouched */
   #app-main-layout {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Poppins', sans-serif;
   }
 
-  #app-main-layout h1, 
-  #app-main-layout h2, 
-  #app-main-layout h3, 
-  #app-main-layout h4, 
-  #app-main-layout h5, 
+  #app-main-layout h1,
+  #app-main-layout h2,
+  #app-main-layout h3,
+  #app-main-layout h4,
+  #app-main-layout h5,
   #app-main-layout h6 {
     @apply font-semibold tracking-tight text-black dark:text-white;
-    font-family: 'Inter', sans-serif;
   }
 
   #app-main-layout h1 { @apply text-xl mb-3; }

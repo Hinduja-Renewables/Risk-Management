@@ -5,6 +5,7 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
+import DataTable from '../components/common/DataTable';
 import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity, Search, Download } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -650,88 +651,111 @@ const ProjectListPage = () => {
                         ))}
                     </div>
                 ) : (
-                    <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[800px] text-left text-sm">
-                                <thead>
-                                    <tr className="bg-slate-50/50 dark:bg-slate-900/50 text-slate-400 font-bold text-[11px]">
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pl-5">Project code</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Project name</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Stage</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Location</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Technology</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800">Risk score</th>
-                                        <th className="p-2 py-1.5 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                    {filteredProjects.map(project => (
-                                        <tr 
-                                            key={project.id} 
-                                            onClick={(e) => {
-                                                if (e.target.closest('button') || e.target.closest('a')) return;
-                                                navigate(`/projects/${project.id}/risks`);
-                                            }}
-                                            className={clsx(
-                                                "hover:bg-slate-50/80 dark:hover:bg-slate-800/80 even:bg-slate-50 dark:even:bg-slate-800/20 transition group cursor-pointer border-l-4",
-                                                project.is_overdue 
-                                                    ? "border-l-red-500" 
-                                                    : project.has_pending_approvals 
-                                                    ? "border-l-amber-400" 
-                                                    : "border-l-emerald-500"
-                                            )}
-                                        >
-                                            <td className="py-1.5 px-3 pl-5 font-mono font-bold text-blue-600 dark:text-blue-400">{project.code}</td>
-                                            <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 text-base">{project.name}</td>
-                                            <td className="py-1.5 px-3">
-                                                <span className={clsx(
-                                                    "px-2 py-0.5 rounded-sm text-[10px] font-bold border",
-                                                    project.stage === 'Operational' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' :
-                                                    project.stage === 'Under Construction' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' :
-                                                    'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20'
-                                                )}>
-                                                    {project.stage}
-                                                </span>
-                                            </td>
-                                            <td className="py-1.5 px-3 text-slate-500 font-medium">{project.location}</td>
-                                            <td className="py-1.5 px-3 text-slate-500 font-medium">
-                                                {project.technology && project.technology.toLowerCase().includes('hybrid') ? (
-                                                    <div className="flex flex-col leading-tight">
-                                                        <span className="font-bold text-slate-800 dark:text-slate-200">Hybrid</span>
-                                                        <span className="text-[9px] text-slate-400 font-semibold">Solar + Wind</span>
-                                                    </div>
-                                                ) : (
-                                                    project.technology || '-'
-                                                )}
-                                            </td>
-                                            <td className="py-1.5 px-3">
-                                                {getRiskAccess() !== 'none' && project.risk_score !== null && project.risk_score !== undefined ? (
-                                                    <span className={clsx("inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold min-w-[38px]", getRiskScoreBadgeClass(project.risk_score))}>
-                                                        {Number(project.risk_score).toFixed(1)}
-                                                    </span>
-                                                ) : '-'}
-                                            </td>
-                                            <td className="py-1.5 px-3 text-right pr-5">
-                                                <div className="flex justify-end gap-2">
-                                                    {getRiskAccess() !== 'none' && (
-                                                        <Link 
-                                                            to={`/projects/${project.id}/risks`}
-                                                            className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-sm"
-                                                        >
-                                                            Open Dashboard
-                                                        </Link>
-                                                    )}
-                                                    {canSystemApprove() && (
-                                                        <button onClick={(e) => { e.stopPropagation(); openEditModal(project); }} className="p-1 text-slate-300 hover:text-blue-600 transition">
-                                                            <Edit2 size={14} />
-                                                        </button>
-                                                    )}
+                    <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden" noPadding>
+                        <div className="p-3">
+                            <DataTable
+                                rowKey="id"
+                                rows={filteredProjects}
+                                emptyTitle="No projects found"
+                                emptyDescription="Try adjusting your filters."
+                                onRowClick={(project) => navigate(`/projects/${project.id}/risks`)}
+                                rowClassName={(project) => clsx(
+                                    "border-l-4",
+                                    project.is_overdue
+                                        ? "border-l-red-500"
+                                        : project.has_pending_approvals
+                                        ? "border-l-amber-400"
+                                        : "border-l-emerald-500"
+                                )}
+                                columns={[
+                                    {
+                                        key: 'code',
+                                        label: 'Project code',
+                                        render: (val) => <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{val}</span>,
+                                    },
+                                    {
+                                        key: 'name',
+                                        label: 'Project name',
+                                        render: (val) => <span className="font-bold text-slate-900 dark:text-slate-100 text-base">{val}</span>,
+                                    },
+                                    {
+                                        key: 'stage',
+                                        label: 'Stage',
+                                        filterType: 'select',
+                                        filterOptions: ['Pipeline', 'Under Construction', 'Operational'],
+                                        render: (val) => (
+                                            <span className={clsx(
+                                                "px-2 py-0.5 rounded-sm text-[10px] font-bold border",
+                                                val === 'Operational' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' :
+                                                val === 'Under Construction' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' :
+                                                'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20'
+                                            )}>
+                                                {val}
+                                            </span>
+                                        ),
+                                    },
+                                    {
+                                        key: 'generation_type',
+                                        label: 'Generation type',
+                                        filterType: 'select',
+                                        filterOptions: ['Utility', 'C&I'],
+                                        render: (val) => val || '-',
+                                    },
+                                    {
+                                        key: 'location',
+                                        label: 'Location',
+                                        render: (val) => <span className="text-slate-500 font-medium">{val}</span>,
+                                    },
+                                    {
+                                        key: 'technology',
+                                        label: 'Technology',
+                                        render: (val) => (
+                                            val && val.toLowerCase().includes('hybrid') ? (
+                                                <div className="flex flex-col leading-tight">
+                                                    <span className="font-bold text-slate-800 dark:text-slate-200">Hybrid</span>
+                                                    <span className="text-[9px] text-slate-400 font-semibold">Solar + Wind</span>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                            ) : (
+                                                <span className="text-slate-500 font-medium">{val || '-'}</span>
+                                            )
+                                        ),
+                                    },
+                                    {
+                                        key: 'risk_score',
+                                        label: 'Risk score',
+                                        render: (val) => (
+                                            getRiskAccess() !== 'none' && val !== null && val !== undefined ? (
+                                                <span className={clsx("inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold min-w-[38px]", getRiskScoreBadgeClass(val))}>
+                                                    {Number(val).toFixed(1)}
+                                                </span>
+                                            ) : '-'
+                                        ),
+                                    },
+                                    {
+                                        key: 'id',
+                                        label: 'Actions',
+                                        sortable: false,
+                                        filterable: false,
+                                        render: (_val, project) => (
+                                            <div className="flex justify-end gap-2">
+                                                {getRiskAccess() !== 'none' && (
+                                                    <Link
+                                                        to={`/projects/${project.id}/risks`}
+                                                        className="px-3 py-1 bg-blue-50 text-blue-600 rounded-md font-bold hover:bg-blue-600 hover:text-white transition-all duration-300 text-sm"
+                                                    >
+                                                        Open Dashboard
+                                                    </Link>
+                                                )}
+                                                {canSystemApprove() && (
+                                                    <button onClick={() => openEditModal(project)} className="p-1 text-slate-300 hover:text-blue-600 transition">
+                                                        <Edit2 size={14} />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        ),
+                                    },
+                                ]}
+                            />
                         </div>
                     </SectionCard>
                 )}

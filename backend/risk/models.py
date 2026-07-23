@@ -29,13 +29,22 @@ class Project(models.Model):
         ('Under Construction', 'Under Construction'),
         ('Operational', 'Operational'),
     ]
+    GENERATION_TYPE_CHOICES = [
+        ('Utility', 'Utility'),
+        ('C&I', 'C&I'),
+    ]
+    INSTALLATION_TYPE_CHOICES = [
+        ('Ground Mount', 'Ground Mount'),
+        ('Roof Top', 'Roof Top'),
+    ]
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=50, unique=True)
     stage = models.CharField(max_length=50, choices=STAGE_CHOICES)
     operational_status = models.CharField(max_length=100, default='Active')
     location = models.CharField(max_length=255, blank=True)
     technology = models.CharField(max_length=255, blank=True)
-    generation_type = models.CharField(max_length=100, blank=True)
+    generation_type = models.CharField(max_length=100, blank=True, choices=GENERATION_TYPE_CHOICES)
+    installation_type = models.CharField(max_length=100, blank=True, choices=INSTALLATION_TYPE_CHOICES)
     capacity_mw = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     assessment_date = models.DateField(null=True, blank=True)
     next_review_date = models.DateField(null=True, blank=True)
@@ -140,12 +149,24 @@ class RiskEntry(models.Model):
     mitigation_action = models.TextField(blank=True)
     financial_impact = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     other_impact = models.TextField(blank=True)
+    # Mitigation measurability (ERM): a risk may be marked mitigated via any
+    # applicable combination of these — none are mandatory.
+    mitigation_threshold = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    mitigation_target = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    mitigation_timeline = models.DateField(null=True, blank=True)
+    mitigation_delta_measure = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    mitigation_linked_to_bplan = models.BooleanField(default=False)
     owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
+    owner_position = models.CharField(max_length=255, blank=True, help_text='Responsible position/title (e.g. "Head of Land Acquisition"), independent of the owning department.')
     cross_function_departments = models.ManyToManyField(Department, blank=True, related_name='cross_function_risks')
     owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')
     is_justification_acknowledged = models.BooleanField(default=True)
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     updated_at = models.DateTimeField(auto_now=True)
+    owner_last_acknowledged_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='Last time a user belonging to the owning department updated/acknowledged this risk (distinct from an admin/approver edit).'
+    )
 
     def save(self, *args, **kwargs):
         # Coerce to correct types to handle any string inputs from JSON payloads or other overrides
@@ -267,6 +288,7 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=255)
     module = models.CharField(max_length=50)
     details = models.TextField()
+    comment = models.TextField(blank=True, help_text='Structured review/rejection comment, kept separate from the details text.')
     timestamp = models.DateTimeField(auto_now_add=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     risk_entry = models.ForeignKey('RiskEntry', on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')

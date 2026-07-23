@@ -102,10 +102,12 @@ def _get_risk_name(change_request):
 
 
 def _create_in_app_and_email(user, title, message, project=None, link=None,
-                              template_name=None, context=None):
+                              template_name=None, context=None, email=True):
     """
     Create an in-app notification AND send an HTML email to a single user.
     If template_name is provided, renders the HTML email from that template.
+    Pass email=False for routine notifications that should stay in-app only
+    (the user still sees them in the bell icon / daily digest, no inbox noise).
     """
     # In-app notification
     InAppNotification.objects.create(
@@ -117,7 +119,7 @@ def _create_in_app_and_email(user, title, message, project=None, link=None,
     )
 
     # Email
-    if user.email:
+    if email and user.email:
         html_message = None
         if template_name and context:
             context.setdefault('year', timezone.now().year)
@@ -193,6 +195,7 @@ def notify_new_risk_request(change_request):
             link=f"/projects/{project.id}/risks",
             template_name='email/risk_created_notification.html',
             context=context.copy(),
+            email=False,  # routine notification: in-app + daily digest only, no per-change email
         )
 
 
@@ -264,6 +267,7 @@ def notify_field_change_request(change_request):
             link=f"/projects/{project.id}/risks",
             template_name='email/change_requested_notification.html',
             context=context.copy(),
+            email=False,  # routine notification: in-app + daily digest only, no per-change email
         )
 
 
@@ -280,7 +284,8 @@ def notify_approval_to_requester(change_request):
     reviewer = change_request.reviewed_by
     risk_name = _get_risk_name(change_request)
     frontend_url = _get_frontend_url()
-    action_url = f"{frontend_url}/projects/{project.id}/risks"
+    risk_link = f"/projects/{project.id}/risks" + (f"?highlight={change_request.risk_entry_id}" if change_request.risk_entry_id else "")
+    action_url = f"{frontend_url}{risk_link}"
 
     title = f"Request Approved: {risk_name} — {project.code}"
     message = (
@@ -308,7 +313,7 @@ def notify_approval_to_requester(change_request):
         title=title,
         message=message,
         project=project,
-        link=f"/projects/{project.id}/risks",
+        link=risk_link,
         template_name='email/approval_notification.html',
         context=context,
     )
@@ -373,7 +378,8 @@ def notify_rejection(change_request):
     reviewer = change_request.reviewed_by
     risk_name = _get_risk_name(change_request)
     frontend_url = _get_frontend_url()
-    action_url = f"{frontend_url}/projects/{project.id}/risks"
+    risk_link = f"/projects/{project.id}/risks" + (f"?highlight={change_request.risk_entry_id}" if change_request.risk_entry_id else "")
+    action_url = f"{frontend_url}{risk_link}"
 
     title = f"Request Rejected: {risk_name} — {project.code}"
     message = (
@@ -401,7 +407,7 @@ def notify_rejection(change_request):
         title=title,
         message=message,
         project=project,
-        link=f"/projects/{project.id}/risks",
+        link=risk_link,
         template_name='email/rejection_notification.html',
         context=context,
     )
