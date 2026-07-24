@@ -43,7 +43,7 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed right-3 top-3 z-[80] space-y-2">
+      <div className="pointer-events-none fixed right-3 top-3 z-[10000] space-y-2">
         {toasts.map((toast) => {
           const Icon = ICONS[toast.type] || Info;
 
