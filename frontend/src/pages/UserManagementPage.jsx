@@ -75,7 +75,7 @@ const UserManagementPage = () => {
         role: '', departments: [], assigned_projects: []
     });
     const [assignStageFilter, setAssignStageFilter] = useState('');
-    const [assignGenTypeFilter, setAssignGenTypeFilter] = useState('');
+    const [assignTakenTypeFilter, setAssignTakenTypeFilter] = useState('');
     const { pushToast } = useToast();
     const [usersView, setUsersView] = useState('table');
     const [searchQuery, setSearchQuery] = useState('');
@@ -95,7 +95,7 @@ const UserManagementPage = () => {
 
     const filteredAssignProjects = projects.filter(proj =>
         (assignStageFilter === '' || proj.stage === assignStageFilter) &&
-        (assignGenTypeFilter === '' || proj.generation_type === assignGenTypeFilter)
+        (assignTakenTypeFilter === '' || proj.taken_type === assignTakenTypeFilter)
     );
 
     useEffect(() => {
@@ -433,8 +433,8 @@ const UserManagementPage = () => {
                                         </select>
                                         <select
                                             className="field-input flex-1 text-sm"
-                                            value={assignGenTypeFilter}
-                                            onChange={e => setAssignGenTypeFilter(e.target.value)}
+                                            value={assignTakenTypeFilter}
+                                            onChange={e => setAssignTakenTypeFilter(e.target.value)}
                                         >
                                             <option value="">Utility & C&I</option>
                                             <option value="Utility">Utility</option>

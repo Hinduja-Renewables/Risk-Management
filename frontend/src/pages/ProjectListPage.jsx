@@ -697,8 +697,8 @@ const ProjectListPage = () => {
                                         ),
                                     },
                                     {
-                                        key: 'generation_type',
-                                        label: 'Generation type',
+                                        key: 'taken_type',
+                                        label: 'Taken type',
                                         filterType: 'select',
                                         filterOptions: ['Utility', 'C&I'],
                                         render: (val) => val || '-',

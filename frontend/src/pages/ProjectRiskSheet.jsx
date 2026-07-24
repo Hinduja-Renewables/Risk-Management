@@ -434,11 +434,17 @@ const ProjectRiskSheet = () => {
     }, [risks, sortConfig]);
     const [filters, setFilters] = useState({
         category: '',
+        subRisk: '',
+        description: '',
         likelihood: '',
         impact: '',
         weightage: '',
+        score: '',
         owner: '',
         department: '',
+        justification: '',
+        existingControl: '',
+        mitigationAction: '',
         trend: ''
     });
     const [visibleFilters, setVisibleFilters] = useState({
@@ -488,6 +494,9 @@ const ProjectRiskSheet = () => {
         if (proposed === undefined) return false;
         return String(proposed) !== String(current || '');
     };
+
+    // A change to any of these fields warrants showing the admin the full row, not just the changed fields.
+    const showFullRiskRow = isFieldEdited('existing_control') || isFieldEdited('justification') || isFieldEdited('mitigation_action');
 
     const riskAccess = getRiskAccess();
     const isProjectApprovalOnly = canProjectApprove() && !canSystemApprove();
@@ -1247,7 +1256,7 @@ const ProjectRiskSheet = () => {
                         <KpiCard
                             label="Current Stage"
                             value={project.stage || 'Pipeline'}
-                            sub={[project.generation_type || project.technology, project.capacity_mw ? `${project.capacity_mw} MW` : null].filter(Boolean).join(' • ')}
+                            sub={[project.taken_type || project.technology, project.capacity_mw ? `${project.capacity_mw} MW` : null].filter(Boolean).join(' • ')}
                             icon={TrendingUp}
                             theme="blue"
                         />
@@ -1374,8 +1383,16 @@ const ProjectRiskSheet = () => {
                                                     sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
                                             </div>
+                                            <input
+                                                type="text"
+                                                value={filters.category}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
+                                                onClick={(e) => e.stopPropagation()}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
+                                            />
                                         </th>
-                                        <th 
+                                        <th
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('sub_risk')}
                                         >
@@ -1385,9 +1402,24 @@ const ProjectRiskSheet = () => {
                                                     sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
                                             </div>
+                                            <input
+                                                type="text"
+                                                value={filters.subRisk}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, subRisk: e.target.value }))}
+                                                onClick={(e) => e.stopPropagation()}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
+                                            />
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Risk description
+                                            <input
+                                                type="text"
+                                                value={filters.description}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, description: e.target.value }))}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
+                                            />
                                         </th>
                                         <th
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32"
@@ -1412,8 +1444,18 @@ const ProjectRiskSheet = () => {
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
                                             Cross-Department
+                                            <select
+                                                value={filters.department}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))}
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                            >
+                                                <option value="">All departments</option>
+                                                {departments.map((d) => (
+                                                    <option key={d.id} value={d.id}>{d.name}</option>
+                                                ))}
+                                            </select>
                                         </th>
-                                        <th 
+                                        <th
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('likelihood')}
                                         >
@@ -1423,8 +1465,17 @@ const ProjectRiskSheet = () => {
                                                     sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
                                             </div>
+                                            <select
+                                                value={filters.likelihood}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, likelihood: e.target.value }))}
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                            >
+                                                <option value="">All</option>
+                                                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                                            </select>
                                         </th>
-                                        <th 
+                                        <th
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('impact')}
                                         >
@@ -1434,8 +1485,17 @@ const ProjectRiskSheet = () => {
                                                     sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
                                             </div>
+                                            <select
+                                                value={filters.impact}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, impact: e.target.value }))}
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                            >
+                                                <option value="">All</option>
+                                                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                                            </select>
                                         </th>
-                                        <th 
+                                        <th
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('weightage')}
                                         >
@@ -1445,8 +1505,19 @@ const ProjectRiskSheet = () => {
                                                     sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
                                             </div>
+                                            <select
+                                                value={filters.weightage}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, weightage: e.target.value }))}
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                            >
+                                                <option value="">All</option>
+                                                <option value="0.75">0.75</option>
+                                                <option value="1">1.0</option>
+                                                <option value="1.25">1.25</option>
+                                            </select>
                                         </th>
-                                        <th 
+                                        <th
                                             className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('score')}
                                         >
@@ -1456,16 +1527,46 @@ const ProjectRiskSheet = () => {
                                                     sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
                                                 )}
                                             </div>
+                                            <input
+                                                type="text"
+                                                value={filters.score}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, score: e.target.value }))}
+                                                onClick={(e) => e.stopPropagation()}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 text-center placeholder:text-slate-500"
+                                            />
                                         </th>
+                                        {/* ponytail: Intensity is derived from Score, not a stored field — filter it via Score above */}
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
                                             Justification
+                                            <input
+                                                type="text"
+                                                value={filters.justification}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, justification: e.target.value }))}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
+                                            />
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
                                             Existing control
+                                            <input
+                                                type="text"
+                                                value={filters.existingControl}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, existingControl: e.target.value }))}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
+                                            />
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
                                             Mitigation action
+                                            <input
+                                                type="text"
+                                                value={filters.mitigationAction}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, mitigationAction: e.target.value }))}
+                                                placeholder="Filter..."
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
+                                            />
                                          </th>
                                          <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
                                              Mitigation Metrics
@@ -1475,6 +1576,17 @@ const ProjectRiskSheet = () => {
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
                                             Trend
+                                            <select
+                                                value={filters.trend}
+                                                onChange={(e) => setFilters((prev) => ({ ...prev, trend: e.target.value }))}
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                            >
+                                                <option value="">All</option>
+                                                <option value="up">Increasing</option>
+                                                <option value="down">Decreasing</option>
+                                                <option value="stable">No Change</option>
+                                                <option value="new">New</option>
+                                            </select>
                                         </th>
                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
                                     </tr>
@@ -1484,12 +1596,18 @@ const ProjectRiskSheet = () => {
                                         // 1. Filter all sorted risks using the search and filter criteria
                                         const filteredRisks = sortedRisks.filter(risk => {
                                             const matchesCategory = filters.category === '' || risk.sub_risk_details.category_name?.toLowerCase().includes(filters.category.toLowerCase());
+                                            const matchesSubRisk = filters.subRisk === '' || (risk.sub_risk_details?.name || '').toLowerCase().includes(filters.subRisk.toLowerCase());
+                                            const matchesDescription = filters.description === '' || (risk.description || '').toLowerCase().includes(filters.description.toLowerCase());
                                             const matchesL = filters.likelihood === '' || risk.likelihood.toString() === filters.likelihood;
                                             const matchesI = filters.impact === '' || risk.impact.toString() === filters.impact;
                                             const matchesW = filters.weightage === '' || risk.weightage.toString().includes(filters.weightage);
+                                            const matchesScore = filters.score === '' || risk.risk_score?.toString().includes(filters.score);
                                             const departmentIds = [risk.owner?.toString(), ...(risk.cross_function_departments || []).map(String)].filter(Boolean);
                                             const matchesOwner = filters.owner === '' || risk.owner?.toString() === filters.owner;
                                             const matchesDepartment = filters.department === '' || departmentIds.includes(filters.department);
+                                            const matchesJustification = filters.justification === '' || (risk.justification || '').toLowerCase().includes(filters.justification.toLowerCase());
+                                            const matchesExistingControl = filters.existingControl === '' || (risk.existing_control || '').toLowerCase().includes(filters.existingControl.toLowerCase());
+                                            const matchesMitigationAction = filters.mitigationAction === '' || (risk.mitigation_action || '').toLowerCase().includes(filters.mitigationAction.toLowerCase());
                                             const matchesTrend = filters.trend === '' || risk.trend === filters.trend;
 
                                             const matchesSearch = searchQuery === '' || (
@@ -1504,7 +1622,7 @@ const ProjectRiskSheet = () => {
                                                 (risk.other_impact || '').toLowerCase().includes(searchQuery.toLowerCase())
                                             );
 
-                                            return matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend && matchesSearch;
+                                            return matchesCategory && matchesSubRisk && matchesDescription && matchesL && matchesI && matchesW && matchesScore && matchesOwner && matchesDepartment && matchesJustification && matchesExistingControl && matchesMitigationAction && matchesTrend && matchesSearch;
                                         });
 
                                         // 2. Define groups based on whether a global sort is active
@@ -1580,13 +1698,14 @@ const ProjectRiskSheet = () => {
                                                             </td>
                                                             <td className="py-3 px-4 align-top">
                                                                 <div className="flex flex-wrap gap-1.5">
-                                                                    {renderDepartmentNames(risk).length === 0 ? (
-                                                                        <span className="text-[11px] font-bold text-slate-400">-</span>
-                                                                    ) : renderDepartmentNames(risk).map((name) => (
+                                                                    {renderDepartmentNames(risk).map((name) => (
                                                                         <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                                                             {name}
                                                                         </span>
                                                                     ))}
+                                                                    {(risk.cross_function_department_names || []).length === 0 && (
+                                                                        <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-400 dark:bg-slate-800 dark:text-slate-500">NA</span>
+                                                                    )}
                                                                     {risk.pending_change_count > 0 && (
                                                                         <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
                                                                             Pending
@@ -2101,19 +2220,6 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         </div>
 
-                                        <div>
-                                            <label className="field-label">Owner Position</label>
-                                            <input
-                                                type="text"
-                                                className={clsx(
-                                                    "field-input",
-                                                    editingRisk?.proposed_metrics?.owner_position !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                )}
-                                                value={riskFormData.owner_position || ''}
-                                                onChange={e => setRiskFormData({...riskFormData, owner_position: e.target.value})}
-                                                placeholder="e.g. Head of Land Acquisition"
-                                            />
-                                        </div>
                                                                         {!(isDeptLevel && !editingRisk) && (
                                         <div className="grid grid-cols-[1fr_1fr_1.8fr] gap-x-4 gap-y-1">
                                             <label className="field-label mb-0">Likelihood (1-5)</label>
@@ -2767,11 +2873,11 @@ const ProjectRiskSheet = () => {
                                 <div className="space-y-4">
                                     <div className="flex items-center gap-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40 rounded-lg text-xs text-indigo-800 dark:text-indigo-300">
                                         <AlertCircle size={14} className="shrink-0" />
-                                        <span>Showing requested modifications compared to current values:</span>
+                                        <span>{showFullRiskRow ? 'A control, justification or mitigation change was requested — showing the full row for context:' : 'Showing requested modifications compared to current values:'}</span>
                                     </div>
 
                                     <div className="space-y-4">
-                                        {isFieldEdited('description') && (
+                                        {(isFieldEdited('description') || showFullRiskRow) && (
                                             <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-400">
                                                     Risk Description
@@ -2799,7 +2905,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Owner / Department comparison */}
-                                        {isFieldEdited('owner') && (
+                                        {(isFieldEdited('owner') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Owner / Department
@@ -2839,7 +2945,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Cross-function Departments comparison */}
-                                        {isFieldEdited('cross_function_departments') && (
+                                        {(isFieldEdited('cross_function_departments') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Cross Function Departments
@@ -2924,7 +3030,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Justification comparison */}
-                                        {isFieldEdited('justification') && (
+                                        {(isFieldEdited('justification') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Justification
@@ -2952,7 +3058,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Existing Controls comparison */}
-                                        {isFieldEdited('existing_control') && (
+                                        {(isFieldEdited('existing_control') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Existing Controls
@@ -2980,7 +3086,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Mitigation Action comparison */}
-                                        {isFieldEdited('mitigation_action') && (
+                                        {(isFieldEdited('mitigation_action') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Mitigation Action
@@ -3008,7 +3114,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Trend comparison */}
-                                        {isFieldEdited('trend') && (
+                                        {(isFieldEdited('trend') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Trend
@@ -3040,7 +3146,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Financial Impact comparison */}
-                                        {isFieldEdited('financial_impact') && (
+                                        {(isFieldEdited('financial_impact') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Quantum of Risk (VaR / PBT Impact, INR Cr)
@@ -3072,7 +3178,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Other Subjective Impact comparison */}
-                                        {isFieldEdited('other_impact') && (
+                                        {(isFieldEdited('other_impact') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Other Subjective Impact
@@ -3109,7 +3215,7 @@ const ProjectRiskSheet = () => {
                                             { field: 'mitigation_target', label: 'Target', type: 'number' },
                                             { field: 'mitigation_timeline', label: 'Timeline', type: 'date' },
                                             { field: 'mitigation_delta_measure', label: '% Delta', type: 'number' },
-                                        ].map(({ field, label, type }) => isFieldEdited(field) && (
+                                        ].map(({ field, label, type }) => (isFieldEdited(field) || showFullRiskRow) && (
                                             <div key={field} className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     {label}
@@ -3140,7 +3246,7 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         ))}
 
-                                        {isFieldEdited('mitigation_linked_to_bplan') && (
+                                        {(isFieldEdited('mitigation_linked_to_bplan') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Linked to overall B-Plan
@@ -3167,7 +3273,7 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         )}
 
-                                        {isFieldEdited('owner_position') && (
+                                        {(isFieldEdited('owner_position') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Owner Position

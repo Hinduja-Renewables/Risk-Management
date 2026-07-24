@@ -143,7 +143,7 @@ const ProjectConfigurationPage = () => {
         operational_status: 'Active',
         location: '', 
         technology: 'Solar',
-        generation_type: '',
+        taken_type: '',
         installation_type: '',
         capacity_mw: '',
         next_review_date: '',
@@ -210,7 +210,7 @@ const ProjectConfigurationPage = () => {
             operational_status: 'Active',
             location: '', 
             technology: 'Solar',
-            generation_type: '',
+            taken_type: '',
             capacity_mw: '',
             next_review_date: '',
             assessment_date: ''
@@ -226,7 +226,7 @@ const ProjectConfigurationPage = () => {
             operational_status: project.operational_status || 'Active',
             location: project.location,
             technology: project.technology,
-            generation_type: project.generation_type || '',
+            taken_type: project.taken_type || '',
             installation_type: project.installation_type || '',
             capacity_mw: project.capacity_mw || '',
             next_review_date: project.next_review_date || '',
@@ -399,13 +399,13 @@ const ProjectConfigurationPage = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label className="field-label">Generation type</label>
+                                            <label className="field-label">Taken type</label>
                                             <select
                                                 className="field-input h-10"
-                                                value={formData.generation_type}
-                                                onChange={e => setFormData({...formData, generation_type: e.target.value})}
+                                                value={formData.taken_type}
+                                                onChange={e => setFormData({...formData, taken_type: e.target.value})}
                                             >
-                                                <option value="">Select generation type</option>
+                                                <option value="">Select taken type</option>
                                                 <option value="Utility">Utility</option>
                                                 <option value="C&I">C&I</option>
                                             </select>
@@ -732,7 +732,7 @@ const ProjectConfigurationPage = () => {
                                                 </div>
                                                 <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                                                     <Layers size={12} />
-                                                    {[project.generation_type, project.installation_type].filter(Boolean).join(' • ') || '—'}
+                                                    {[project.taken_type, project.installation_type].filter(Boolean).join(' • ') || '—'}
                                                 </div>
                                             </div>
                                         </td>

@@ -29,7 +29,7 @@ class Project(models.Model):
         ('Under Construction', 'Under Construction'),
         ('Operational', 'Operational'),
     ]
-    GENERATION_TYPE_CHOICES = [
+    TAKEN_TYPE_CHOICES = [
         ('Utility', 'Utility'),
         ('C&I', 'C&I'),
     ]
@@ -43,7 +43,7 @@ class Project(models.Model):
     operational_status = models.CharField(max_length=100, default='Active')
     location = models.CharField(max_length=255, blank=True)
     technology = models.CharField(max_length=255, blank=True)
-    generation_type = models.CharField(max_length=100, blank=True, choices=GENERATION_TYPE_CHOICES)
+    taken_type = models.CharField(max_length=100, blank=True, choices=TAKEN_TYPE_CHOICES)
     installation_type = models.CharField(max_length=100, blank=True, choices=INSTALLATION_TYPE_CHOICES)
     capacity_mw = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     assessment_date = models.DateField(null=True, blank=True)
