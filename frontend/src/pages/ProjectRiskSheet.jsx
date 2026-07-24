@@ -992,11 +992,6 @@ const ProjectRiskSheet = () => {
         return '-';
     };
 
-    const renderDepartmentNames = (risk) => {
-        const names = [risk.owner_name, ...(risk.cross_function_department_names || [])].filter(Boolean);
-        return [...new Set(names)];
-    };
-
     const getSubRiskById = (subRiskId) => {
         if (!subRiskId) return null;
         for (const cat of categories) {
@@ -1698,14 +1693,13 @@ const ProjectRiskSheet = () => {
                                                             </td>
                                                             <td className="py-3 px-4 align-top">
                                                                 <div className="flex flex-wrap gap-1.5">
-                                                                    {renderDepartmentNames(risk).map((name) => (
+                                                                    {(risk.cross_function_department_names || []).length === 0 ? (
+                                                                        <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-400 dark:bg-slate-800 dark:text-slate-500">NA</span>
+                                                                    ) : risk.cross_function_department_names.map((name) => (
                                                                         <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                                                             {name}
                                                                         </span>
                                                                     ))}
-                                                                    {(risk.cross_function_department_names || []).length === 0 && (
-                                                                        <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-400 dark:bg-slate-800 dark:text-slate-500">NA</span>
-                                                                    )}
                                                                     {risk.pending_change_count > 0 && (
                                                                         <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
                                                                             Pending
