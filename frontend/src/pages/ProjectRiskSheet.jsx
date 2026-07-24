@@ -1434,7 +1434,7 @@ const ProjectRiskSheet = () => {
                                                 value={filters.owner}
                                                 onChange={(e) => setFilters((prev) => ({ ...prev, owner: e.target.value }))}
                                                 onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
                                             >
                                                 <option value="">All owners</option>
                                                 {departments.map((d) => (
@@ -1447,7 +1447,7 @@ const ProjectRiskSheet = () => {
                                             <select
                                                 value={filters.department}
                                                 onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
                                             >
                                                 <option value="">All departments</option>
                                                 {departments.map((d) => (
@@ -1456,7 +1456,7 @@ const ProjectRiskSheet = () => {
                                             </select>
                                         </th>
                                         <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('likelihood')}
                                         >
                                             <div className="flex items-center justify-center gap-1">
@@ -1469,14 +1469,14 @@ const ProjectRiskSheet = () => {
                                                 value={filters.likelihood}
                                                 onChange={(e) => setFilters((prev) => ({ ...prev, likelihood: e.target.value }))}
                                                 onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
                                             >
                                                 <option value="">All</option>
                                                 {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
                                             </select>
                                         </th>
                                         <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('impact')}
                                         >
                                             <div className="flex items-center justify-center gap-1">
@@ -1489,14 +1489,14 @@ const ProjectRiskSheet = () => {
                                                 value={filters.impact}
                                                 onChange={(e) => setFilters((prev) => ({ ...prev, impact: e.target.value }))}
                                                 onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
                                             >
                                                 <option value="">All</option>
                                                 {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
                                             </select>
                                         </th>
                                         <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16 cursor-pointer hover:bg-slate-800 transition-colors"
+                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
                                             onClick={() => handleSort('weightage')}
                                         >
                                             <div className="flex items-center justify-center gap-1">
@@ -1509,7 +1509,7 @@ const ProjectRiskSheet = () => {
                                                 value={filters.weightage}
                                                 onChange={(e) => setFilters((prev) => ({ ...prev, weightage: e.target.value }))}
                                                 onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
                                             >
                                                 <option value="">All</option>
                                                 <option value="0.75">0.75</option>
@@ -1579,7 +1579,7 @@ const ProjectRiskSheet = () => {
                                             <select
                                                 value={filters.trend}
                                                 onChange={(e) => setFilters((prev) => ({ ...prev, trend: e.target.value }))}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer"
+                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
                                             >
                                                 <option value="">All</option>
                                                 <option value="up">Increasing</option>
