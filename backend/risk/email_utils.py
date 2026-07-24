@@ -953,7 +953,7 @@ def notify_user_edit(edited_profile, updated_by, changes=None):
             user=admin,
             title=title,
             message=message,
-            link='/system-settings',
+            link='/admin/settings',
             template_name='email/user_edited.html',
             context=context.copy(),
         )
