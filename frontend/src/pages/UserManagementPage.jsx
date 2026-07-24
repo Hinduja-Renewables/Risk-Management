@@ -138,6 +138,14 @@ const UserManagementPage = () => {
             pushToast({ type: 'error', title: 'Invalid Email', message: 'Emails must belong to @hindujarenewables.com' });
             return;
         }
+        if (!submissionData.role) {
+            pushToast({ type: 'error', title: 'Role required', message: 'Please assign a security role.' });
+            return;
+        }
+        if (!submissionData.assigned_projects || submissionData.assigned_projects.length === 0) {
+            pushToast({ type: 'error', title: 'Project required', message: 'Please assign at least one project.' });
+            return;
+        }
         try {
             if (editingUser) {
                 await axios.patch(`/api/profiles/${editingUser.id}/`, submissionData);
@@ -384,15 +392,15 @@ const UserManagementPage = () => {
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="field-label">Security role</label>
-                                    <select className="field-input" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
+                                    <label className="field-label">Security role *</label>
+                                    <select className="field-input" required value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
                                         <option value="">-- Choose role --</option>
                                         {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                                     </select>
                                 </div>
                                 <div>
                                     <div className="flex justify-between items-center mb-1.5">
-                                        <label className="field-label mb-0">Assigned projects</label>
+                                        <label className="field-label mb-0">Assigned projects *</label>
                                         {projects.length > 0 && (
                                             <button
                                                 type="button"
