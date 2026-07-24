@@ -61,6 +61,8 @@ const ProjectListPage = () => {
 
     useEffect(() => {
         fetchProjects();
+        const interval = setInterval(fetchProjects, 30000);
+        return () => clearInterval(interval);
     }, []);
 
     const fetchProjects = async () => {

@@ -19,7 +19,7 @@ import NotificationsPage from "../pages/NotificationsPage";
 import EnterpriseRisksPage from "../pages/EnterpriseRisksPage";
 
 const AppRouter = () => {
-  const { isAuthenticated, canView } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   return (
     <Routes>
@@ -54,7 +54,7 @@ const AppRouter = () => {
         path="/"
         element={
           <Navigate
-            to={isAuthenticated ? (canView('dashboard') ? ROUTES.DASHBOARD : ROUTES.PROJECTS) : ROUTES.LOGIN}
+            to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.LOGIN}
             replace
           />
         }

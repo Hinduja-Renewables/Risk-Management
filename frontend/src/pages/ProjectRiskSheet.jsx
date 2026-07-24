@@ -496,9 +496,12 @@ const ProjectRiskSheet = () => {
     const isOwnDepartmentRisk = (risk) => risk?.owner != null && userDepartmentIds.includes(String(risk.owner));
     // Whether the user can ever edit risks in this project at all (gates the Add button etc).
     const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly);
-    // Whether the user can edit this specific risk row. For 'all_edit_own', full visibility
-    // is granted but edits are restricted to risks owned by the user's own department(s).
-    const canEditRow = (risk) => canEditRisks && (riskAccess !== 'all_edit_own' || isOwnDepartmentRisk(risk));
+    // Whether the user can edit this specific risk row. For 'department' and 'all_edit_own',
+    // visibility includes cross-functional risks, but edits are restricted to risks owned
+    // by the user's own department(s) -- cross-functional risks are view-only.
+    const canEditRow = (risk) => canEditRisks && (
+        (riskAccess !== 'department' && riskAccess !== 'all_edit_own') || isOwnDepartmentRisk(risk)
+    );
     const canEditRiskDetails = !selectedMonth && canEditApprovals();
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
@@ -571,6 +574,8 @@ const ProjectRiskSheet = () => {
 
     useEffect(() => {
         fetchData();
+        const interval = setInterval(() => fetchData(true), 30000);
+        return () => clearInterval(interval);
     }, [id, selectedMonth]);
 
     useEffect(() => {
@@ -578,21 +583,6 @@ const ProjectRiskSheet = () => {
         const row = document.getElementById(`risk-row-${highlightRiskId}`);
         if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, [loading, highlightRiskId, risks]);
-
-    const handleDeleteRisk = async (riskId) => {
-        if (!window.confirm("Are you sure you want to delete this risk entry?")) return;
-        try {
-            await axios.delete(`/api/risks/${riskId}/`);
-            pushToast({
-                type: 'success',
-                title: 'Deleted',
-                message: user?.user?.is_superuser ? 'Risk entry removed across all projects.' : 'Risk entry removed.'
-            });
-            fetchData(true);
-        } catch (err) {
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to delete risk.' });
-        }
-    };
 
     const handleEscalateRisk = async (riskId) => {
         if (!window.confirm("Escalate this risk to the department head now?")) return;
@@ -1841,14 +1831,6 @@ const ProjectRiskSheet = () => {
                                                                         <Edit2 size={14} />
                                                                     </button>
                                                                 )}
-                                                                {riskAccess === 'all' && (
-                                                                    <button
-                                                                        onClick={() => handleDeleteRisk(risk.id)}
-                                                                        className="p-1 text-slate-400 hover:text-red-600 transition"
-                                                                    >
-                                                                        <Trash2 size={14} />
-                                                                    </button>
-                                                                )}
                                                                 {canEditApprovals() && (
                                                                     <button
                                                                         onClick={() => handleEscalateRisk(risk.id)}
@@ -1975,63 +1957,26 @@ const ProjectRiskSheet = () => {
                                                         <div className="grid grid-cols-2 gap-6">
                                                             <div>
                                                                 <label className="field-label">Risk Category</label>
-                                                                <select
-                                                                    className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
-                                                                    required
-                                                                    value={riskFormData.category_id}
-                                                                    onChange={e => {
-                                                                        const nextCategoryId = e.target.value;
-                                                                        const nextCategory = categories.find((cat) => String(cat.id) === String(nextCategoryId));
-                                                                        const nextSubRisk = nextCategory?.sub_risks?.[0];
-                                                                        setRiskFormData({
-                                                                            ...riskFormData,
-                                                                            category_id: nextCategoryId,
-                                                                            sub_risk: nextSubRisk ? String(nextSubRisk.id) : ''
-                                                                        });
-                                                                    }}
-                                                                    disabled={!canEditRiskDetails}
-                                                                >
-                                                                    <option value="">-- Choose Category --</option>
-                                                                    {categories.map(cat => (
-                                                                        <option key={cat.id} value={cat.id}>{cat.name}</option>
-                                                                    ))}
-                                                                </select>
+                                                                <p className="field-input bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center">
+                                                                    {categories.find(cat => String(cat.id) === String(riskFormData.category_id))?.name || '-'}
+                                                                </p>
                                                             </div>
                                                             <div>
                                                                 <label className="field-label">Sub-Risk</label>
-                                                                <select
-                                                                    className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
-                                                                    required
-                                                                    value={riskFormData.sub_risk}
-                                                                    onChange={e => setRiskFormData({...riskFormData, sub_risk: e.target.value})}
-                                                                    disabled={!canEditRiskDetails}
-                                                                >
-                                                                    <option value="">-- Choose Sub-Risk --</option>
-                                                                    {editSubRisks.map(subRisk => (
-                                                                        <option key={subRisk.id} value={subRisk.id}>{subRisk.name}</option>
-                                                                    ))}
-                                                                </select>
+                                                                <p className="field-input bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center">
+                                                                    {editSubRisks.find(subRisk => String(subRisk.id) === String(riskFormData.sub_risk))?.name || '-'}
+                                                                </p>
                                                             </div>
                                                         </div>
                                                         <div>
                                                             <label className="field-label">Risk Description</label>
-                                                            <textarea
-                                                                className={clsx(
-                                                                    "field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
-                                                                    editingRisk?.proposed_metrics?.description !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                                )}
-                                                                rows={3}
-                                                                value={riskFormData.description}
-                                                                onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
-                                                                placeholder="Detailed description of the risk event..."
-                                                                disabled={!canEditRiskDetails}
-                                                            />
-                                                        </div>
-                                                        {!canEditRiskDetails && (
-                                                            <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">
-                                                                Only users with approval permission can change the risk category, sub-risk, and description.
+                                                            <p className="field-input bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-pre-wrap">
+                                                                {riskFormData.description || '-'}
                                                             </p>
-                                                        )}
+                                                        </div>
+                                                        <p className="text-[12px] font-bold text-slate-500 dark:text-slate-400">
+                                                            Category, sub-risk, and description can only be changed from Master Data.
+                                                        </p>
                                                     </div>
                                                 ) : (
                                                     <div className="space-y-4">
@@ -2204,7 +2149,7 @@ const ProjectRiskSheet = () => {
                                                 )}
                                                 value={riskFormData.weightage}
                                                 onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
-                                                disabled={false}
+                                                disabled={!canEditRiskDetails}
                                             >
                                                 <option value="0.75">0.75 (Low)</option>
                                                 <option value="1">1.0 (Standard)</option>

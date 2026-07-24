@@ -1494,24 +1494,28 @@ const RiskDashboard = () => {
     };
 
     useEffect(() => {
-        if (!data) {
-            setLoading(true);
-        } else {
-            setIsFetching(true);
-        }
         const url = minScore ? `/api/dashboard/?min_score=${minScore}` : '/api/dashboard/';
-        axios.get(url)
-            .then(res => {
-                setData(res.data);
-                setLoading(false);
-                setIsFetching(false);
-            })
-            .catch(err => {
-                console.error("Failed to fetch dashboard data", err);
-                setError(err.message || "Failed to connect to risk server");
-                setLoading(false);
-                setIsFetching(false);
-            });
+        const load = (silent) => {
+            if (!silent) {
+                if (!data) setLoading(true);
+                else setIsFetching(true);
+            }
+            axios.get(url)
+                .then(res => {
+                    setData(res.data);
+                    setLoading(false);
+                    setIsFetching(false);
+                })
+                .catch(err => {
+                    console.error("Failed to fetch dashboard data", err);
+                    setError(err.message || "Failed to connect to risk server");
+                    setLoading(false);
+                    setIsFetching(false);
+                });
+        };
+        load(false);
+        const interval = setInterval(() => load(true), 30000);
+        return () => clearInterval(interval);
     }, [minScore]);
 
     if (loading && !data) return (

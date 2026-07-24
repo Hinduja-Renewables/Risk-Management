@@ -72,8 +72,8 @@ const EnterpriseRisksPage = () => {
   const fileInputRef = useRef(null);
 
   // Fetch risks from backend
-  const loadRisks = async () => {
-    setLoading(true);
+  const loadRisks = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const response = await axios.get("/api/enterprise-risks/");
@@ -82,12 +82,14 @@ const EnterpriseRisksPage = () => {
       console.error("Error fetching enterprise risks:", err);
       setError("Failed to load enterprise risks. Please make sure the backend is active.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadRisks();
+    const interval = setInterval(() => loadRisks(true), 30000);
+    return () => clearInterval(interval);
   }, []);
 
   // Form handle change
