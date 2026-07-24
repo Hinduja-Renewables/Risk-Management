@@ -3030,7 +3030,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Justification comparison */}
-                                        {(isFieldEdited('justification') || showFullRiskRow) && (
+                                        {(
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Justification
@@ -3058,7 +3058,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Existing Controls comparison */}
-                                        {(isFieldEdited('existing_control') || showFullRiskRow) && (
+                                        {(
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Existing Controls
@@ -3086,7 +3086,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Mitigation Action comparison */}
-                                        {(isFieldEdited('mitigation_action') || showFullRiskRow) && (
+                                        {(
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400">
                                                     Mitigation Action
