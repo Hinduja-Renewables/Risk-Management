@@ -73,7 +73,10 @@ class UserManagementNotificationTest(TestCase):
         self.assertTrue(user.has_usable_password())
 
     def test_user_edit_notification(self):
-        """Test notification email is sent to admins when user is updated."""
+        """Test in-app notification is created and consolidated into daily digest when user is updated."""
+        from risk.models import InAppNotification
+        from risk.email_utils import send_daily_digest_for_user
+
         # Create another user first
         user_to_edit = User.objects.create_user(username="to_edit", email="edit_me@example.com")
         profile_to_edit = user_to_edit.profile
@@ -90,14 +93,16 @@ class UserManagementNotificationTest(TestCase):
         
         self.assertEqual(response.status_code, 200)
         
-        # Check notification email is sent to admin_user
-        self.assertEqual(len(mail.outbox), 1)
-        email = mail.outbox[0]
-        self.assertEqual(email.to, [self.admin_user.email])
-        self.assertIn('User Profile Updated', email.subject)
+        # Check in-app notification is created for admin_user
+        admin_notifications = InAppNotification.objects.filter(user=self.admin_user)
+        self.assertTrue(admin_notifications.filter(title__icontains='User Profile Updated').exists())
+        
+        # Instant per-event email should not be sent (consolidated into 6 PM IST daily digest)
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_project_edit_notification(self):
-        """Test notification email is sent to admins when a project is updated."""
+        """Test in-app notification is created and direct log is recorded when a project is updated."""
+        from risk.models import InAppNotification, AuditLog
         project = Project.objects.create(name="Project Alpha", code="PA-01", stage="Pipeline")
         
         mail.outbox = []
@@ -110,17 +115,17 @@ class UserManagementNotificationTest(TestCase):
         
         self.assertEqual(response.status_code, 200)
         
-        # Check notification email is sent to admin_user
-        recipient_emails = [addr for msg in mail.outbox for addr in msg.to]
-        self.assertIn(self.admin_user.email, recipient_emails)
+        # Check in-app notification is created for admin_user
+        admin_notifications = InAppNotification.objects.filter(user=self.admin_user)
+        self.assertTrue(admin_notifications.filter(title__icontains='Project Updated').exists())
         
-        subjects = [msg.subject for msg in mail.outbox]
-        self.assertTrue(any('Project Updated' in s for s in subjects))
+        # Instant per-event email is not sent
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_risk_edit_notification_direct(self):
-        """Test notification email is sent to admins when a risk is directly updated."""
+        """Test in-app notification is created when a risk is directly updated."""
+        from risk.models import InAppNotification, RiskCategory, SubRisk, RiskEntry
         project = Project.objects.create(name="Project Beta", code="PB-01", stage="Pipeline")
-        from risk.models import RiskCategory, SubRisk, RiskEntry
         category = RiskCategory.objects.create(name="Financial", display_order=1)
         sub_risk = SubRisk.objects.create(category=category, name="Currency Fluctuation")
         risk = RiskEntry.objects.create(
@@ -143,17 +148,17 @@ class UserManagementNotificationTest(TestCase):
         
         self.assertEqual(response.status_code, 200)
         
-        # Check notification email is sent to admin_user
-        recipient_emails = [addr for msg in mail.outbox for addr in msg.to]
-        self.assertIn(self.admin_user.email, recipient_emails)
+        # Check in-app notification is created for admin_user
+        admin_notifications = InAppNotification.objects.filter(user=self.admin_user)
+        self.assertTrue(admin_notifications.filter(title__icontains='Risk Updated').exists())
         
-        subjects = [msg.subject for msg in mail.outbox]
-        self.assertTrue(any('Risk Updated' in s for s in subjects))
+        # Instant per-event email is not sent
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_risk_edit_notification_approval(self):
-        """Test notification email is sent to admins when a risk change request is approved."""
+        """Test in-app notification is created when a risk change request is approved."""
+        from risk.models import InAppNotification, RiskCategory, SubRisk, RiskEntry, RiskChangeRequest
         project = Project.objects.create(name="Project Gamma", code="PG-01", stage="Pipeline")
-        from risk.models import RiskCategory, SubRisk, RiskEntry, RiskChangeRequest
         category = RiskCategory.objects.create(name="Operational", display_order=1)
         sub_risk = SubRisk.objects.create(category=category, name="Hardware Failure")
         risk = RiskEntry.objects.create(
@@ -184,12 +189,12 @@ class UserManagementNotificationTest(TestCase):
         
         self.assertEqual(response.status_code, 200)
         
-        # Check that a "Risk Updated" email was sent to admins
-        recipient_emails = [addr for msg in mail.outbox for addr in msg.to]
-        self.assertIn(self.admin_user.email, recipient_emails)
+        # Check that in-app notification was created for requester
+        requester_notifications = InAppNotification.objects.filter(user=self.staff_user)
+        self.assertTrue(requester_notifications.filter(title__icontains='Request Approved').exists())
         
-        subjects = [msg.subject for msg in mail.outbox]
-        self.assertTrue(any('Risk Updated' in s for s in subjects))
+        # Instant per-event email is not sent (batched into 6 PM IST daily digest)
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_manual_welcome_email(self):
         """Test manually triggering welcome email for an existing user."""

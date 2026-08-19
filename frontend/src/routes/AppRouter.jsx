@@ -1,66 +1,81 @@
+import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import { ROUTES } from "../constants/routes";
 import { useAuth } from "../contexts/AuthContext";
+import Skeleton from "../components/common/Skeleton";
 import LoginPage from "../pages/LoginPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import ProtectedRoute from "./ProtectedRoute";
-import RiskDashboard from "../pages/RiskDashboard";
-import ProjectListPage from "../pages/ProjectListPage";
-import ProjectConfigurationPage from "../pages/ProjectConfigurationPage";
-import ProjectRiskSheet from "../pages/ProjectRiskSheet";
-import AdminSettingsPage from "../pages/AdminSettingsPage";
-import MasterDataPage from "../pages/admin/MasterDataPage";
-import AuditLogsPage from "../pages/AuditLogsPage";
-import HistoricalRepositoryPage from "../pages/HistoricalRepositoryPage";
-import NotificationsPage from "../pages/NotificationsPage";
-import EnterpriseRisksPage from "../pages/EnterpriseRisksPage";
+
+// Signed-in pages are split out of the initial bundle: landing on /login should
+// not cost the download and parse of every chart, table and admin screen.
+const RiskDashboard = lazy(() => import("../pages/RiskDashboard"));
+const ProjectListPage = lazy(() => import("../pages/ProjectListPage"));
+const ProjectConfigurationPage = lazy(() => import("../pages/ProjectConfigurationPage"));
+const ProjectRiskSheet = lazy(() => import("../pages/ProjectRiskSheet"));
+const AdminSettingsPage = lazy(() => import("../pages/AdminSettingsPage"));
+const MasterDataPage = lazy(() => import("../pages/admin/MasterDataPage"));
+const AuditLogsPage = lazy(() => import("../pages/AuditLogsPage"));
+const HistoricalRepositoryPage = lazy(() => import("../pages/HistoricalRepositoryPage"));
+const NotificationsPage = lazy(() => import("../pages/NotificationsPage"));
+const EnterpriseRisksPage = lazy(() => import("../pages/EnterpriseRisksPage"));
+
+const PageFallback = () => (
+  <div className="space-y-4 p-8">
+    <Skeleton className="h-10 w-1/4" />
+    <Skeleton className="h-32 rounded-2xl" />
+    <Skeleton className="h-64 rounded-2xl" />
+  </div>
+);
 
 const AppRouter = () => {
-  const { isAuthenticated, canView } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   return (
-    <Routes>
-      <Route path={ROUTES.LOGIN} element={<LoginPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <Suspense fallback={<PageFallback />}>
+      <Routes>
+        <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-      <Route
-        element={
-          <ProtectedRoute>
-            <AppLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route path={ROUTES.DASHBOARD} element={<RiskDashboard />} />
-        <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
-        <Route path={ROUTES.ENTERPRISE_RISKS} element={<EnterpriseRisksPage />} />
-        <Route path={ROUTES.PROJECT_CONFIG} element={<ProjectConfigurationPage />} />
-        <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
-        <Route path={ROUTES.HISTORICAL_REPOSITORY} element={<HistoricalRepositoryPage />} />
-        <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
-        
-        {/* Consolidated Admin Settings */}
-        <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />
-        <Route path={ROUTES.MASTER_DATA} element={<MasterDataPage />} />
-        
-        {/* Audit Logs */}
-        <Route path={ROUTES.AUDIT_LOGS} element={<AuditLogsPage />} />
-      </Route>
+        <Route
+          element={
+            <ProtectedRoute>
+              <AppLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path={ROUTES.DASHBOARD} element={<RiskDashboard />} />
+          <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
+          <Route path={ROUTES.ENTERPRISE_RISKS} element={<EnterpriseRisksPage />} />
+          <Route path={ROUTES.PROJECT_CONFIG} element={<ProjectConfigurationPage />} />
+          <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
+          <Route path={ROUTES.HISTORICAL_REPOSITORY} element={<HistoricalRepositoryPage />} />
+          <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
 
-      <Route
-        path="/"
-        element={
-          <Navigate
-            to={isAuthenticated ? (canView('dashboard') ? ROUTES.DASHBOARD : ROUTES.PROJECTS) : ROUTES.LOGIN}
-            replace
-          />
-        }
-      />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+          {/* Consolidated Admin Settings */}
+          <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />
+          <Route path={ROUTES.MASTER_DATA} element={<MasterDataPage />} />
+
+          {/* Audit Logs */}
+          <Route path={ROUTES.AUDIT_LOGS} element={<AuditLogsPage />} />
+        </Route>
+
+        <Route
+          path="/"
+          element={
+            <Navigate
+              to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.LOGIN}
+              replace
+            />
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 };
 

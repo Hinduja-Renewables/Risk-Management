@@ -4,6 +4,7 @@ import PageTitleBar from '../../components/common/PageTitleBar';
 import DataTable from '../../components/common/DataTable';
 import Modal from '../../components/common/Modal';
 import { Database, Plus, Edit2, Trash2, AlertCircle } from 'lucide-react';
+import { useLiveRefresh } from '../../contexts/RealtimeContext';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -22,9 +23,9 @@ const MasterDataPage = () => {
     
     const { register, handleSubmit, reset, formState: { errors } } = useForm();
 
-    const fetchData = useCallback(async () => {
+    const fetchData = useCallback(async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const [risksRes, catsRes, deptsRes, projsRes] = await Promise.all([
                 axios.get('/api/risks/master_list/'),
                 axios.get('/api/risk-categories/'),
@@ -45,6 +46,8 @@ const MasterDataPage = () => {
     useEffect(() => {
         fetchData();
     }, [fetchData]);
+
+    useLiveRefresh(['master-data', 'risks', 'admin'], () => fetchData(true));
 
     const openAddModal = () => {
         setEditingRisk(null);

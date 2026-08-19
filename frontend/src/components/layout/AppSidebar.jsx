@@ -37,7 +37,7 @@ const AppSidebar = () => {
 
   const collapsed = !isHovered;
 
-  const filteredMenu = useMemo(() => APP_MENU.filter(m => canView(m.module)), [user]);
+  const filteredMenu = useMemo(() => APP_MENU.filter(m => m.module === 'dashboard' || canView(m.module)), [user]);
   const filteredAdminMenu = useMemo(() => ADMIN_MENU.filter(m => canView(m.module)), [user]);
 
   return (
@@ -45,7 +45,7 @@ const AppSidebar = () => {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className={clsx(
-        "hidden h-full shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
+        "hidden fixed left-0 top-14 bottom-10 z-20 shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
         collapsed ? "w-20" : "w-56",
       )}
     >
@@ -124,7 +124,6 @@ const AppSidebar = () => {
           "text-[10px] font-bold text-slate-400 dark:text-slate-500 leading-tight",
           collapsed && "text-center"
         )}>
-          {collapsed ? "HR ©" : "All rights reserved © Hinduja Renewables"}
         </p>
       </div>
     </aside>

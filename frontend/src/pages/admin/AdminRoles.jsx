@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import SectionCard from '../../components/common/SectionCard';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import DataTable from '../../components/common/DataTable';
 import { Shield, Plus, Edit2, Trash2, X, Check, Lock } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { useUi } from '../../contexts/UiContext';
+import { useLiveRefresh } from '../../contexts/RealtimeContext';
 import clsx from 'clsx';
 
 const AdminRoles = () => {
@@ -39,6 +41,8 @@ const AdminRoles = () => {
         window.addEventListener('open-role-modal', openModal);
         return () => window.removeEventListener('open-role-modal', openModal);
     }, []);
+
+    useLiveRefresh('admin', () => fetchRoles());
 
     const fetchRoles = async () => {
         try {
@@ -164,95 +168,107 @@ const AdminRoles = () => {
         return badges;
     };
 
+    const columns = [
+        {
+            key: 'name',
+            label: 'Role name',
+            render: (val) => (
+                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                    <div className="p-1.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md">
+                        <Shield size={14} />
+                    </div>
+                    {val}
+                </div>
+            ),
+        },
+        {
+            key: 'permissions',
+            label: 'Permissions matrix',
+            sortable: false,
+            filterable: false,
+            exportable: false,
+            render: (_val, role) => (
+                <div className="flex flex-wrap gap-1.5">
+                    {/* Standard modules */}
+                    {standardModules.map(mod => {
+                        const perms = role.permissions?.[mod.id] || { view: false, edit: false };
+                        if (!perms.view && !perms.edit) return null;
+                        return (
+                            <div key={mod.id} className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
+                                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{mod.label}</span>
+                                <div className="flex gap-1">
+                                    {perms.view && <span className="badge text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20">View</span>}
+                                    {perms.edit && <span className="badge text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20">Edit</span>}
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {/* Risks module */}
+                    {(() => {
+                        const badge = getRisksDisplayBadge(role.permissions);
+                        const approvalBadges = getApprovalsDisplayBadges(role.permissions);
+                        if (!badge && approvalBadges.length === 0) return null;
+                        return (
+                            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
+                                {badge && <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Risks</span>}
+                                {badge && <span className={clsx("badge border", badge.color)}>{badge.label}</span>}
+                                {approvalBadges.map((approvalBadge) => (
+                                    <span key={approvalBadge.label} className={clsx("badge border", approvalBadge.color)}>{approvalBadge.label}</span>
+                                ))}
+                            </div>
+                        );
+                    })()}
+                </div>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            sortable: false,
+            filterable: false,
+            exportable: false,
+            className: 'text-right',
+            render: (_val, role) => (
+                <div className="flex justify-end gap-1">
+                    <button
+                        onClick={() => {
+                            setEditingRole(role);
+                            setFormData({ name: role.name, permissions: role.permissions || {} });
+                            setIsModalOpen(true);
+                        }}
+                        className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                        title="Edit Role"
+                    >
+                        <Edit2 size={14} />
+                    </button>
+                    <button
+                        onClick={() => {
+                            setRoleToDelete(role);
+                            setIsDeleteDialogOpen(true);
+                        }}
+                        className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                        title="Delete Role"
+                    >
+                        <Trash2 size={14} />
+                    </button>
+                </div>
+            ),
+        },
+    ];
+
     return (
         <>
             <div className="flex-1 animate-slide-in flex flex-col min-h-0">
-                <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 shadow-sm rounded-md overflow-hidden min-h-0">
-                    <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
-                        <table className="w-full text-left border-separate border-spacing-0">
-                            <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs tracking-tight">
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-5 w-1/4">Role name</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 w-2/3">Permissions matrix</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-5">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {roles.map((role, idx) => (
-                                    <tr key={role.id} className={clsx(
-                                        "hover:bg-blue-50/50 dark:hover:bg-blue-500/5 transition-colors group border-b border-slate-50 dark:border-slate-800",
-                                        idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
-                                    )}>
-                                        <td className="py-2 px-3 pl-5 font-normal text-slate-700 dark:text-slate-200">
-                                            <div className="flex items-center gap-2">
-                                                <div className="p-1.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md">
-                                                    <Shield size={14} />
-                                                </div>
-                                                {role.name}
-                                            </div>
-                                        </td>
-                                        <td className="py-2 px-3">
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {/* Standard modules */}
-                                                {standardModules.map(mod => {
-                                                    const perms = role.permissions?.[mod.id] || { view: false, edit: false };
-                                                    if (!perms.view && !perms.edit) return null;
-                                                    return (
-                                                        <div key={mod.id} className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
-                                                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{mod.label}</span>
-                                                            <div className="flex gap-1">
-                                                                {perms.view && <span className="badge text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20">View</span>}
-                                                                {perms.edit && <span className="badge text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20">Edit</span>}
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                                {/* Risks module */}
-                                                {(() => {
-                                                    const badge = getRisksDisplayBadge(role.permissions);
-                                                    const approvalBadges = getApprovalsDisplayBadges(role.permissions);
-                                                    if (!badge && approvalBadges.length === 0) return null;
-                                                    return (
-                                                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50/50 dark:bg-slate-800/50 rounded border border-slate-100 dark:border-slate-800">
-                                                            {badge && <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Risks</span>}
-                                                            {badge && <span className={clsx("badge border", badge.color)}>{badge.label}</span>}
-                                                            {approvalBadges.map((approvalBadge) => (
-                                                                <span key={approvalBadge.label} className={clsx("badge border", approvalBadge.color)}>{approvalBadge.label}</span>
-                                                            ))}
-                                                        </div>
-                                                    );
-                                                })()}
-                                            </div>
-                                        </td>
-                                        <td className="py-1.5 px-3 text-right pr-5">
-                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button 
-                                                    onClick={() => {
-                                                        setEditingRole(role);
-                                                        setFormData({ name: role.name, permissions: role.permissions || {} });
-                                                        setIsModalOpen(true);
-                                                    }}
-                                                    className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
-                                                    title="Edit Role"
-                                                >
-                                                    <Edit2 size={14} />
-                                                </button>
-                                                <button 
-                                                    onClick={() => {
-                                                        setRoleToDelete(role);
-                                                        setIsDeleteDialogOpen(true);
-                                                    }}
-                                                    className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
-                                                    title="Delete Role"
-                                                >
-                                                    <Trash2 size={14} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                <SectionCard noPadding className="flex-1 flex flex-col border border-enterprise-line shadow-sm rounded-md overflow-hidden min-h-0">
+                    <div className="flex-1 flex flex-col min-h-0 p-3">
+                        <DataTable
+                            columns={columns}
+                            rows={roles}
+                            rowKey="id"
+                            exportFileName="Roles"
+                            emptyTitle="No roles defined"
+                            emptyDescription="Create a role to grant module access."
+                        />
                     </div>
                 </SectionCard>
             </div>

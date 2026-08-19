@@ -3,29 +3,34 @@ import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { History, User, Info, Clock, Shield, Download } from 'lucide-react';
+import DataTable from '../components/common/DataTable';
+import { Clock, Shield } from 'lucide-react';
 import clsx from 'clsx';
-// Remove missing dependency import
-// import { format } from 'date-fns';
+import { useLiveRefresh } from '../contexts/RealtimeContext';
 
-
+const ACTION_OPTIONS = ['CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'REJECT', 'REQUEST_UPDATE', 'SNAPSHOT', 'SEED', 'SEED_COMPLETE'];
+const MODULE_OPTIONS = ['Project', 'Risk', 'Department', 'System'];
 
 const AuditLogsPage = () => {
     const [loading, setLoading] = useState(true);
     const [logs, setLogs] = useState([]);
     const [exporting, setExporting] = useState(false);
 
+    const fetchLogs = () => axios.get('/api/audit-logs/')
+        .then(res => {
+            setLogs(res.data);
+            setLoading(false);
+        })
+        .catch(err => {
+            console.error("Failed to fetch logs", err);
+            setLoading(false);
+        });
+
     useEffect(() => {
-        axios.get('/api/audit-logs/')
-            .then(res => {
-                setLogs(res.data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Failed to fetch logs", err);
-                setLoading(false);
-            });
+        fetchLogs();
     }, []);
+
+    useLiveRefresh('audit-logs', () => fetchLogs());
 
     const handleExport = async () => {
         setExporting(true);
@@ -57,96 +62,95 @@ const AuditLogsPage = () => {
         }
     };
 
+    const columns = [
+        {
+            key: 'timestamp',
+            label: 'Timestamp',
+            filterType: 'date-range',
+            render: (val) => (
+                <div className="flex items-center gap-2 text-slate-500 font-medium whitespace-nowrap">
+                    <Clock size={12} />
+                    {new Date(val).toLocaleString('en-IN', {
+                        day: '2-digit', month: 'short', year: 'numeric',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    })}
+                </div>
+            ),
+        },
+        {
+            key: 'user_name',
+            label: 'User',
+            render: (val) => (
+                <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold badge shrink-0">
+                        {val?.[0]?.toUpperCase() || 'S'}
+                    </div>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">{val}</span>
+                </div>
+            ),
+        },
+        {
+            key: 'action',
+            label: 'Action',
+            filterType: 'select',
+            filterOptions: ACTION_OPTIONS,
+            render: (val) => <span className={clsx("badge border", getActionColor(val))}>{val}</span>,
+        },
+        {
+            key: 'module',
+            label: 'Module',
+            filterType: 'select',
+            filterOptions: MODULE_OPTIONS,
+            render: (val) => (
+                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold text-xs">
+                    <Shield size={12} className="text-slate-400" />
+                    {val}
+                </div>
+            ),
+        },
+        {
+            key: 'details',
+            label: 'Details',
+            render: (val) => (
+                <div className="text-slate-600 dark:text-slate-400 font-medium max-w-md truncate hover:whitespace-normal transition-all">
+                    {val}
+                </div>
+            ),
+        },
+        {
+            key: 'comment',
+            label: 'Comment',
+            render: (val) => (
+                <div className="text-slate-600 dark:text-slate-400 max-w-xs truncate hover:whitespace-normal transition-all">
+                    {val || '-'}
+                </div>
+            ),
+        },
+        {
+            key: 'ip_address',
+            label: 'IP Address',
+            render: (val) => <span className="text-slate-400 font-mono text-xs">{val || 'Internal'}</span>,
+        },
+    ];
+
     if (loading) return <div className="p-8"><Skeleton className="h-64" /></div>;
 
     return (
         <div className="space-y-6 animate-slide-in h-full flex flex-col">
-            <PageTitleBar 
-                title="Audit Logs" 
-                rightNode={
-                    <button 
-                        onClick={handleExport}
-                        disabled={exporting || logs.length === 0}
-                        className="btn-primary flex items-center gap-2"
-                    >
-                        <Download size={18} /> 
-                        {exporting ? 'Exporting...' : 'Export Logs'}
-                    </button>
-                }
-            />
+            <PageTitleBar title="Audit Logs" />
 
-            <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden flex-1 flex flex-col">
-
-
-                <div className="flex-1 overflow-y-auto overflow-x-auto min-h-[400px] h-[calc(100vh-280px)]">
-                    <table className="w-full min-w-[1000px] text-left border-separate border-spacing-0">
-                        <thead>
-                            <tr className="text-xs font-bold tracking-tight text-slate-500">
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-5">Timestamp</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">User</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Action</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Module</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Details</th>
-                                <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pr-5">IP Address</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                            {logs.length === 0 ? (
-                                <tr>
-                                    <td colSpan={6} className="py-12 text-center">
-                                        <div className="flex flex-col items-center justify-center text-slate-400">
-                                            <History size={32} className="mb-2 opacity-20" />
-                                            <p className="text-xs font-bold">No audit records found</p>
-                                            <p className="text-xs mt-1">Logs will appear here as system actions are performed.</p>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ) : (
-                                logs.map(log => (
-                                    <tr key={log.id} className="hover:bg-slate-100/80 dark:hover:bg-slate-800/80 odd:bg-white dark:odd:bg-slate-900 even:bg-slate-50/80 dark:even:bg-slate-800/20 transition-colors group">
-                                        <td className="p-3 pl-5">
-                                            <div className="flex items-center gap-2 text-slate-500 font-medium">
-                                                <Clock size={12} />
-                                                {new Date(log.timestamp).toLocaleString('en-IN', { 
-                                                    day: '2-digit', 
-                                                    month: 'short', 
-                                                    year: 'numeric',
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                    second: '2-digit'
-                                                })}
-                                            </div>
-                                        </td>
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="h-7 w-7 rounded bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold badge">
-                                                    {log.user_name?.[0]?.toUpperCase() || 'S'}
-                                                </div>
-                                                <span className="font-bold text-slate-900 dark:text-slate-100">{log.user_name}</span>
-                                            </div>
-                                        </td>
-                                        <td className="p-3">
-                                            <span className={clsx("badge border", getActionColor(log.action))}>
-                                                {log.action}
-                                            </span>
-                                        </td>
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold text-xs">
-                                                <Shield size={12} className="text-slate-400" />
-                                                {log.module}
-                                            </div>
-                                        </td>
-                                        <td className="p-3 text-slate-600 dark:text-slate-400 font-medium max-w-md truncate group-hover:whitespace-normal transition-all">
-                                            {log.details}
-                                        </td>
-                                        <td className="p-3 text-slate-400 font-mono text-xs pr-5">
-                                            {log.ip_address || 'Internal'}
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
+            <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md flex-1 min-h-0" noPadding>
+                <div className="flex-1 flex flex-col min-h-[400px] p-3">
+                    <DataTable
+                        columns={columns}
+                        rows={logs}
+                        rowKey="id"
+                        exportFileName="Audit_Logs"
+                        onExport={handleExport}
+                        loading={exporting}
+                        emptyTitle="No audit records found"
+                        emptyDescription="Logs will appear here as system actions are performed."
+                    />
                 </div>
             </SectionCard>
         </div>

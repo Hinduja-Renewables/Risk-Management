@@ -5,6 +5,7 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import SnapshotDatePicker from '../components/common/SnapshotDatePicker';
 import CompareSnapshotsModal from '../components/risk/CompareSnapshotsModal';
+import DataTable from '../components/common/DataTable';
 import { useToast } from '../contexts/ToastContext';
 
 const HistoricalRepositoryPage = () => {
@@ -71,10 +72,42 @@ const HistoricalRepositoryPage = () => {
     fetchData();
   }, [selectedDate, project]);
 
+  // DataTable filters/sorts on flat row[key] values, so flatten the nested
+  // project/sub-risk details once here rather than in every column render.
+  const rows = useMemo(() => snapshots.map((snapshot) => ({
+    id: snapshot.id,
+    snapshot_date: snapshot.snapshot_date,
+    project_code: snapshot.project_details?.code || '-',
+    category_name: snapshot.category_name || '-',
+    sub_risk: snapshot.sub_risk_details?.name || '-',
+    risk_score: Number(snapshot.risk_score || 0),
+    justification: snapshot.justification || '-',
+    mitigation_action: snapshot.mitigation_action || '-',
+  })), [snapshots]);
+
+  const columns = useMemo(() => [
+    { key: 'snapshot_date', label: 'Date', filterType: 'date-range', render: (val) => <span className="font-bold text-slate-500 dark:text-slate-400">{val}</span> },
+    { key: 'project_code', label: 'Project', render: (val) => <span className="font-black text-slate-800 dark:text-slate-100">{val}</span> },
+    { key: 'category_name', label: 'Category', render: (val) => <span className="text-slate-500 dark:text-slate-400">{val}</span> },
+    { key: 'sub_risk', label: 'Sub-risk' },
+    {
+      key: 'risk_score',
+      label: 'Score',
+      className: 'text-right',
+      render: (val) => <span className="font-black text-blue-600">{val.toFixed(1)}</span>,
+    },
+    { key: 'justification', label: 'Justification', render: (val) => <div className="max-w-xs text-slate-500 dark:text-slate-400">{val}</div> },
+    { key: 'mitigation_action', label: 'Mitigation', render: (val) => <div className="max-w-xs text-slate-500 dark:text-slate-400">{val}</div> },
+  ], []);
+
   const summary = useMemo(() => {
     const projectsSeen = new Set(snapshots.map((item) => item.project));
-    const avg = snapshots.length
-      ? snapshots.reduce((sum, item) => sum + Number(item.risk_score || 0), 0) / snapshots.length
+    // Match the Dashboard's average score, which only counts risks with likelihood > 2.
+    // Older snapshots were archived before this field was captured (likelihood is null) —
+    // don't exclude those, only exclude rows we positively know are likelihood <= 2.
+    const scored = snapshots.filter((item) => item.likelihood === null || item.likelihood === undefined || Number(item.likelihood) > 2);
+    const avg = scored.length
+      ? scored.reduce((sum, item) => sum + Number(item.risk_score || 0), 0) / scored.length
       : 0;
     return { projects: projectsSeen.size, risks: snapshots.length, avg: avg.toFixed(1) };
   }, [snapshots]);
@@ -128,38 +161,16 @@ const HistoricalRepositoryPage = () => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0 border border-slate-100 dark:border-slate-800 rounded-md">
-          <table className="w-full min-w-[1000px] text-[12px] border-separate border-spacing-0">
-            <thead>
-              <tr className="bg-slate-900 text-white">
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Date</th>
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Project</th>
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Category</th>
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Sub-risk</th>
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-right">Score</th>
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Justification</th>
-                <th className="sticky top-0 bg-slate-900 text-white z-10 px-4 py-2 text-left">Mitigation</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {loading ? (
-                <tr><td colSpan="7" className="px-4 py-8 text-center font-bold text-slate-400">Loading...</td></tr>
-              ) : snapshots.length === 0 ? (
-                <tr><td colSpan="7" className="px-4 py-8 text-center font-bold text-slate-400">No snapshots for this filter.</td></tr>
-              ) : snapshots.map((snapshot) => (
-                <tr key={snapshot.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3 font-bold text-slate-500 border-b border-slate-100 dark:border-slate-800">{snapshot.snapshot_date}</td>
-                  <td className="px-4 py-3 font-black text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800">{snapshot.project_details?.code}</td>
-                  <td className="px-4 py-3 text-slate-500 border-b border-slate-100 dark:border-slate-800">{snapshot.category_name}</td>
-                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">{snapshot.sub_risk_details?.name}</td>
-                  <td className="px-4 py-3 text-right font-black text-blue-600 border-b border-slate-100 dark:border-slate-800">{Number(snapshot.risk_score).toFixed(1)}</td>
-                  <td className="px-4 py-3 text-slate-500 max-w-xs border-b border-slate-100 dark:border-slate-800">{snapshot.justification || '-'}</td>
-                  <td className="px-4 py-3 text-slate-500 max-w-xs border-b border-slate-100 dark:border-slate-800">{snapshot.mitigation_action || '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey="id"
+          loading={loading}
+          minWidth="1000px"
+          exportFileName={`Snapshots_${selectedDate || 'all'}`}
+          emptyTitle="No snapshots for this filter"
+          emptyDescription="Pick another snapshot date or project."
+        />
       </SectionCard>
 
       <CompareSnapshotsModal

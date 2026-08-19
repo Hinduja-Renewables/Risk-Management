@@ -19,6 +19,8 @@ ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
 # Application definition
 
 INSTALLED_APPS = [
+    # Must precede staticfiles so `runserver` serves ASGI (and therefore websockets).
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -28,6 +30,7 @@ INSTALLED_APPS = [
     
     # Third-party apps
     'rest_framework',
+    'channels',
     'corsheaders',
     'django_filters',
     'rest_framework_simplejwt',
@@ -47,6 +50,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'risk.middleware.CurrentRequestMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'axes.middleware.AxesMiddleware',
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -71,6 +75,27 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'core.wsgi.application'
+ASGI_APPLICATION = 'core.asgi.application'
+
+# Realtime (Django Channels). Redis is what lets a broadcast from one gunicorn
+# worker (or a cron job process) reach sockets held by another; the in-memory
+# layer is a single-process dev convenience only.
+REDIS_URL = config('REDIS_URL', default='')
+# socket_timeout MUST stay above channels_redis' brpop_timeout (5s): a receiving
+# consumer parks on a blocking BZPOPMIN for that long, and redis-py 8 changed
+# socket_timeout's default from None to 5s -- so the read deadline expired on
+# every parked call, killing the consumer and dropping the websocket.
+# risk.tests.test_realtime pins this relationship.
+REDIS_CHANNEL_HOSTS = [{'address': REDIS_URL, 'socket_timeout': 20, 'socket_connect_timeout': 5}]
+
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {'hosts': REDIS_CHANNEL_HOSTS, 'capacity': 1000, 'expiry': 10},
+    } if REDIS_URL else {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    }
+}
 
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
@@ -98,6 +123,10 @@ else:
             'PORT': config('DB_PORT', default=5432),
         }
     }
+
+# Without this every request pays a fresh connect (~3ms on sqlite, a TCP+auth
+# round trip on postgres) before it runs a single query.
+DATABASES['default']['CONN_MAX_AGE'] = config('CONN_MAX_AGE', default=60, cast=int)
 
 # Password validation
 # https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators

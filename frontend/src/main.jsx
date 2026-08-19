@@ -5,6 +5,7 @@ import App from './App';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { UiProvider } from './contexts/UiContext';
+import { RealtimeProvider } from './contexts/RealtimeContext';
 import axios from 'axios';
 import './index.css';
 
@@ -16,7 +17,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <UiProvider>
           <ToastProvider>
-            <App />
+            <RealtimeProvider>
+              <App />
+            </RealtimeProvider>
           </ToastProvider>
         </UiProvider>
       </AuthProvider>

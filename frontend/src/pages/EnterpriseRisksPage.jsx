@@ -4,11 +4,12 @@ import PageTitleBar from "../components/common/PageTitleBar";
 import SectionCard from "../components/common/SectionCard";
 import Modal from "../components/common/Modal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import DataTable from "../components/common/DataTable";
+import { useLiveRefresh } from "../contexts/RealtimeContext";
 import { 
   Shield, 
   Upload, 
   Plus, 
-  Search, 
   Trash2, 
   Edit, 
   Filter, 
@@ -31,7 +32,6 @@ const EnterpriseRisksPage = () => {
   const [error, setError] = useState(null);
   
   // Search & Filter state
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedCriticality, setSelectedCriticality] = useState("All");
   
@@ -72,8 +72,8 @@ const EnterpriseRisksPage = () => {
   const fileInputRef = useRef(null);
 
   // Fetch risks from backend
-  const loadRisks = async () => {
-    setLoading(true);
+  const loadRisks = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const response = await axios.get("/api/enterprise-risks/");
@@ -82,13 +82,15 @@ const EnterpriseRisksPage = () => {
       console.error("Error fetching enterprise risks:", err);
       setError("Failed to load enterprise risks. Please make sure the backend is active.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadRisks();
   }, []);
+
+  useLiveRefresh('enterprise-risks', () => loadRisks(true));
 
   // Form handle change
   const handleFormChange = (e) => {
@@ -257,19 +259,126 @@ const EnterpriseRisksPage = () => {
   const categories = ["All", ...new Set(risks.map(r => r.risk_category).filter(Boolean))];
   const criticalities = ["All", "High", "Medium", "Low"];
 
+  // The page keeps its own Category / Criticality selects (they sit above the
+  // table alongside Import / Add); DataTable owns search, per-column filters,
+  // sorting, paging and export from here on.
   const filteredRisks = risks.filter(risk => {
-    const matchesSearch = 
-      (risk.risk_title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (risk.risk_code || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (risk.risk_description || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (risk.risk_sub_category || "").toLowerCase().includes(searchTerm.toLowerCase());
-      
     const matchesCategory = selectedCategory === "All" || risk.risk_category === selectedCategory;
-    const matchesCriticality = selectedCriticality === "All" || 
+    const matchesCriticality = selectedCriticality === "All" ||
       (risk.criticality || "").toLowerCase() === selectedCriticality.toLowerCase();
-
-    return matchesSearch && matchesCategory && matchesCriticality;
+    return matchesCategory && matchesCriticality;
   });
+
+  const wrap = (val) => (
+    <div className="whitespace-normal break-words py-1 leading-normal" title={val}>{val}</div>
+  );
+
+  const columns = [
+    {
+      key: 's_no',
+      label: 'S.No.',
+      width: '60px',
+      sticky: 'left',
+      className: 'text-center',
+      render: (val, risk) => <span className="font-semibold text-slate-400">{val !== null ? val : risks.indexOf(risk) + 1}</span>,
+    },
+    {
+      key: 'risk_code',
+      label: 'Code',
+      width: '100px',
+      sticky: 'left',
+      render: (val, risk) => <span className="font-bold text-slate-800 dark:text-slate-100">{val || `ER-${String(risks.indexOf(risk) + 1).padStart(2, '0')}`}</span>,
+    },
+    {
+      key: 'risk_title',
+      label: 'Risk Title',
+      width: '350px',
+      sticky: 'left',
+      render: (val) => <div className="whitespace-normal break-words py-1 leading-normal font-bold text-slate-800 dark:text-slate-100" title={val}>{val}</div>,
+    },
+    {
+      key: 'criticality',
+      label: 'Criticality',
+      width: '130px',
+      className: 'text-center',
+      filterType: 'select',
+      filterOptions: ['High', 'Medium', 'Low'],
+      render: (val) => (
+        <span className={clsx("inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider", getCriticalityBadge(val))}>
+          {val || "Medium"}
+        </span>
+      ),
+    },
+    { key: 'risk_description', label: 'Risk Description', width: '450px', render: wrap },
+    {
+      key: 'risk_category',
+      label: 'Category',
+      width: '240px',
+      filterType: 'select',
+      filterOptions: categories.filter(c => c !== 'All'),
+      render: wrap,
+    },
+    { key: 'risk_sub_category', label: 'Sub-category', width: '240px', render: wrap },
+    { key: 'risk_owner', label: 'Owner', width: '240px', render: wrap },
+    { key: 'impact_area', label: 'Impact Area', width: '220px', render: wrap },
+    { key: 'existing_controls', label: 'Existing Controls', width: '350px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
+    { key: 'mitigation_measures', label: 'Mitigation Measures', width: '350px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
+    { key: 'timeline', label: 'Timeline', width: '160px', render: wrap },
+    {
+      key: 'target_risk_rating',
+      label: 'Target Rating',
+      width: '130px',
+      className: 'text-center',
+      filterType: 'select',
+      filterOptions: ['High', 'Medium', 'Low'],
+      render: (val) => (
+        <span className={clsx("inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", getCriticalityBadge(val))}>{val || "Medium"}</span>
+      ),
+    },
+    {
+      key: 'action_plan_status',
+      label: 'Mitigation Status',
+      width: '150px',
+      className: 'text-center',
+      filterType: 'select',
+      filterOptions: [...new Set(risks.map(r => r.action_plan_status).filter(Boolean))],
+      render: (val) => (
+        <span className={clsx("inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold", getStatusBadge(val))}>{val || "Planned"}</span>
+      ),
+    },
+    { key: 'remarks', label: 'Remarks', width: '300px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
+    { key: 'review_date', label: 'Review Date', width: '130px', className: 'text-center', filterType: 'date-range', render: (val) => val || '-' },
+    { key: 'next_review_date', label: 'Next Review', width: '130px', className: 'text-center', filterType: 'date-range', render: (val) => val || '-' },
+    { key: 'quarterly_risk_rating', label: 'Quarterly Rating', width: '180px', render: wrap },
+    ...(canEdit('enterprise_risk') ? [{
+      key: 'actions',
+      label: 'Actions',
+      width: '110px',
+      sticky: 'right',
+      sortable: false,
+      filterable: false,
+      exportable: false,
+      className: 'text-center',
+      render: (_val, risk) => (
+        <div className="flex items-center justify-center gap-1.5">
+          <button
+            onClick={() => handleOpenEditModal(risk)}
+            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition"
+            title="Edit"
+          >
+            <Edit size={14} />
+          </button>
+          <button
+            onClick={() => handleOpenDeleteConfirm(risk)}
+            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+            title="Delete"
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ),
+    }] : []),
+  ];
 
   // Criticality tag styles
   const getCriticalityBadge = (criticality) => {
@@ -339,20 +448,8 @@ const EnterpriseRisksPage = () => {
         )}
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* Filter Bar - search lives in the table toolbar */}
       <div className="flex flex-row flex-wrap gap-3 items-center bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        {/* Search */}
-        <div className="relative w-64 shrink-0">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
-            placeholder="Search risks..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-sm font-normal text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-          />
-        </div>
-
         {/* Category Filter */}
         <div className="flex gap-2 items-center shrink-0 ml-auto">
           <span className="text-xs font-bold text-slate-400 whitespace-nowrap hidden sm:inline"><Filter size={12} className="inline mr-1" /> Category:</span>
@@ -393,12 +490,7 @@ const EnterpriseRisksPage = () => {
 
       {/* Risks Table Card */}
       <SectionCard noPadding={true} className="border border-slate-200 dark:border-slate-800 shadow-xl rounded-2xl overflow-hidden bg-white dark:bg-slate-900/50 flex-1 flex flex-col min-h-0">
-        {loading ? (
-          <div className="flex-1 flex flex-col items-center justify-center py-16 space-y-3">
-            <Loader2 size={32} className="animate-spin text-emerald-500" />
-            <span className="text-sm font-semibold text-slate-400">Loading Enterprise Risk Register...</span>
-          </div>
-        ) : error ? (
+        {error ? (
           <div className="flex-1 flex flex-col items-center justify-center py-16 text-center max-w-md mx-auto space-y-3">
             <AlertTriangle size={48} className="text-amber-500" />
             <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Error Loading Data</h3>
@@ -407,235 +499,25 @@ const EnterpriseRisksPage = () => {
               Try Again
             </button>
           </div>
-        ) : filteredRisks.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center py-16 text-center max-w-sm mx-auto space-y-3">
-            <Shield size={48} className="text-slate-300 dark:text-slate-700 animate-pulse" />
-            <h3 className="text-lg font-bold text-slate-700 dark:text-slate-300">No Enterprise Risks Found</h3>
-            <p className="text-xs text-slate-400">
-              {risks.length === 0 
-                ? "The enterprise risk register is empty. You can import the excel file template or add a row manually." 
+        ) : (
+          <div className="flex-1 flex flex-col min-h-0 p-3">
+            <DataTable
+              columns={columns}
+              rows={filteredRisks}
+              rowKey="id"
+              loading={loading}
+              minWidth="3970px"
+              exportFileName="Enterprise_Risk_Register"
+              emptyTitle="No Enterprise Risks Found"
+              emptyDescription={risks.length === 0
+                ? "The enterprise risk register is empty. Import the excel template or add a row manually."
                 : "No rows match your current search queries or filter selections."}
-            </p>
-            {risks.length === 0 && (
-              <div className="flex gap-2 mt-4">
-                <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary h-9 px-4 text-xs font-bold">
+              actions={canEdit('enterprise_risk') && risks.length === 0 ? (
+                <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary !h-7 !px-3 text-[11px]">
                   Import Template
                 </button>
-                <button onClick={handleOpenAddModal} className="btn-primary h-9 px-4 text-xs font-bold">
-                  Add Risk Row
-                </button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-auto w-full flex-1 min-h-0 relative bg-white dark:bg-slate-900">
-            <table className="w-full border-collapse text-left border-spacing-0" style={{ tableLayout: 'fixed', minWidth: '3970px' }}>
-              <colgroup>
-                <col style={{ width: '60px', minWidth: '60px' }} />
-                <col style={{ width: '100px', minWidth: '100px' }} />
-                <col style={{ width: '350px', minWidth: '350px' }} />
-                <col style={{ width: '130px', minWidth: '130px' }} />
-                <col style={{ width: '450px', minWidth: '450px' }} />
-                <col style={{ width: '240px', minWidth: '240px' }} />
-                <col style={{ width: '240px', minWidth: '240px' }} />
-                <col style={{ width: '240px', minWidth: '240px' }} />
-                <col style={{ width: '220px', minWidth: '220px' }} />
-                <col style={{ width: '350px', minWidth: '350px' }} />
-                <col style={{ width: '350px', minWidth: '350px' }} />
-                <col style={{ width: '160px', minWidth: '160px' }} />
-                <col style={{ width: '130px', minWidth: '130px' }} />
-                <col style={{ width: '150px', minWidth: '150px' }} />
-                <col style={{ width: '300px', minWidth: '300px' }} />
-                <col style={{ width: '130px', minWidth: '130px' }} />
-                <col style={{ width: '130px', minWidth: '130px' }} />
-                <col style={{ width: '180px', minWidth: '180px' }} />
-                {canEdit('enterprise_risk') && <col style={{ width: '110px', minWidth: '110px' }} />}
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700">
-                  <th className="py-3 px-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-30 border-r border-b border-slate-200 dark:border-slate-700" style={{ left: 0 }}>S.No.</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-30 border-r border-b border-slate-200 dark:border-slate-700" style={{ left: '60px' }}>Code</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-30 border-r border-b border-slate-200 dark:border-slate-700" style={{ left: '160px' }}>Risk Title</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider text-center sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Criticality</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Risk Description</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Category</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Sub-category</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Owner</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Impact Area</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Existing Controls</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Mitigation Measures</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Timeline</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider text-center sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Target Rating</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider text-center sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Mitigation Status</th>
-                  <th className="py-3 px-4 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Remarks</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider text-center sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Review Date</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider text-center sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Next Review</th>
-                  <th className="py-3 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-20 border-b border-slate-200 dark:border-slate-700">Quarterly Rating</th>
-                  {canEdit('enterprise_risk') && <th className="py-3 px-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-100 dark:bg-slate-800 z-30 border-l border-b border-slate-200 dark:border-slate-700" style={{ right: 0 }}>Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredRisks.map((risk, index) => {
-                  const isEven = index % 2 === 1;
-                  const rowBg = isEven
-                    ? 'bg-slate-50 dark:bg-slate-800'
-                    : 'bg-white dark:bg-slate-900';
-                  const stickyBg = isEven
-                    ? 'bg-slate-50 dark:bg-slate-800'
-                    : 'bg-white dark:bg-slate-900';
-                  const stickyHover = 'group-hover:bg-slate-100 dark:group-hover:bg-slate-700';
-                  return (
-                  <tr 
-                    key={risk.id}
-                    className={clsx(
-                      "hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group",
-                      rowBg
-                    )}
-                  >
-                    {/* S.No */}
-                    <td className={clsx("py-3 px-3 text-center text-sm font-semibold text-slate-400 sticky border-r border-slate-100 dark:border-slate-800 z-10 transition-colors", stickyBg, stickyHover)} style={{ left: 0 }}>
-                      {risk.s_no !== null ? risk.s_no : index + 1}
-                    </td>
-                    
-                    {/* Risk Code */}
-                    <td className={clsx("py-3 px-3 text-sm font-bold text-slate-800 dark:text-slate-100 sticky border-r border-slate-100 dark:border-slate-800 z-10 transition-colors", stickyBg, stickyHover)} style={{ left: '60px' }}>
-                      {risk.risk_code || `ER-${String(index + 1).padStart(2, '0')}`}
-                    </td>
-
-                    {/* Risk Title */}
-                    <td className={clsx("py-3 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 sticky border-r border-slate-100 dark:border-slate-800 z-10 transition-colors", stickyBg, stickyHover)} style={{ left: '160px' }}>
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.risk_title}>
-                        {risk.risk_title}
-                      </div>
-                    </td>
- 
-                    {/* Criticality */}
-                    <td className="py-3 px-3 text-center">
-                      <span className={clsx("inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider", getCriticalityBadge(risk.criticality))}>
-                        {risk.criticality || "Medium"}
-                      </span>
-                    </td>
-
-                    {/* Risk Description */}
-                    <td className="py-3 px-4">
-                      <div className="text-xs font-normal text-slate-600 dark:text-slate-400 whitespace-normal break-words py-1 leading-normal">
-                        {risk.risk_description}
-                      </div>
-                    </td>
-
-                    {/* Category */}
-                    <td className="py-3 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.risk_category}>
-                        {risk.risk_category}
-                      </div>
-                    </td>
-
-                    {/* Sub-category */}
-                    <td className="py-3 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.risk_sub_category}>
-                        {risk.risk_sub_category}
-                      </div>
-                    </td>
-
-                    {/* Owner */}
-                    <td className="py-3 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.risk_owner}>
-                        {risk.risk_owner}
-                      </div>
-                    </td>
-
-                    {/* Impact Area */}
-                    <td className="py-3 px-4 text-xs font-medium text-slate-600 dark:text-slate-400">
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.impact_area}>
-                        {risk.impact_area}
-                      </div>
-                    </td>
-
-                    {/* Existing Controls */}
-                    <td className="py-3 px-4">
-                      <div className="text-xs font-normal text-slate-600 dark:text-slate-400 whitespace-normal break-words py-1 whitespace-pre-line leading-normal" title={risk.existing_controls}>
-                        {risk.existing_controls}
-                      </div>
-                    </td>
-
-                    {/* Mitigation Measures */}
-                    <td className="py-3 px-4">
-                      <div className="text-xs font-normal text-slate-600 dark:text-slate-400 whitespace-normal break-words py-1 whitespace-pre-line leading-normal" title={risk.mitigation_measures}>
-                        {risk.mitigation_measures}
-                      </div>
-                    </td>
-
-                    {/* Timeline */}
-                    <td className="py-3 px-3 text-xs font-medium text-slate-600 dark:text-slate-400">
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.timeline}>
-                        {risk.timeline}
-                      </div>
-                    </td>
-
-                    {/* Target rating */}
-                    <td className="py-3 px-3 text-center">
-                      <span className={clsx("inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", getCriticalityBadge(risk.target_risk_rating))}>
-                        {risk.target_risk_rating || "Medium"}
-                      </span>
-                    </td>
-
-                    {/* Action plan status */}
-                    <td className="py-3 px-3 text-center">
-                      <span className={clsx("inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold", getStatusBadge(risk.action_plan_status))}>
-                        {risk.action_plan_status || "Planned"}
-                      </span>
-                    </td>
-
-                    {/* Remarks */}
-                    <td className="py-3 px-4">
-                      <div className="text-xs font-normal text-slate-600 dark:text-slate-400 whitespace-normal break-words py-1 whitespace-pre-line leading-normal" title={risk.remarks}>
-                        {risk.remarks}
-                      </div>
-                    </td>
-
-                    {/* Review date */}
-                    <td className="py-3 px-3 text-center text-xs font-medium text-slate-500">
-                      {risk.review_date || "-"}
-                    </td>
-
-                    {/* Next review date */}
-                    <td className="py-3 px-3 text-center text-xs font-medium text-slate-500">
-                      {risk.next_review_date || "-"}
-                    </td>
-
-                    {/* Quarterly risk rating update */}
-                    <td className="py-3 px-3 text-xs font-medium text-slate-600 dark:text-slate-400">
-                      <div className="whitespace-normal break-words py-1 leading-normal" title={risk.quarterly_risk_rating}>
-                        {risk.quarterly_risk_rating}
-                      </div>
-                    </td>
-
-                    {/* Actions Sticky right */}
-                    {canEdit('enterprise_risk') && (
-                      <td className={clsx("py-3 px-3 text-center sticky border-l border-slate-100 dark:border-slate-800 z-10 transition-colors", stickyBg, stickyHover)} style={{ right: 0 }}>
-                        <div className="flex items-center justify-center gap-1.5 opacity-80 group-hover:opacity-100">
-                          <button 
-                            onClick={() => handleOpenEditModal(risk)}
-                            className="p-1 text-slate-400 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 rounded transition"
-                            title="Edit Row"
-                          >
-                            <Edit size={14} />
-                          </button>
-                          <button 
-                            onClick={() => handleOpenDeleteConfirm(risk)}
-                            className="p-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded transition"
-                            title="Delete Row"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+              ) : null}
+            />
           </div>
         )}
       </SectionCard>

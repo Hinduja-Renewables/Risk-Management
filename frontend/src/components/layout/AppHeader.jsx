@@ -6,6 +6,7 @@ import Tooltip from '../common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUi } from '../../contexts/UiContext';
 import { useToast } from '../../contexts/ToastContext';
+import { useLiveRefresh } from '../../contexts/RealtimeContext';
 import ProfileSettingsModal from './ProfileSettingsModal';
 import clsx from 'clsx';
 import { ROUTES } from '../../constants/routes';
@@ -30,10 +31,29 @@ const getNotificationIcon = (title, message) => {
   return { icon: Info, color: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
 };
 
+// Overdue alerts arrive one per project. They collapse into a single entry
+// rather than one row per project, both in the bell and in the toast.
+const OVERDUE_GROUP_KEY = 'assessment-overdue';
+const isOverdueNotification = (item) =>
+  `${item?.title || ''}`.toLowerCase().includes('assessment overdue');
+
+const overdueProjectCodes = (items) =>
+  [...new Set(items.map((item) => item.project_code).filter(Boolean))];
+
+const overdueSummary = (items) => {
+  const codes = overdueProjectCodes(items);
+  if (codes.length === 0) return `${items.length} assessments are past their due date.`;
+  const shown = codes.slice(0, 8).join(', ');
+  const rest = codes.length > 8 ? ` and ${codes.length - 8} more` : '';
+  return `${codes.length} project${codes.length === 1 ? '' : 's'} past the assessment date: ${shown}${rest}.`;
+};
+
 const groupNotifications = (items) => {
   const groups = new Map();
   items.forEach((item) => {
-    const key = item.group_key || item.project_code || item.link || `notification:${item.id}`;
+    const key = isOverdueNotification(item)
+      ? OVERDUE_GROUP_KEY
+      : item.group_key || item.project_code || item.link || `notification:${item.id}`;
     if (!groups.has(key)) {
       groups.set(key, { key, latest: item.created_at, link: item.link, items: [], projectCode: item.project_code });
     }
@@ -68,21 +88,26 @@ const AppHeader = () => {
     try {
       const res = await axios.get('/api/in-app-notifications/');
       setNotifications(res.data);
-      const unreadOverdue = res.data.filter(n => !n.is_read && n.title === 'Assessment overdue');
+      // One toast for the whole batch, and localStorage (not sessionStorage) so a
+      // fresh login doesn't re-announce alerts this user has already been shown.
+      // The full list always stays available under the bell.
+      const unreadOverdue = res.data.filter(n => !n.is_read && isOverdueNotification(n));
       if (unreadOverdue.length > 0) {
-        const seenOverdueIds = JSON.parse(sessionStorage.getItem('seen_overdue_ids') || '[]');
+        const storageKey = `seen_overdue_ids:${user?.user?.id ?? user?.id ?? 'me'}`;
+        const seenOverdueIds = JSON.parse(localStorage.getItem(storageKey) || '[]');
         const newOverdue = unreadOverdue.filter(n => !seenOverdueIds.includes(n.id));
         if (newOverdue.length > 0) {
-          newOverdue.forEach(n => {
-            pushToast({
-              type: 'error',
-              title: 'Assessment Overdue Alert',
-              message: n.message,
-              duration: 8000
-            });
-            seenOverdueIds.push(n.id);
+          pushToast({
+            type: 'error',
+            title: 'Assessment Overdue Alert',
+            message: overdueSummary(newOverdue),
+            duration: 2000,
           });
-          sessionStorage.setItem('seen_overdue_ids', JSON.stringify(seenOverdueIds));
+          localStorage.setItem(
+            storageKey,
+            // Cap the ledger so it can't grow without bound.
+            JSON.stringify([...seenOverdueIds, ...newOverdue.map(n => n.id)].slice(-500)),
+          );
         }
       }
     } catch (err) {
@@ -90,23 +115,53 @@ const AppHeader = () => {
     }
   };
 
+  const [ringing, setRinging] = useState(false);
+
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 60000); // Check every minute
-    return () => clearInterval(interval);
   }, [user]);
 
+  // Pushed the moment the backend creates a notification -- no 60s wait.
+  useLiveRefresh('notifications', (events) => {
+    fetchNotifications();
+    if (events.some((event) => event.created)) {
+      setRinging(true);
+      window.setTimeout(() => setRinging(false), 900);
+    }
+  });
+
   const markAsRead = async (id) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
     try {
       await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
     } catch (err) {
+      fetchNotifications();
       pushToast({ type: 'error', title: 'Error', message: 'Failed to mark as read' });
     }
   };
 
+  const markGroupAsRead = async (group) => {
+    const groupItemIds = new Set(group.items.map((n) => n.id));
+    setNotifications((prev) => prev.map((n) => (groupItemIds.has(n.id) ? { ...n, is_read: true } : n)));
+    try {
+      if (group.key === OVERDUE_GROUP_KEY) {
+        await Promise.all(
+          group.items
+            .filter((n) => !n.is_read)
+            .map((n) => axios.post(`/api/in-app-notifications/${n.id}/mark_read/`).catch(() => {}))
+        );
+      } else {
+        await axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key });
+      }
+    } catch (err) {
+      console.error("Failed to mark group as read", err);
+      fetchNotifications();
+    }
+  };
+
   const markAllAsRead = async () => {
-    const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     for (const id of unreadIds) {
       try {
         await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
@@ -115,8 +170,9 @@ const AppHeader = () => {
     fetchNotifications();
   };
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-  const notificationGroups = groupNotifications(notifications);
+  const unreadNotifications = notifications.filter((n) => !n.is_read);
+  const unreadCount = unreadNotifications.length;
+  const notificationGroups = groupNotifications(unreadNotifications);
   const previewGroups = notificationGroups.slice(0, 5);
 
 
@@ -171,9 +227,12 @@ const AppHeader = () => {
                 )}
                 aria-label="Notifications"
               >
-                <Bell size={16} />
+                <Bell size={16} className={clsx(ringing && 'animate-bell-ring')} />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white ring-2 ring-white dark:ring-slate-950">
+                  <span className={clsx(
+                    "absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white ring-2 ring-white dark:ring-slate-950",
+                    ringing && 'animate-badge-pop',
+                  )}>
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -198,36 +257,29 @@ const AppHeader = () => {
                   )}
                 </div>
                 <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
-                  {notifications.length === 0 ? (
+                  {previewGroups.length === 0 ? (
                     <div className="p-10 text-center text-slate-400 flex flex-col items-center">
                       <CheckCircle2 size={32} className="mb-3 opacity-20" />
                       <p className="text-[11px] font-bold">You're all caught up!</p>
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
-                      {previewGroups.map(group => {
+                      {previewGroups.map((group) => {
                         const latest = group.items[0];
-                        const unreadInGroup = group.items.filter(n => !n.is_read).length;
+                        const isOverdue = group.key === OVERDUE_GROUP_KEY;
                         const { icon: Icon, color: iconColor, bg: iconBg } = getNotificationIcon(latest.title, latest.message);
                         
                         return (
                         <div 
                           key={group.key} 
                           onClick={async () => {
-                            if (unreadInGroup > 0) {
-                              await axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key });
-                              fetchNotifications();
-                            }
+                            await markGroupAsRead(group);
                             if (group.link) {
                               navigate(group.link);
                               setNotifOpen(false);
                             }
                           }}
-                          className={clsx(
-                            "p-4 transition-colors group relative",
-                            group.link ? "cursor-pointer" : "",
-                            unreadInGroup > 0 ? "bg-blue-50/20 dark:bg-blue-500/5" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                          )}
+                          className="p-4 transition-colors group relative cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
                         >
                           <div className="flex gap-4">
                             <div className={clsx(
@@ -239,7 +291,7 @@ const AppHeader = () => {
                             <div className="flex-1 min-w-0">
                               <div className="flex justify-between items-start mb-0.5">
                                 <h4 className="text-[13px] font-bold text-slate-900 dark:text-white truncate pr-2">
-                                  {latest.project_code ? `${latest.project_code}` : latest.title}
+                                  {isOverdue ? 'Assessment Overdue' : (latest.project_code ? `${latest.project_code}` : latest.title)}
                                   {group.items.length > 1 && (
                                     <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-black text-slate-500 dark:bg-slate-800">
                                       {group.items.length}
@@ -251,29 +303,24 @@ const AppHeader = () => {
                                 </span>
                               </div>
                               <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
-                                {latest.message}
+                                {isOverdue ? overdueSummary(group.items) : latest.message}
                               </p>
                               <div className="flex items-center gap-2 mt-2">
                                 <span className="text-[9px] font-black text-slate-300 dark:text-slate-600">
                                   {new Date(group.latest).toLocaleDateString()}
                                 </span>
-                                {unreadInGroup > 0 && (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
-                                )}
                               </div>
                             </div>
-                            {unreadInGroup > 0 && (
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key }).then(fetchNotifications);
-                                }}
-                                className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-center"
-                                title="Mark as read"
-                              >
-                                <Check size={14} />
-                              </button>
-                            )}
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markGroupAsRead(group);
+                              }}
+                              className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-center"
+                              title="Mark as read"
+                            >
+                              <Check size={14} />
+                            </button>
                           </div>
                         </div>
                       )})}

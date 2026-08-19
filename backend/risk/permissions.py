@@ -55,8 +55,9 @@ class HasModuleAccess(permissions.BasePermission):
             if module_name == 'risks':
                 if isinstance(perms, str):
                     # "all"/"department"/"all_edit_own" allow read+write; "*_view" variants are read-only.
-                    # "all_edit_own" is further restricted to the user's own department(s) at the object
-                    # level in views.py (RiskEntryViewSet), same as "department" is.
+                    # "department" and "all_edit_own" are further restricted at the object level in
+                    # views.py (RiskEntryViewSet) to only allow editing risks owned by the user's own
+                    # department(s) -- cross-functional risks are visible but view-only.
                     if perms in ('all', 'department', 'all_edit_own'):
                         return True
                     if perms in ('all_view', 'department_view'):

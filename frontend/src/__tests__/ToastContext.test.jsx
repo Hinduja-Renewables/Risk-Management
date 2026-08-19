@@ -61,6 +61,35 @@ describe('ToastContext', () => {
     await act(async () => {
       vi.advanceTimersByTime(3200);
     });
+    // Dismissal plays a 250ms exit animation before the toast is unmounted.
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+  });
+
+  it('dismisses the toast immediately when clicked', async () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>
+    );
+
+    await act(async () => {
+      screen.getByText('Fire').click();
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+
+    await act(async () => {
+      screen.getByText('Saved').click();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
 
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });

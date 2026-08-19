@@ -93,8 +93,13 @@ class ProjectSerializer(serializers.ModelSerializer):
         # Read from annotation set by ProjectViewSet.get_queryset()
         if hasattr(obj, '_has_pending_approvals'):
             return obj._has_pending_approvals
-        # Fallback for contexts without annotation (e.g. nested serializer)
-        return obj.risk_change_requests.filter(status='PENDING').exists()
+        # Fallback for contexts without annotation (e.g. nested serializer):
+        # still scope to the requesting user's own pending requests.
+        qs = obj.risk_change_requests.filter(status='PENDING')
+        request = self.context.get('request')
+        if request is not None and getattr(request, 'user', None) is not None:
+            qs = qs.filter(requested_by=request.user)
+        return qs.exists()
     
     def to_internal_value(self, data):
         data = data.copy() if hasattr(data, 'copy') else dict(data)
@@ -233,6 +238,12 @@ def _build_proposed_metrics(obj):
     just = payload.get('justification')
     ext_ctrl = payload.get('existing_control')
     mit_act = payload.get('mitigation_action')
+    mit_threshold = payload.get('mitigation_threshold')
+    mit_target = payload.get('mitigation_target')
+    mit_timeline = payload.get('mitigation_timeline')
+    mit_delta = payload.get('mitigation_delta_measure')
+    mit_bplan = payload.get('mitigation_linked_to_bplan')
+    own_position = payload.get('owner_position')
 
     res = {}
     if l is not None:
@@ -251,6 +262,18 @@ def _build_proposed_metrics(obj):
         res['existing_control'] = ext_ctrl
     if mit_act is not None:
         res['mitigation_action'] = mit_act
+    if mit_threshold is not None:
+        res['mitigation_threshold'] = float(mit_threshold) if mit_threshold != '' else None
+    if mit_target is not None:
+        res['mitigation_target'] = float(mit_target) if mit_target != '' else None
+    if mit_timeline is not None:
+        res['mitigation_timeline'] = mit_timeline if mit_timeline != '' else None
+    if mit_delta is not None:
+        res['mitigation_delta_measure'] = float(mit_delta) if mit_delta != '' else None
+    if mit_bplan is not None:
+        res['mitigation_linked_to_bplan'] = bool(mit_bplan)
+    if own_position is not None:
+        res['owner_position'] = own_position
 
     if l is not None or i is not None or w is not None:
         final_l = int(l) if l is not None else int(obj.likelihood)
@@ -271,7 +294,17 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     previous_mitigation = serializers.SerializerMethodField()
     pending_change_count = serializers.SerializerMethodField()
     proposed_metrics = serializers.SerializerMethodField()
-    
+    aging_days = serializers.SerializerMethodField()
+
+    def get_aging_days(self, obj):
+        if isinstance(obj, dict):
+            return None
+        from django.utils import timezone
+        reference = obj.owner_last_acknowledged_at or obj.updated_at
+        if not reference:
+            return None
+        return (timezone.now() - reference).days
+
     def get_previous_justification(self, obj):
         # Read from annotation set by RiskEntryViewSet.get_queryset()
         if hasattr(obj, '_prev_justification'):
@@ -319,7 +352,7 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = RiskEntry
         fields = '__all__'
-        read_only_fields = ['risk_score', 'updated_at', 'updated_by', 'owner_legacy']
+        read_only_fields = ['risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at']
 
 
 class DepartmentRiskEntrySerializer(RiskEntrySerializer):
@@ -331,7 +364,7 @@ class DepartmentRiskEntrySerializer(RiskEntrySerializer):
         model = RiskEntry
         fields = '__all__'
         read_only_fields = [
-            'risk_score', 'updated_at', 'updated_by', 'owner_legacy',
+            'risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at',
             'project', 'sub_risk', 'description', 'likelihood', 'impact',
             'weightage', 'trend', 'owner',
         ]

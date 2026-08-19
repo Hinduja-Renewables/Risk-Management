@@ -1,10 +1,13 @@
 """
 Management command: escalate_stale_risks
 
-Escalates any risk entry whose Risk Score is greater than 2 and whose
-`updated_at` has not changed in 45+ days. Escalations go to the risk's
-owning department head (Department.head), plus any additional
-recipients/CC configured via EscalationSetting (global or project-scoped).
+Escalates any risk entry whose Risk Score is greater than 2 and that hasn't
+been updated/acknowledged by its owning department in 45+ days. Staleness is
+measured from `owner_last_acknowledged_at` (falling back to `updated_at` for
+risks an owner has never acknowledged), not from any admin/approver edit made
+on the owner's behalf. Escalations go to the risk's owning department head
+(Department.head), plus any additional recipients/CC configured via
+EscalationSetting (global or project-scoped).
 
 Risks are grouped by (project, department head) so a project with several
 stale risks under the same head produces a single combined email rather
@@ -21,6 +24,7 @@ Usage:
 """
 
 from django.core.management.base import BaseCommand
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
@@ -51,9 +55,11 @@ class Command(BaseCommand):
         self.stdout.write(f"  Risk Escalation Sweep -- {now.strftime('%A, %d %B %Y %I:%M %p')}")
         self.stdout.write(f"{'='*60}\n")
 
-        candidates = RiskEntry.objects.filter(
+        candidates = RiskEntry.objects.annotate(
+            last_owner_activity=Coalesce('owner_last_acknowledged_at', 'updated_at')
+        ).filter(
             risk_score__gt=Decimal('2'),
-            updated_at__lte=threshold,
+            last_owner_activity__lte=threshold,
         ).select_related('project', 'sub_risk__category', 'owner', 'owner__head')
 
         eligible = []
@@ -86,7 +92,7 @@ class Command(BaseCommand):
             for risk in group_risks:
                 self.stdout.write(
                     f"  * {project.code} / {risk.sub_risk.category.name} / {risk.sub_risk.name} "
-                    f"(Score {risk.risk_score}, updated {risk.updated_at.strftime('%d %b %Y')})"
+                    f"(Score {risk.risk_score}, owner last active {risk.last_owner_activity.strftime('%d %b %Y')})"
                 )
 
             extra_recipients, cc_recipients = resolve_escalation_extra_recipients(project)
