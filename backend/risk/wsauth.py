@@ -1,6 +1,7 @@
 from http.cookies import SimpleCookie
 
 from channels.db import database_sync_to_async
+from channels.security.websocket import AllowedHostsOriginValidator
 from django.contrib.auth.models import AnonymousUser
 
 from .authenticate import JWTCookieAuthentication
@@ -30,3 +31,20 @@ class JWTCookieAuthMiddleware:
                 break
         scope['user'] = await _user_from_token(raw_token) if raw_token else AnonymousUser()
         return await self.inner(scope, receive, send)
+
+
+class OriginCheck:
+    """
+    Rejects websocket handshakes whose Origin isn't one of ALLOWED_HOSTS.
+
+    Channels' AllowedHostsOriginValidator is a factory that reads ALLOWED_HOSTS
+    once, when core.asgi is imported. Building it per connection instead means
+    the check reflects the settings actually in force -- which is what makes it
+    verifiable, and what stops a settings change from silently not applying.
+    """
+
+    def __init__(self, application):
+        self.application = application
+
+    async def __call__(self, scope, receive, send):
+        return await AllowedHostsOriginValidator(self.application)(scope, receive, send)

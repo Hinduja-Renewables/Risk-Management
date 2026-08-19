@@ -88,6 +88,18 @@ class WebsocketAuthTest(TransactionTestCase):
     def test_socket_from_a_foreign_origin_is_rejected(self):
         self.assertFalse(self._connect(self._token(), origin=b'https://evil.example'))
 
+    def test_socket_without_an_origin_header_is_rejected(self):
+        self.assertFalse(self._connect(self._token(), origin=None))
+
+    @override_settings(ALLOWED_HOSTS=['*'])
+    def test_wildcard_allowed_hosts_disables_the_origin_check(self):
+        """Documents a real footgun rather than asserting it is fine: with
+        ALLOWED_HOSTS='*' (the settings default when the env var is unset) any
+        origin gets through, and SameSite=Strict on the cookie is the only thing
+        left standing between a third-party page and an authenticated socket.
+        Deployments must set ALLOWED_HOSTS."""
+        self.assertTrue(self._connect(self._token(), origin=b'https://evil.example'))
+
     def _token(self):
         user = User.objects.create_user(username='live', password='pw')
         return f'access_token={AccessToken.for_user(user)}'
