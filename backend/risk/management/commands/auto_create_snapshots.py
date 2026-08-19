@@ -70,9 +70,17 @@ class Command(BaseCommand):
                     updated_count += 1
 
         if created_count or updated_count:
-            self.stdout.write(self.style.SUCCESS(
+            try:
+                from risk.realtime import broadcast
+                broadcast('snapshots')
+            except Exception as e:
+                logger.warning(f"Could not broadcast snapshot update: {e}")
+
+            msg = (
                 f"Successfully archived {created_count + updated_count} risk entries ({created_count} created, {updated_count} updated) "
                 f"across {projects.count()} projects for date {ist_date}."
-            ))
+            )
+            logger.info(msg)
+            self.stdout.write(self.style.SUCCESS(msg))
         else:
             self.stdout.write("No active risk entries found to archive.")
