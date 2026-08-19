@@ -278,6 +278,7 @@ def notify_field_change_request(change_request):
 def notify_approval_to_requester(change_request):
     """
     Notify the original requester (User) that their request was approved.
+    (In-app notification only; consolidated into 6PM IST daily digest email)
     """
     project = change_request.project
     requester = change_request.requested_by
@@ -316,12 +317,14 @@ def notify_approval_to_requester(change_request):
         link=risk_link,
         template_name='email/approval_notification.html',
         context=context,
+        email=False,  # consolidated into 6:00 PM IST daily digest
     )
 
 
 def notify_approval_to_admin(change_request):
     """
     When Super Admin approves a new risk (CREATE), notify project-level Admins.
+    (In-app notification only; consolidated into 6PM IST daily digest email)
     """
     from .permissions import get_project_admins
 
@@ -362,6 +365,7 @@ def notify_approval_to_admin(change_request):
             link=f"/projects/{project.id}/risks",
             template_name='email/approval_notification.html',
             context=context.copy(),
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
 
 
@@ -372,6 +376,7 @@ def notify_approval_to_admin(change_request):
 def notify_rejection(change_request):
     """
     Notify the original requester that their request was rejected.
+    (In-app notification only; consolidated into 6PM IST daily digest email)
     """
     project = change_request.project
     requester = change_request.requested_by
@@ -410,103 +415,156 @@ def notify_rejection(change_request):
         link=risk_link,
         template_name='email/rejection_notification.html',
         context=context,
+        email=False,  # consolidated into 6:00 PM IST daily digest
     )
 
 
 # ---------------------------------------------------------------------------
-# 5. Daily Digest (called by management command)
+# 5. Daily Digest (called by management command at 6:00 PM IST Mon-Fri)
 # ---------------------------------------------------------------------------
 
 def send_daily_digest_for_user(user, role_type):
     """
-    Build and send the daily digest email for a specific user.
+    Build and send the detailed tabular daily digest email for a specific user.
+    Scheduled at 6:00 PM IST Monday-Friday.
 
     role_type: 'super_admin', 'admin', or 'user'
-
-    Content varies by role:
-    - User: approved/rejected requests they submitted
-    - Admin: pending items for them + approved by them + pending at Super Admin level
-    - Super Admin: all pending from Admin/User + all approved + pending actions
     """
-    from datetime import timedelta
-
     now = timezone.now()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     frontend_url = _get_frontend_url()
 
     # Base querysets
     all_pending = RiskChangeRequest.objects.filter(status='PENDING').select_related(
-        'project', 'risk_entry__sub_risk', 'requested_by', 'reviewed_by'
-    )
+        'project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by'
+    ).order_by('-created_at')
+    
     recently_approved = RiskChangeRequest.objects.filter(
         status='APPROVED',
         reviewed_at__gte=today_start,
-    ).select_related('project', 'risk_entry__sub_risk', 'requested_by', 'reviewed_by')
+    ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
+    
     recently_rejected = RiskChangeRequest.objects.filter(
         status='REJECTED',
         reviewed_at__gte=today_start,
-    ).select_related('project', 'risk_entry__sub_risk', 'requested_by', 'reviewed_by')
+    ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
+
+    # Direct changes logged in AuditLog today
+    from .models import AuditLog
+    direct_activity_qs = AuditLog.objects.filter(
+        timestamp__gte=today_start,
+        module__in=['Risk', 'Project'],
+        action__in=['CREATE', 'UPDATE', 'DELETE'],
+    ).select_related('user', 'risk_entry__project', 'risk_entry__sub_risk__category').order_by('-timestamp')
 
     # Filter based on role
     if role_type == 'user':
-        # Users see their own requests
         pending = all_pending.filter(requested_by=user)
         approved = recently_approved.filter(requested_by=user)
         rejected = recently_rejected.filter(requested_by=user)
-        role_label = 'Your Requests Summary'
+        direct_activity_qs = direct_activity_qs.filter(user=user)
+        role_label = 'Your Daily Risk Summary'
     elif role_type == 'admin':
-        # Admins see pending items for their assigned projects + their approved items
         assigned_projects = user.profile.assigned_projects.all() if hasattr(user, 'profile') else []
         if assigned_projects:
             pending = all_pending.filter(project__in=assigned_projects)
             approved = recently_approved.filter(project__in=assigned_projects)
             rejected = recently_rejected.filter(project__in=assigned_projects)
+            direct_activity_qs = direct_activity_qs.filter(risk_entry__project__in=assigned_projects)
         else:
             pending = all_pending
             approved = recently_approved
             rejected = recently_rejected
-        role_label = 'Admin Dashboard Summary'
+        role_label = 'Project Admin Risk Digest'
     else:  # super_admin
         pending = all_pending
         approved = recently_approved
         rejected = recently_rejected
-        role_label = 'System-wide Summary'
+        role_label = 'Portfolio Executive Risk Summary'
+
+    def _format_changes(payload, old_payload=None):
+        changes = []
+        if not payload:
+            return '—'
+        skip_keys = {'project', 'sub_risk', 'category_id', 'cross_function_departments'}
+        for k, v in payload.items():
+            if k in skip_keys or v is None or v == '':
+                continue
+            name = k.replace('_', ' ').title()
+            old_val = (old_payload or {}).get(k)
+            if old_val is not None and str(old_val) != str(v):
+                changes.append(f"<strong>{name}</strong>: {old_val} → <b>{v}</b>")
+            else:
+                changes.append(f"<strong>{name}</strong>: {v}")
+        return '<br>'.join(changes) if changes else 'Standard updates'
 
     def _format_request(req):
         risk_name = ''
+        category_name = 'General'
         if req.risk_entry and req.risk_entry.sub_risk:
             risk_name = req.risk_entry.sub_risk.name
+            if req.risk_entry.sub_risk.category:
+                category_name = req.risk_entry.sub_risk.category.name
         elif req.payload:
             risk_name = req.payload.get('sub_risk_name', 'New Risk')
+            category_name = req.payload.get('category_name', 'General')
+
+        changes_summary = _format_changes(req.payload, req.old_payload)
+
         return {
             'project_code': req.project.code,
+            'project_name': req.project.name,
             'risk_name': risk_name or 'New Risk',
+            'category_name': category_name,
             'request_type': req.request_type,
             'requested_by': _get_user_display_name(req.requested_by) if req.requested_by else '—',
             'reviewed_by': _get_user_display_name(req.reviewed_by) if req.reviewed_by else '—',
-            'created_at': req.created_at.strftime('%d %b %Y') if req.created_at else '—',
+            'review_comment': req.review_comment or '—',
+            'changes_summary': changes_summary,
+            'created_at': req.created_at.strftime('%d %b %Y, %I:%M %p') if req.created_at else '—',
+            'reviewed_at': req.reviewed_at.strftime('%d %b %Y, %I:%M %p') if req.reviewed_at else '—',
+            'link': f"{frontend_url}/projects/{req.project.id}/risks" + (f"?highlight={req.risk_entry_id}" if req.risk_entry_id else ""),
+        }
+
+    def _format_direct_log(log):
+        proj_code = log.risk_entry.project.code if log.risk_entry and log.risk_entry.project else 'Portfolio'
+        risk_title = log.risk_entry.sub_risk.name if log.risk_entry and log.risk_entry.sub_risk else log.module
+        return {
+            'project_code': proj_code,
+            'item': risk_title,
+            'action': log.action,
+            'user': _get_user_display_name(log.user) if log.user else 'System',
+            'details': log.details or '—',
+            'time': log.timestamp.strftime('%I:%M %p') if log.timestamp else '—',
         }
 
     pending_list = [_format_request(r) for r in pending]
     approved_list = [_format_request(r) for r in approved]
     rejected_list = [_format_request(r) for r in rejected]
+    direct_list = [_format_direct_log(l) for l in direct_activity_qs[:20]]
 
     # Don't send empty digests
-    if not pending_list and not approved_list and not rejected_list:
+    if not pending_list and not approved_list and not rejected_list and not direct_list:
         return False
 
     context = {
         'recipient_name': _get_user_display_name(user),
         'report_date': now.strftime('%A, %d %B %Y'),
+        'report_time': '6:00 PM IST',
         'role_label': role_label,
         'pending_requests': pending_list,
         'approved_requests': approved_list,
         'rejected_requests': rejected_list,
+        'direct_activities': direct_list,
+        'total_pending': len(pending_list),
+        'total_approved': len(approved_list),
+        'total_rejected': len(rejected_list),
+        'total_direct': len(direct_list),
         'portal_url': frontend_url,
     }
 
-    title = f"Daily Risk Digest — {now.strftime('%d %b %Y')}"
-    message = f"Your daily risk management summary for {now.strftime('%d %b %Y')}."
+    title = f"Daily Risk Summary: {now.strftime('%d %b %Y')} ({role_label})"
+    message = f"Detailed daily risk summary for {now.strftime('%d %b %Y')} at 6:00 PM IST."
 
     try:
         html_message = render_to_string('email/daily_digest.html', context)
@@ -748,36 +806,9 @@ def send_confirmatory_review_emails():
 
 def notify_risk_creation(risk_entry):
     """
-    Legacy wrapper: Notify when a new risk is directly created (by superuser).
-    Sends to notification setting subscribers.
+    Legacy wrapper: Log and track risk creation.
+    (Individual email blasts disabled; consolidated into 6PM IST daily digest email)
     """
-    from .models import NotificationSetting
-    from django.db.models import Q
-
-    subject = f"New Risk Entry: {risk_entry.project.code} - {risk_entry.sub_risk.name}"
-    message = (
-        f"A new risk has been registered for project {risk_entry.project.name}.\n\n"
-        f"Category: {risk_entry.sub_risk.category.name}\n"
-        f"Risk: {risk_entry.sub_risk.name}\n"
-        f"Score: {risk_entry.risk_score}\n"
-        f"Likelihood: {risk_entry.likelihood}\n"
-        f"Impact: {risk_entry.impact}\n\n"
-        f"Description: {risk_entry.description}"
-    )
-
-    settings_qs = NotificationSetting.objects.filter(
-        triggers__code__in=['RISK_CREATED', 'RISK_UPDATED', 'ALL_CHANGES'],
-        is_active=True
-    )
-    settings_qs = settings_qs.filter(Q(project__isnull=True) | Q(project=risk_entry.project))
-
-    recipients = []
-    for setting in settings_qs:
-        recipients.extend(setting.recipients.values_list('email', flat=True))
-    recipients = list(set(r for r in recipients if r))
-
-    if recipients:
-        return send_auto_email(subject, message, recipients)
     return False
 
 
@@ -852,36 +883,9 @@ def notify_risk_escalation(risk_entries, project, dept_head, extra_recipients=No
 
 def notify_project_change(project, action_type="updated"):
     """
-    Legacy wrapper: Notify when a project is created or updated.
+    Legacy wrapper: Log and track project change.
+    (Individual email blasts disabled; consolidated into 6PM IST daily digest email)
     """
-    from .models import NotificationSetting
-    from django.db.models import Q
-
-    subject = f"Project {action_type.capitalize()}: {project.code} - {project.name}"
-    message = (
-        f"The project '{project.name}' has been {action_type}.\n\n"
-        f"Code: {project.code}\n"
-        f"Stage: {project.stage}\n"
-        f"Technology: {project.technology}\n"
-        f"Capacity: {project.capacity_mw} MW\n\n"
-        f"View details in the Risk Management Portal."
-    )
-
-    trigger_code = 'PROJECT_CREATED' if action_type == 'created' else 'PROJECT_UPDATED'
-
-    settings_qs = NotificationSetting.objects.filter(
-        triggers__code__in=[trigger_code, 'ALL_CHANGES'],
-        is_active=True
-    )
-    settings_qs = settings_qs.filter(Q(project__isnull=True) | Q(project=project))
-
-    recipients = []
-    for setting in settings_qs:
-        recipients.extend(setting.recipients.values_list('email', flat=True))
-    recipients = list(set(r for r in recipients if r))
-
-    if recipients:
-        return send_auto_email(subject, message, recipients)
     return False
 
 
@@ -916,6 +920,7 @@ def notify_new_user(user, raw_password):
         link='/',
         template_name='email/user_welcome.html',
         context=context,
+        email=True,
     )
 
 
@@ -923,6 +928,7 @@ def notify_user_edit(edited_profile, updated_by, changes=None):
     """
     Triggered when a user profile/user is edited in user management.
     Notifies all admins with system level edit access.
+    (In-app notification only; consolidated into 6PM IST daily digest email)
     """
     from .permissions import get_system_edit_admins
     
@@ -956,6 +962,7 @@ def notify_user_edit(edited_profile, updated_by, changes=None):
             link='/admin/settings',
             template_name='email/user_edited.html',
             context=context.copy(),
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
 
 
@@ -963,6 +970,7 @@ def notify_project_edit(project, updated_by, changes=None):
     """
     Triggered when a project is edited.
     Notifies all admins with system level edit access.
+    (In-app notification only; consolidated into 6PM IST daily digest email)
     """
     from .permissions import get_system_edit_admins
     
@@ -993,6 +1001,7 @@ def notify_project_edit(project, updated_by, changes=None):
             link='/projects',
             template_name='email/user_edited.html',
             context=context.copy(),
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
 
 
@@ -1000,6 +1009,7 @@ def notify_risk_edit(risk, updated_by, changes=None):
     """
     Triggered when a risk entry is edited.
     Notifies all admins with system level edit access.
+    (In-app notification only; consolidated into 6PM IST daily digest email)
     """
     from .permissions import get_system_edit_admins
     
@@ -1035,6 +1045,7 @@ def notify_risk_edit(risk, updated_by, changes=None):
             link=f"/projects/{risk.project.id}/risks",
             template_name='email/user_edited.html',
             context=context.copy(),
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
 
 

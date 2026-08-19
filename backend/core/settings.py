@@ -124,6 +124,10 @@ else:
         }
     }
 
+# Without this every request pays a fresh connect (~3ms on sqlite, a TCP+auth
+# round trip on postgres) before it runs a single query.
+DATABASES['default']['CONN_MAX_AGE'] = config('CONN_MAX_AGE', default=60, cast=int)
+
 # Password validation
 # https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators
 

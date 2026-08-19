@@ -329,19 +329,21 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
+        # select_related('user') -- the serializer reads obj.user.username per row.
+        logs = AuditLog.objects.select_related('user').order_by('-timestamp')
         if user.is_superuser:
-            return AuditLog.objects.all().order_by('-timestamp')
+            return logs
             
         # Check if user has role-based permission to view all logs
         try:
             role = user.profile.role
             perms = role.module_permissions if role else {}
             if perms.get('all') in ['edit', 'view'] or perms.get('audit_logs', {}).get('view'):
-                return AuditLog.objects.all().order_by('-timestamp')
+                return logs
         except:
             pass
             
-        return AuditLog.objects.filter(user=user).order_by('-timestamp')
+        return logs.filter(user=user)
     
     module_name = 'audit_logs'
 
@@ -1011,7 +1013,7 @@ class ProjectAttachmentViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 class RiskCategoryViewSet(viewsets.ModelViewSet):
-    queryset = RiskCategory.objects.all().order_by('display_order')
+    queryset = RiskCategory.objects.prefetch_related('sub_risks').order_by('display_order')
     serializer_class = RiskCategorySerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1495,7 +1497,7 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         ).exists()
         if not already_checked:
             notify_overdue_assessments(self.request.user)
-        return InAppNotification.objects.filter(user=self.request.user)
+        return InAppNotification.objects.select_related('project').filter(user=self.request.user)
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):
@@ -2070,7 +2072,7 @@ class DashboardViewSet(viewsets.ViewSet):
         projects = list(projects_qs)
 
         # Pre-fetch all relevant risk entries in a single query (likelihood > 2)
-        all_risks_qs = RiskEntry.objects.filter(likelihood__gt=2).select_related('project', 'sub_risk', 'owner')
+        all_risks_qs = RiskEntry.objects.filter(likelihood__gt=2).select_related('project', 'sub_risk', 'sub_risk__category', 'owner')
         if not user.is_superuser:
             all_risks_qs = all_risks_qs.filter(project__assigned_users__user=user)
         all_entries = list(all_risks_qs)
