@@ -7,24 +7,24 @@ const LegalFooterSection = () => {
 
   return (
     <>
-      {/* Persistent Footer */}
-      <footer className="w-full border-t border-enterprise-line bg-white dark:bg-slate-900 py-3 px-5 text-center text-xs text-enterprise-muted flex flex-col sm:flex-row items-center justify-between gap-2 z-10 shrink-0 select-none">
-        <div>
+      {/* Persistent Fixed Footer */}
+      <footer className="fixed bottom-0 left-0 right-0 z-30 w-full h-10 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-6 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-4 select-none shadow-[0_-2px_10px_rgba(0,0,0,0.03)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.2)]">
+        <div className="font-medium truncate">
           © 2026 Hinduja Renewables. All rights reserved.
         </div>
-        <div className="flex gap-4">
+        <div className="flex items-center gap-4 shrink-0 font-medium">
           <button
             type="button"
             onClick={() => setPrivacyOpen(true)}
-            className="hover:text-emerald-600 transition-colors font-medium cursor-pointer"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
           >
             Privacy Policy
           </button>
-          <span>•</span>
+          <span className="text-slate-300 dark:text-slate-700">•</span>
           <button
             type="button"
             onClick={() => setTermsOpen(true)}
-            className="hover:text-emerald-600 transition-colors font-medium cursor-pointer"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
           >
             Terms of Use
           </button>
