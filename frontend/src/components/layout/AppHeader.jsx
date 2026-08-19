@@ -131,27 +131,37 @@ const AppHeader = () => {
   });
 
   const markAsRead = async (id) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
     try {
       await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
     } catch (err) {
+      fetchNotifications();
       pushToast({ type: 'error', title: 'Error', message: 'Failed to mark as read' });
     }
   };
 
   const markGroupAsRead = async (group) => {
-    if (group.key === OVERDUE_GROUP_KEY) {
-      await Promise.all(group.items
-        .filter(n => !n.is_read)
-        .map(n => axios.post(`/api/in-app-notifications/${n.id}/mark_read/`).catch(() => {})));
-    } else {
-      await axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key });
+    const groupItemIds = new Set(group.items.map((n) => n.id));
+    setNotifications((prev) => prev.map((n) => (groupItemIds.has(n.id) ? { ...n, is_read: true } : n)));
+    try {
+      if (group.key === OVERDUE_GROUP_KEY) {
+        await Promise.all(
+          group.items
+            .filter((n) => !n.is_read)
+            .map((n) => axios.post(`/api/in-app-notifications/${n.id}/mark_read/`).catch(() => {}))
+        );
+      } else {
+        await axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key });
+      }
+    } catch (err) {
+      console.error("Failed to mark group as read", err);
+      fetchNotifications();
     }
-    fetchNotifications();
   };
 
   const markAllAsRead = async () => {
-    const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     for (const id of unreadIds) {
       try {
         await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
@@ -160,8 +170,9 @@ const AppHeader = () => {
     fetchNotifications();
   };
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-  const notificationGroups = groupNotifications(notifications);
+  const unreadNotifications = notifications.filter((n) => !n.is_read);
+  const unreadCount = unreadNotifications.length;
+  const notificationGroups = groupNotifications(unreadNotifications);
   const previewGroups = notificationGroups.slice(0, 5);
 
 
@@ -246,36 +257,29 @@ const AppHeader = () => {
                   )}
                 </div>
                 <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
-                  {notifications.length === 0 ? (
+                  {previewGroups.length === 0 ? (
                     <div className="p-10 text-center text-slate-400 flex flex-col items-center">
                       <CheckCircle2 size={32} className="mb-3 opacity-20" />
                       <p className="text-[11px] font-bold">You're all caught up!</p>
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
-                      {previewGroups.map(group => {
+                      {previewGroups.map((group) => {
                         const latest = group.items[0];
                         const isOverdue = group.key === OVERDUE_GROUP_KEY;
-                        const unreadInGroup = group.items.filter(n => !n.is_read).length;
                         const { icon: Icon, color: iconColor, bg: iconBg } = getNotificationIcon(latest.title, latest.message);
                         
                         return (
                         <div 
                           key={group.key} 
                           onClick={async () => {
-                            if (unreadInGroup > 0) {
-                              await markGroupAsRead(group);
-                            }
+                            await markGroupAsRead(group);
                             if (group.link) {
                               navigate(group.link);
                               setNotifOpen(false);
                             }
                           }}
-                          className={clsx(
-                            "p-4 transition-colors group relative",
-                            group.link ? "cursor-pointer" : "",
-                            unreadInGroup > 0 ? "bg-blue-50/20 dark:bg-blue-500/5" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                          )}
+                          className="p-4 transition-colors group relative cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
                         >
                           <div className="flex gap-4">
                             <div className={clsx(
@@ -305,23 +309,18 @@ const AppHeader = () => {
                                 <span className="text-[9px] font-black text-slate-300 dark:text-slate-600">
                                   {new Date(group.latest).toLocaleDateString()}
                                 </span>
-                                {unreadInGroup > 0 && (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
-                                )}
                               </div>
                             </div>
-                            {unreadInGroup > 0 && (
-                              <button 
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  markGroupAsRead(group);
-                                }}
-                                className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-center"
-                                title="Mark as read"
-                              >
-                                <Check size={14} />
-                              </button>
-                            )}
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markGroupAsRead(group);
+                              }}
+                              className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-md transition-all self-center"
+                              title="Mark as read"
+                            >
+                              <Check size={14} />
+                            </button>
                           </div>
                         </div>
                       )})}

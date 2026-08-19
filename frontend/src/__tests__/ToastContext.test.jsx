@@ -70,4 +70,27 @@ describe('ToastContext', () => {
 
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
+
+  it('dismisses the toast immediately when clicked', async () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>
+    );
+
+    await act(async () => {
+      screen.getByText('Fire').click();
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+
+    await act(async () => {
+      screen.getByText('Saved').click();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+  });
 });

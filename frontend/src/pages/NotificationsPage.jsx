@@ -12,7 +12,7 @@ const getNotificationIcon = (title, message) => {
   const content = `${title} ${message}`.toLowerCase();
   if (content.includes('overdue') || content.includes('urgent')) return { icon: AlertCircle, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' };
   if (content.includes('approve') || content.includes('accepted')) return { icon: ShieldCheck, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-500/10' };
-  if (content.includes('reject')) return { icon: CheckCircle2, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' }; // Using CheckCircle2 with rose for rejection
+  if (content.includes('reject')) return { icon: CheckCircle2, color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-500/10' };
   if (content.includes('project') || content.includes('risk')) return { icon: FileText, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' };
   if (content.includes('reminder') || content.includes('time')) return { icon: Clock, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-500/10' };
   return { icon: Info, color: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
@@ -45,10 +45,10 @@ const groupNotifications = (notifications) => {
 const NotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('unread'); // 'unread' | 'all'
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
-  // `silent` keeps a live update from swapping the list out for a skeleton.
   const fetchNotifications = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -67,52 +67,153 @@ const NotificationsPage = () => {
 
   useLiveRefresh('notifications', () => fetchNotifications(true));
 
-  const grouped = useMemo(() => groupNotifications(notifications), [notifications]);
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const filteredNotifications = useMemo(() => {
+    if (filter === 'unread') {
+      return notifications.filter((n) => !n.is_read);
+    }
+    return notifications;
+  }, [notifications, filter]);
+
+  const grouped = useMemo(() => groupNotifications(filteredNotifications), [filteredNotifications]);
 
   const markAsRead = async (id) => {
+    setNotifications((prev) => prev.map((item) => (item.id === id ? { ...item, is_read: true } : item)));
     try {
       await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
-      setNotifications((prev) => prev.map((item) => item.id === id ? { ...item, is_read: true } : item));
     } catch (err) {
+      fetchNotifications();
       pushToast({ type: 'error', title: 'Error', message: 'Failed to mark notification as read.' });
     }
   };
 
+  const markGroupAsRead = async (group) => {
+    const itemIds = new Set(group.items.map((n) => n.id));
+    setNotifications((prev) => prev.map((item) => (itemIds.has(item.id) ? { ...item, is_read: true } : item)));
+    try {
+      await axios.post('/api/in-app-notifications/mark_group_read/', { group_key: group.key });
+    } catch (err) {
+      console.error('Failed to mark group read', err);
+      fetchNotifications();
+    }
+  };
+
+  const markAllAsRead = async () => {
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
+    setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+    for (const id of unreadIds) {
+      try {
+        await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
+      } catch (e) {}
+    }
+    fetchNotifications();
+  };
+
   return (
     <div className="space-y-4 animate-slide-in">
-      <PageTitleBar title="Notifications" subtitle="Project alerts, approvals, and overdue assessments" />
-      <SectionCard title="All Notifications" noPadding className="border border-enterprise-line shadow-sm rounded-md">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <PageTitleBar title="Notifications" subtitle="Project alerts, approvals, and overdue assessments" />
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={markAllAsRead}
+              className="inline-flex items-center gap-1.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              <Check size={14} className="text-blue-600 dark:text-blue-400" />
+              Mark all as read
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <button
+          type="button"
+          onClick={() => setFilter('unread')}
+          className={clsx(
+            'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition-colors',
+            filter === 'unread'
+              ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+          )}
+        >
+          <span>Unread</span>
+          {unreadCount > 0 && (
+            <span className="rounded-full bg-blue-600 px-1.5 py-0.2 text-[10px] font-black text-white">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter('all')}
+          className={clsx(
+            'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition-colors',
+            filter === 'all'
+              ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+          )}
+        >
+          <span>All</span>
+          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 text-[10px] font-black text-slate-500">
+            {notifications.length}
+          </span>
+        </button>
+      </div>
+
+      <SectionCard
+        title={filter === 'unread' ? 'Unread Notifications' : 'All Notifications'}
+        noPadding
+        className="border border-enterprise-line shadow-sm rounded-md"
+      >
         {loading ? (
           <div className="p-8 text-sm font-bold text-slate-400">Loading notifications...</div>
         ) : grouped.length === 0 ? (
           <div className="p-10 text-center text-slate-400 flex flex-col items-center">
-            <CheckCircle2 size={28} className="mb-2 opacity-30" />
-            <p className="text-[12px] font-bold">No notifications</p>
+            <CheckCircle2 size={28} className="mb-2 opacity-30 text-emerald-500" />
+            <p className="text-[12px] font-bold">
+              {filter === 'unread' ? "You're all caught up! No unread notifications." : 'No notifications'}
+            </p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {grouped.map((group) => {
-              const unreadCount = group.items.filter((item) => !item.is_read).length;
+              const unreadInGroup = group.items.filter((item) => !item.is_read).length;
               return (
                 <div key={group.key} className="p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <button
                       type="button"
-                      onClick={() => group.link && navigate(group.link)}
-                      className="flex min-w-0 items-center gap-4 text-left group"
+                      onClick={async () => {
+                        if (unreadInGroup > 0) {
+                          await markGroupAsRead(group);
+                        }
+                        if (group.link) navigate(group.link);
+                      }}
+                      className="flex min-w-0 items-center gap-4 text-left group cursor-pointer"
                     >
-                      <div className={clsx(
-                        "h-12 w-12 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-sm",
-                        unreadCount ? getNotificationIcon(group.items[0].title, group.items[0].message).bg : "bg-slate-100 dark:bg-slate-800"
-                      )}>
+                      <div
+                        className={clsx(
+                          'h-12 w-12 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-sm',
+                          unreadInGroup
+                            ? getNotificationIcon(group.items[0].title, group.items[0].message).bg
+                            : 'bg-slate-100 dark:bg-slate-800'
+                        )}
+                      >
                         {(() => {
-                          const { icon: Icon, color: iconColor } = getNotificationIcon(group.items[0].title, group.items[0].message);
-                          return <Icon size={20} className={unreadCount ? iconColor : "text-slate-400"} />;
+                          const { icon: Icon, color: iconColor } = getNotificationIcon(
+                            group.items[0].title,
+                            group.items[0].message
+                          );
+                          return <Icon size={20} className={unreadInGroup ? iconColor : 'text-slate-400'} />;
                         })()}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
-                          <h3 className="text-[15px] font-black text-slate-900 dark:text-white truncate tracking-tight">{group.title}</h3>
+                          <h3 className="text-[15px] font-black text-slate-900 dark:text-white truncate tracking-tight">
+                            {group.title}
+                          </h3>
                           {group.items.length > 1 && (
                             <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-black text-slate-500">
                               {group.items.length}
@@ -120,63 +221,90 @@ const NotificationsPage = () => {
                           )}
                         </div>
                         <div className="flex items-center gap-2">
-                          {group.projectName && <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500">{group.projectName}</p>}
-                          {unreadCount > 0 && (
-                            <span className="h-1 w-1 rounded-full bg-blue-500"></span>
+                          {group.projectName && (
+                            <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
+                              {group.projectName}
+                            </p>
                           )}
-                          {unreadCount > 0 && (
+                          {unreadInGroup > 0 && <span className="h-1 w-1 rounded-full bg-blue-500"></span>}
+                          {unreadInGroup > 0 && (
                             <span className="text-[11px] font-black text-blue-600 dark:text-blue-400 tracking-tight">
-                              {unreadCount} new alert{unreadCount > 1 ? 's' : ''}
+                              {unreadInGroup} new alert{unreadInGroup > 1 ? 's' : ''}
                             </span>
                           )}
                         </div>
                       </div>
                     </button>
                   </div>
-                    <div className="mt-4 space-y-3 pl-14">
+                  <div className="mt-4 space-y-3 pl-14">
                     {group.items.map((notification) => {
-                      const { icon: Icon, color: iconColor, bg: iconBg } = getNotificationIcon(notification.title, notification.message);
+                      const { icon: Icon, color: iconColor, bg: iconBg } = getNotificationIcon(
+                        notification.title,
+                        notification.message
+                      );
+                      const itemLink = notification.link || group.link;
+
                       return (
-                      <div
-                        key={notification.id}
-                        className={clsx(
-                          "rounded-lg border p-4 flex items-start justify-between gap-4 transition-all hover:shadow-sm",
-                          notification.is_read
-                            ? "border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900/50"
-                            : "border-blue-100 bg-blue-50/30 dark:border-blue-500/10 dark:bg-blue-500/5"
-                        )}
-                      >
-                        <div className="flex gap-4">
-                          <div className={clsx(
-                            "h-10 w-10 shrink-0 rounded-lg flex items-center justify-center",
-                            iconBg, iconColor
-                          )}>
-                            <Icon size={18} />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2 mb-1">
-                              <p className="text-[13px] font-bold text-slate-800 dark:text-slate-100">{notification.title}</p>
-                              {!notification.is_read && (
-                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
+                        <div
+                          key={notification.id}
+                          onClick={async () => {
+                            if (!notification.is_read) {
+                              await markAsRead(notification.id);
+                            }
+                            if (itemLink) {
+                              navigate(itemLink);
+                            }
+                          }}
+                          className={clsx(
+                            'rounded-lg border p-4 flex items-start justify-between gap-4 transition-all hover:shadow-sm',
+                            itemLink || !notification.is_read ? 'cursor-pointer' : '',
+                            notification.is_read
+                              ? 'border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900/50'
+                              : 'border-blue-100 bg-blue-50/30 dark:border-blue-500/10 dark:bg-blue-500/5'
+                          )}
+                        >
+                          <div className="flex gap-4">
+                            <div
+                              className={clsx(
+                                'h-10 w-10 shrink-0 rounded-lg flex items-center justify-center',
+                                iconBg,
+                                iconColor
                               )}
+                            >
+                              <Icon size={18} />
                             </div>
-                            <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">{notification.message}</p>
-                            <p className="mt-2 text-[10px] font-bold text-slate-400">
-                              {new Date(notification.created_at).toLocaleString()}
-                            </p>
+                            <div>
+                              <div className="flex items-center gap-2 mb-1">
+                                <p className="text-[13px] font-bold text-slate-800 dark:text-slate-100">
+                                  {notification.title}
+                                </p>
+                                {!notification.is_read && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></span>
+                                )}
+                              </div>
+                              <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+                                {notification.message}
+                              </p>
+                              <p className="mt-2 text-[10px] font-bold text-slate-400">
+                                {new Date(notification.created_at).toLocaleString()}
+                              </p>
+                            </div>
                           </div>
+                          {!notification.is_read && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markAsRead(notification.id);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-blue-600 shadow-sm hover:bg-blue-50 dark:bg-slate-800 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-700 transition-colors shrink-0"
+                            >
+                              <Check size={13} /> Mark as read
+                            </button>
+                          )}
                         </div>
-                        {!notification.is_read && (
-                          <button
-                            type="button"
-                            onClick={() => markAsRead(notification.id)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-blue-600 shadow-sm hover:bg-blue-50 dark:bg-slate-800 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-700 transition-colors"
-                          >
-                            <Check size={13} /> Mark as read
-                          </button>
-                        )}
-                      </div>
-                    )})}
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -189,3 +317,4 @@ const NotificationsPage = () => {
 };
 
 export default NotificationsPage;
+

@@ -55,21 +55,25 @@ export const ToastProvider = ({ children }) => {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto min-w-72 max-w-sm rounded-md border px-3 py-2 shadow-panel ${
+              onClick={() => dismissToast(toast.id)}
+              className={`pointer-events-auto min-w-72 max-w-sm rounded-md border px-3 py-2 shadow-panel cursor-pointer transition-all hover:opacity-90 ${
                 toast.leaving ? 'animate-toast-out' : 'animate-toast-in'
               } ${STYLES[toast.type] || STYLES.info}`}
               role="status"
             >
               <div className="flex items-start gap-2">
-                <Icon size={15} className="mt-0.5" />
+                <Icon size={15} className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-semibold">{toast.title || 'Alert'}</p>
                   {toast.message ? <p className="text-[12px]">{toast.message}</p> : null}
                 </div>
                 <button
                   type="button"
-                  onClick={() => dismissToast(toast.id)}
-                  className="rounded p-0.5 hover:bg-black/5"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissToast(toast.id);
+                  }}
+                  className="rounded p-0.5 hover:bg-black/5 shrink-0"
                   aria-label="Dismiss alert"
                 >
                   <X size={14} />
