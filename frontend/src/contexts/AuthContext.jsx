@@ -108,7 +108,10 @@ const AuthProvider = ({ children }) => {
 
     const canEditColumn = (columnName) => {
         if (user?.user?.is_superuser) return true;
-        return user?.role_details?.column_permissions?.[columnName] === 'edit';
+        const perms = user?.role_details?.column_permissions;
+        // No granular column config on this role (the "Refine role" modal doesn't expose one) → don't block editing.
+        if (!perms || Object.keys(perms).length === 0 || perms.all === 'edit') return true;
+        return perms[columnName] === 'edit';
     };
 
     const getRiskAccess = () => {
