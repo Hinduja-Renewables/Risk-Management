@@ -81,10 +81,17 @@ ASGI_APPLICATION = 'core.asgi.application'
 # worker (or a cron job process) reach sockets held by another; the in-memory
 # layer is a single-process dev convenience only.
 REDIS_URL = config('REDIS_URL', default='')
+# socket_timeout MUST stay above channels_redis' brpop_timeout (5s): a receiving
+# consumer parks on a blocking BZPOPMIN for that long, and redis-py 8 changed
+# socket_timeout's default from None to 5s -- so the read deadline expired on
+# every parked call, killing the consumer and dropping the websocket.
+# risk.tests.test_realtime pins this relationship.
+REDIS_CHANNEL_HOSTS = [{'address': REDIS_URL, 'socket_timeout': 20, 'socket_connect_timeout': 5}]
+
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {'hosts': [REDIS_URL], 'capacity': 1000, 'expiry': 10},
+        'CONFIG': {'hosts': REDIS_CHANNEL_HOSTS, 'capacity': 1000, 'expiry': 10},
     } if REDIS_URL else {
         'BACKEND': 'channels.layers.InMemoryChannelLayer',
     }

@@ -34,4 +34,4 @@ ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 
 # Uvicorn workers under gunicorn: ASGI (so /ws/live/ works) with gunicorn's
 # process supervision. Websockets are long-lived, hence the generous timeout.
-CMD ["gunicorn", "core.asgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "uvicorn.workers.UvicornWorker", "--workers", "3", "--timeout", "120"]
+CMD ["gunicorn", "core.asgi:application", "--bind", "0.0.0.0:8000", "--worker-class", "core.gunicorn_worker.RiskUvicornWorker", "--workers", "3", "--timeout", "120"]

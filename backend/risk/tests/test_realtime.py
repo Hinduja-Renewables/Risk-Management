@@ -3,8 +3,9 @@ import asyncio
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core.asgi import application
@@ -103,3 +104,23 @@ class WebsocketAuthTest(TransactionTestCase):
     def _token(self):
         user = User.objects.create_user(username='live', password='pw')
         return f'access_token={AccessToken.for_user(user)}'
+
+
+class ChannelLayerConfigTest(SimpleTestCase):
+    def test_socket_timeout_outlasts_the_blocking_read(self):
+        """
+        A receiving consumer parks on BZPOPMIN for `brpop_timeout` seconds. If the
+        socket read deadline is not comfortably longer, that deadline fires first
+        and takes the websocket down with it -- which is exactly what redis-py 8
+        caused by changing socket_timeout's default from None to 5s, matching
+        channels_redis' brpop_timeout precisely.
+
+        Pinned here so a dependency bump fails the build rather than production.
+        """
+        from channels_redis.core import RedisChannelLayer
+
+        socket_timeout = settings.REDIS_CHANNEL_HOSTS[0]['socket_timeout']
+        self.assertGreater(
+            socket_timeout, RedisChannelLayer.brpop_timeout * 2,
+            'CHANNEL_LAYERS socket_timeout must leave room for the blocking read',
+        )
