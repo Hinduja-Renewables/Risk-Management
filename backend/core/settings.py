@@ -19,6 +19,8 @@ ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
 # Application definition
 
 INSTALLED_APPS = [
+    # Must precede staticfiles so `runserver` serves ASGI (and therefore websockets).
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -28,6 +30,7 @@ INSTALLED_APPS = [
     
     # Third-party apps
     'rest_framework',
+    'channels',
     'corsheaders',
     'django_filters',
     'rest_framework_simplejwt',
@@ -47,6 +50,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'risk.middleware.CurrentRequestMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'axes.middleware.AxesMiddleware',
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -71,6 +75,20 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'core.wsgi.application'
+ASGI_APPLICATION = 'core.asgi.application'
+
+# Realtime (Django Channels). Redis is what lets a broadcast from one gunicorn
+# worker (or a cron job process) reach sockets held by another; the in-memory
+# layer is a single-process dev convenience only.
+REDIS_URL = config('REDIS_URL', default='')
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {'hosts': [REDIS_URL], 'capacity': 1000, 'expiry': 10},
+    } if REDIS_URL else {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    }
+}
 
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases

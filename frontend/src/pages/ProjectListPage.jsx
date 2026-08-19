@@ -9,6 +9,7 @@ import DataTable from '../components/common/DataTable';
 import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity, Search, Download } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useLiveRefresh } from '../contexts/RealtimeContext';
 import clsx from 'clsx';
 
 const ProjectListPage = () => {
@@ -61,9 +62,9 @@ const ProjectListPage = () => {
 
     useEffect(() => {
         fetchProjects();
-        const interval = setInterval(fetchProjects, 30000);
-        return () => clearInterval(interval);
     }, []);
+
+    useLiveRefresh(['projects', 'risks', 'snapshots'], () => fetchProjects());
 
     const fetchProjects = async () => {
         try {
@@ -207,7 +208,7 @@ const ProjectListPage = () => {
                         <div>
                             <h2 className="text-xl font-bold text-slate-900 dark:text-white">{editingProject ? 'Edit Project' : 'Add Project'}</h2>
                         </div>
-                        <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white rounded-sm transition shadow-sm"><X size={18} /></button>
+                        <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-sm transition shadow-sm"><X size={18} /></button>
                     </div>
                     <form onSubmit={handleSubmit} className="p-8 space-y-6">
                         <div className="space-y-4">
@@ -299,7 +300,7 @@ const ProjectListPage = () => {
                                     <label className="field-label">Assessment Date (Auto)</label>
                                     <input 
                                         type="date"
-                                        className="field-input bg-slate-50 text-slate-500 cursor-not-allowed" 
+                                        className="field-input bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed" 
                                         value={formData.assessment_date}
                                         readOnly
                                         disabled
@@ -503,7 +504,7 @@ const ProjectListPage = () => {
                                     </button>
                                 )}
                             </div>
-                            <div className="flex bg-slate-100 p-1 rounded-md shadow-inner">
+                            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-md shadow-inner">
                                 <button 
                                     onClick={() => setViewMode('grid')}
                                     className={clsx("p-2 rounded-sm transition-all", viewMode === 'grid' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}

@@ -2,9 +2,10 @@ import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
+import DataTable from '../components/common/DataTable';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
-import { Plus, X, Edit2, Trash2, Search, Filter, Activity, Zap, Layers, Calendar, Info, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, Filter, Activity, Zap, Layers, Calendar, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
@@ -126,7 +127,6 @@ const ProjectConfigurationPage = () => {
     const canSystemApprove = auth.canSystemApprove;
     const [loading, setLoading] = useState(true);
     const [projects, setProjects] = useState([]);
-    const [searchTerm, setSearchTerm] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
     
@@ -288,10 +288,112 @@ const ProjectConfigurationPage = () => {
     };
 
 
-    const filteredProjects = projects.filter(p => 
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        p.code.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const columns = [
+        {
+            key: 'name',
+            label: 'Project Details',
+            render: (_val, project) => (
+                <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-100 dark:border-emerald-500/20 font-bold">
+                        {project.code.substring(0, 2)}
+                    </div>
+                    <div>
+                        <p className="font-bold !text-black dark:!text-white !mb-0">{project.name}</p>
+                        <p className="text-[11px] font-mono text-slate-500 mt-0.5">{project.code} • {project.location || 'No Location'}</p>
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'stage',
+            label: 'Current Stage',
+            filterType: 'select',
+            filterOptions: [...new Set(projects.map(p => p.stage).filter(Boolean))],
+            render: (val) => (
+                <span className={clsx(
+                    "px-2.5 py-1 rounded-full text-[10px] font-bold border flex items-center gap-1.5 w-fit",
+                    val === 'Operational' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20' :
+                    val === 'Under Construction' ? 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20' :
+                    'bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20'
+                )}>
+                    <Activity size={10} />
+                    {val}
+                </span>
+            ),
+        },
+        {
+            key: 'operational_status',
+            label: 'Op. Status',
+            filterType: 'select',
+            filterOptions: [...new Set(projects.map(p => p.operational_status).filter(Boolean))],
+            render: (val) => (
+                <div className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
+                    <div className={clsx("h-1.5 w-1.5 rounded-full", val === 'Active' ? 'bg-emerald-500' : 'bg-slate-300')} />
+                    {val || 'N/A'}
+                </div>
+            ),
+        },
+        {
+            key: 'technology',
+            label: 'Tech & Type',
+            render: (val, project) => (
+                <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-bold">
+                        <Zap size={12} className="text-amber-500" />
+                        {val || 'Solar'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                        <Layers size={12} />
+                        {[project.taken_type, project.installation_type].filter(Boolean).join(' • ') || '—'}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'next_review_date',
+            label: 'Oversight Dates',
+            filterType: 'date-range',
+            render: (val, project) => (
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                        <Calendar size={12} className="text-slate-400" />
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            Next Review: {val ? new Date(val).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBD'}
+                        </span>
+                    </div>
+                    <div className="pl-5 text-[10px] text-slate-500">
+                        Assessment: {project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : 'Pending'}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            sortable: false,
+            filterable: false,
+            exportable: false,
+            className: 'text-right',
+            render: (_val, project) => canSystemApprove() && (
+                <div className="flex justify-end gap-2">
+                    <button
+                        onClick={() => openEditModal(project)}
+                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-all"
+                        title="Edit Project"
+                    >
+                        <Edit2 size={16} />
+                    </button>
+                    <button
+                        onClick={() => handleDelete(project.id)}
+                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-all"
+                        title="Delete Project"
+                    >
+                        <Trash2 size={16} />
+                    </button>
+                </div>
+            ),
+        },
+    ];
 
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-64" /></div>;
 
@@ -660,127 +762,14 @@ const ProjectConfigurationPage = () => {
                 />
 
                 <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none !overflow-visible">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row gap-4 justify-between items-center bg-slate-50/30 dark:bg-slate-900/30">
-                        <div className="relative w-full md:w-96">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                            <input 
-                                type="text"
-                                placeholder="Search by name or code..."
-                                className="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                                value={searchTerm}
-                                onChange={e => setSearchTerm(e.target.value)}
-                            />
-                        </div>
-                        <div className="flex gap-2 w-full md:w-auto">
-                            <div className="text-xs font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-lg flex items-center gap-2">
-                                <Info size={14} /> {filteredProjects.length} Projects listed
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="w-full">
-                        <table className="w-full text-left text-sm border-collapse">
-                            <thead>
-                                <tr className="text-slate-500 font-bold text-[11px]">
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800 pl-6">Project Details</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Current Stage</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Op. Status</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Tech & Type</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800">Oversight Dates</th>
-                                    <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-4 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
-                                </tr>
-                             </thead>
-                             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                 {filteredProjects.map((project, idx) => (
-                                     <tr 
-                                         key={project.id} 
-                                         className="hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors even:bg-slate-50/50 dark:even:bg-slate-800/20 group"
-                                     >
-                                         <td className="p-4 pl-6">
-                                             <div className="flex items-center gap-3">
-                                                 <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-100 dark:border-emerald-500/20 font-bold">
-                                                     {project.code.substring(0, 2)}
-                                                 </div>
-                                                 <div>
-                                                     <p className="font-bold !text-black dark:!text-white !mb-0">{project.name}</p>
-                                                    <p className="text-[11px] font-mono text-slate-500 mt-0.5">{project.code} • {project.location || 'No Location'}</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="p-4">
-                                            <span className={clsx(
-                                                "px-2.5 py-1 rounded-full text-[10px] font-bold border flex items-center gap-1.5 w-fit",
-                                                project.stage === 'Operational' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20' :
-                                                project.stage === 'Under Construction' ? 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20' :
-                                                'bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20'
-                                            )}>
-                                                <Activity size={10} />
-                                                {project.stage}
-                                            </span>
-                                        </td>
-                                        <td className="p-4">
-                                            <div className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
-                                                <div className={clsx("h-1.5 w-1.5 rounded-full", project.operational_status === 'Active' ? 'bg-emerald-500' : 'bg-slate-300')} />
-                                                {project.operational_status || 'N/A'}
-                                            </div>
-                                        </td>
-                                        <td className="p-4">
-                                            <div className="space-y-1">
-                                                <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-bold">
-                                                    <Zap size={12} className="text-amber-500" />
-                                                    {project.technology || 'Solar'}
-                                                </div>
-                                                <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                                                    <Layers size={12} />
-                                                    {[project.taken_type, project.installation_type].filter(Boolean).join(' • ') || '—'}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="p-4">
-                                            <div className="space-y-1">
-                                                <div className="flex items-center gap-2">
-                                                    <Calendar size={12} className="text-slate-400" />
-                                                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                                                        Next Review: {project.next_review_date ? new Date(project.next_review_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBD'}
-                                                    </span>
-                                                </div>
-                                                <div className="pl-5 text-[10px] text-slate-500">
-                                                    Assessment: {project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : 'Pending'}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="p-4 text-right pr-6">
-                                            {canSystemApprove() && (
-                                                <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button 
-                                                        onClick={() => openEditModal(project)} 
-                                                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-all"
-                                                        title="Edit Project"
-                                                    >
-                                                        <Edit2 size={16} />
-                                                    </button>
-                                                    <button 
-                                                        onClick={() => handleDelete(project.id)} 
-                                                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-all"
-                                                        title="Delete Project"
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                                {filteredProjects.length === 0 && (
-                                    <tr>
-                                        <td colSpan="6" className="p-12 text-center text-slate-500 italic bg-slate-50/20">
-                                            No projects found matching your search.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                    <DataTable
+                        columns={columns}
+                        rows={projects}
+                        rowKey="id"
+                        exportFileName="Projects"
+                        emptyTitle="No projects found"
+                        emptyDescription="Adjust the search or filters, or add a project."
+                    />
                 </SectionCard>
             </div>
             {renderModal()}

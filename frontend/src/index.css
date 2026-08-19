@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -28,6 +28,7 @@
   --text-main: #000000;
   --text-muted: #64748b;
   --border-light: #e2e8f0;
+  --panel-hover: #f1f5f9;
   --graph-text: #64748b;
   
   /* Sidebar */
@@ -45,13 +46,30 @@
   --bg-main: #020617; /* slate-950 */
   --bg-card: #0f172a; /* slate-900 */
   --text-main: #ffffff; /* pure white */
-  --text-muted: #64748b; /* slate-500 */
-  --border-light: #1e293b; /* slate-800 */
+  --text-muted: #94a3b8; /* slate-400 - slate-500 was unreadable on slate-900 cards */
+  /* Translucent so nested outlines (panel > table container > input) read as one
+     soft hairline instead of three bright slate-800 boxes on near-black. */
+  --border-light: rgba(255, 255, 255, 0.07);
+  --panel-hover: #1e293b; /* slate-800 */
   --sidebar-bg: #020617;
   --tax-header: #020617;
   --tax-category: #0f172a;
   --tax-zebra: #020617;
   --graph-text: #cbd5e1;
+}
+
+@layer components {
+  /* Dark mode fallback for markup that only ever declared a light colour.
+     :where() keeps specificity at 0,2,0 and the components layer is emitted
+     before utilities, so any explicit `dark:` variant on the element still wins. */
+  .dark :where(#app-main-layout) .text-slate-500 { color: #94a3b8; }
+  .dark :where(#app-main-layout) .text-slate-600 { color: #cbd5e1; }
+  .dark :where(#app-main-layout) .text-slate-700 { color: #e2e8f0; }
+  .dark :where(#app-main-layout) .text-slate-800,
+  .dark :where(#app-main-layout) .text-slate-900 { color: #f1f5f9; }
+  .dark :where(#app-main-layout) .border-slate-100,
+  .dark :where(#app-main-layout) .border-slate-200,
+  .dark :where(#app-main-layout) .border-slate-300 { border-color: var(--border-light); }
 }
 
 /* Global SVG tick override for Recharts elements across dark/light mode */
@@ -213,14 +231,112 @@
   color: #94a3b8 !important; /* slate-400 */
 }
 .dark #app-main-layout aside a:not(.active) svg {
-  color: #475569 !important; /* slate-600 */
+  color: #94a3b8 !important; /* slate-400 - slate-600 disappeared against the near-black rail */
 }
 .dark #app-main-layout aside a:not(.active):hover {
   color: #ffffff !important; /* white */
   background-color: #1e293b !important; /* slate-800 */
 }
 .dark #app-main-layout aside a:not(.active):hover svg {
-  color: #94a3b8 !important; /* slate-400 */
+  color: #f1f5f9 !important; /* slate-100 */
+}
+
+/* ---------------------------------------------------------------------------
+   Shared table shell. Every table in the app (DataTable and the few hand-rolled
+   grids) uses these, so sticky headers / borders / zebra / hover / the phone
+   card layout are defined once instead of per page.
+   --------------------------------------------------------------------------- */
+.table-container {
+  position: relative;
+  overflow: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background-color: var(--bg-card);
+  /* Grows to fill remaining flex space - no max-height cap */
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.enterprise-table {
+  @apply w-full text-left border-separate;
+  border-spacing: 0;
+}
+
+/* Sticky header, so column sort/filter controls stay reachable while scrolling. */
+.enterprise-table thead { position: sticky; top: 0; z-index: 10; background-color: var(--bg-card); }
+.enterprise-table thead th {
+  @apply px-4 py-2 border-b text-[12px] font-semibold;
+  border-color: var(--border-light);
+  background-color: var(--bg-card);
+  color: var(--text-muted);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.enterprise-table td {
+  @apply px-4 py-2 border-b align-middle text-[12px];
+  border-color: var(--border-light);
+  color: var(--text-main);
+}
+.enterprise-table tr { @apply transition-colors duration-150; }
+.enterprise-table tbody tr:nth-child(even) { background-color: rgba(248, 250, 252, 0.4); }
+.dark .enterprise-table tbody tr:nth-child(even) { background-color: rgba(11, 20, 41, 0.2); }
+.enterprise-table tbody tr:hover { background-color: var(--panel-hover) !important; }
+
+.custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 4px; }
+
+@media (max-width: 768px) {
+  /* Tables become stacked cards: a wide grid cannot fit 390px, and side-scrolling
+     one on a phone is worse than reading label/value pairs. Labels come from the
+     data-label DataTable puts on every body cell. */
+  .enterprise-table.mobile-cards,
+  .enterprise-table.mobile-cards tbody,
+  .enterprise-table.mobile-cards tfoot,
+  .enterprise-table.mobile-cards tr,
+  .enterprise-table.mobile-cards td {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .enterprise-table.mobile-cards thead { display: none; }
+  .enterprise-table.mobile-cards tr {
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    padding: 2px;
+  }
+  .enterprise-table.mobile-cards td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 8px;
+    border-bottom: 0;
+    text-align: right;
+  }
+  .enterprise-table.mobile-cards td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+  }
+  /* Expander / checkbox / full-width detail cells have no label to pair with. */
+  .enterprise-table.mobile-cards td:not([data-label]) {
+    justify-content: flex-start;
+    text-align: left;
+  }
+  /* Frozen columns are meaningless once rows stack into cards. */
+  .enterprise-table.mobile-cards td,
+  .enterprise-table.mobile-cards th {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+  }
 }
 
 /* Animations */
@@ -231,6 +347,18 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* Toast enter / exit - slides in from the right edge, folds away on dismiss. */
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(24px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes toastOut {
+  from { opacity: 1; transform: translateX(0) scale(1); max-height: 200px; }
+  to { opacity: 0; transform: translateX(24px) scale(0.96); max-height: 0; }
+}
+.animate-toast-in { animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-toast-out { animation: toastOut 0.25s ease-in both; overflow: hidden; }
 
 @keyframes slideIn {
   from { opacity: 0; transform: translateY(10px); }
@@ -262,3 +390,44 @@
 }
 
 
+
+/* ---- Live updates ---------------------------------------------------------
+   Rows and counters that changed because of somebody else's edit get a brief
+   highlight, so an update that lands under the cursor is noticed rather than
+   silently swapped in. */
+
+@keyframes rowFlash {
+  0%   { background-color: rgb(16 185 129 / 0.22); }
+  100% { background-color: transparent; }
+}
+.animate-row-flash > td,
+.animate-row-flash {
+  animation: rowFlash 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bellRing {
+  0%, 100% { transform: rotate(0); }
+  15%  { transform: rotate(-14deg); }
+  30%  { transform: rotate(11deg); }
+  45%  { transform: rotate(-8deg); }
+  60%  { transform: rotate(5deg); }
+  75%  { transform: rotate(-3deg); }
+}
+.animate-bell-ring { animation: bellRing 0.8s ease-in-out; transform-origin: top center; }
+
+@keyframes badgePop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+.animate-badge-pop { animation: badgePop 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* Respect users who have asked the OS for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-row-flash,
+  .animate-row-flash > td,
+  .animate-bell-ring,
+  .animate-badge-pop {
+    animation: none !important;
+  }
+}

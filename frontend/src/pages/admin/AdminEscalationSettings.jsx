@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import SectionCard from '../../components/common/SectionCard';
+import DataTable from '../../components/common/DataTable';
 import { Edit2, Trash2, X, Briefcase, Globe, Check, Users, UserCog } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import clsx from 'clsx';
@@ -130,100 +131,90 @@ const AdminEscalationSettings = () => {
         );
     };
 
+    const rows = settings.map((setting) => ({
+        id: setting.id,
+        recipients: setting.recipient_details?.map((r) => (r.first_name ? `${r.first_name} ${r.last_name}` : r.username)).join(', ') || '',
+        cc: setting.cc_recipient_details?.map((r) => (r.first_name ? `${r.first_name} ${r.last_name}` : r.username)).join(', ') || '',
+        scope: setting.project_details ? setting.project_details.code : 'Global',
+        setting,
+    }));
+
+    const peopleCell = (details, dotClass) => (
+        <div className="flex flex-col">
+            {details?.slice(0, 2).map(r => (
+                <div key={r.id} className="flex items-center gap-2 text-[12px] font-bold text-slate-900 dark:text-slate-100">
+                    <div className={`w-1 h-1 rounded-full ${dotClass}`} />
+                    {r.first_name ? `${r.first_name} ${r.last_name}` : r.username}
+                </div>
+            ))}
+            {details?.length > 2 && (
+                <span className="text-xs text-slate-400 font-bold pl-3 italic">+ {details.length - 2} more</span>
+            )}
+            {(!details || details.length === 0) && <span className="text-xs text-slate-300 italic">None</span>}
+        </div>
+    );
+
+    const columns = [
+        { key: 'recipients', label: 'Recipients', render: (_v, row) => peopleCell(row.setting.recipient_details, 'bg-emerald-500') },
+        { key: 'cc', label: 'CC', render: (_v, row) => peopleCell(row.setting.cc_recipient_details, 'bg-blue-400') },
+        {
+            key: 'scope',
+            label: 'Scope',
+            filterType: 'select',
+            filterOptions: [...new Set(settings.map(x => (x.project_details ? x.project_details.code : 'Global')))],
+            render: (val) => (val === 'Global' ? (
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 italic"><Globe size={12} /> Global</div>
+            ) : (
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-300"><Briefcase size={12} className="text-blue-500" />{val}</div>
+            )),
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            sortable: false,
+            filterable: false,
+            exportable: false,
+            className: 'text-right',
+            render: (_v, row) => (
+                <div className="flex justify-end gap-1">
+                    <button
+                        onClick={() => {
+                            const setting = row.setting;
+                            setEditingSetting(setting);
+                            setFormData({
+                                recipients: setting.recipients,
+                                cc_recipients: setting.cc_recipients,
+                                project: setting.project || '',
+                                is_active: setting.is_active
+                            });
+                            setIsModalOpen(true);
+                        }}
+                        className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition"
+                    >
+                        <Edit2 size={12} />
+                    </button>
+                    <button onClick={() => handleDelete(row.id)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition">
+                        <Trash2 size={12} />
+                    </button>
+                </div>
+            ),
+        },
+    ];
+
     return (
         <>
             <div className="flex-1 animate-slide-in flex flex-col pb-2 min-h-0">
-                <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 shadow-sm rounded-xl overflow-hidden min-h-0">
-                    <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
-                        <table className="w-full text-left border-separate border-spacing-0">
-                            <thead>
-                                <tr className="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 font-bold text-xs tracking-tight">
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-6">Recipients</th>
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800">CC</th>
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800">Scope</th>
-                                    <th className="sticky top-0 bg-slate-50/50 dark:bg-slate-800 backdrop-blur-md z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-6">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {loading ? (
-                                    <tr><td colSpan="4" className="px-4 py-8 text-center font-bold text-slate-400">Loading...</td></tr>
-                                ) : settings.length === 0 ? (
-                                    <tr><td colSpan="4" className="px-4 py-8 text-center font-bold text-slate-400">No escalation rules configured.</td></tr>
-                                ) : settings.map((setting, idx) => (
-                                    <tr key={setting.id} className={clsx(
-                                        "hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors group border-b border-slate-50 dark:border-slate-800",
-                                        idx % 2 === 1 ? 'bg-slate-50/30 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'
-                                    )}>
-                                        <td className="p-2 pl-6">
-                                            <div className="flex flex-col">
-                                                {setting.recipient_details?.slice(0, 2).map(r => (
-                                                    <div key={r.id} className="flex items-center gap-2 text-[12px] font-bold text-slate-900 dark:text-slate-100">
-                                                        <div className="w-1 h-1 rounded-full bg-emerald-500" />
-                                                        {r.first_name ? `${r.first_name} ${r.last_name}` : r.username}
-                                                    </div>
-                                                ))}
-                                                {setting.recipient_details?.length > 2 && (
-                                                    <span className="text-xs text-slate-400 font-bold pl-3 italic">+ {setting.recipient_details.length - 2} more</span>
-                                                )}
-                                                {setting.recipient_details?.length === 0 && (
-                                                    <span className="text-xs text-slate-300 italic">None</span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="p-2">
-                                            <div className="flex flex-col">
-                                                {setting.cc_recipient_details?.slice(0, 2).map(r => (
-                                                    <div key={r.id} className="flex items-center gap-2 text-[12px] font-bold text-slate-700 dark:text-slate-300">
-                                                        <div className="w-1 h-1 rounded-full bg-blue-400" />
-                                                        {r.first_name ? `${r.first_name} ${r.last_name}` : r.username}
-                                                    </div>
-                                                ))}
-                                                {setting.cc_recipient_details?.length > 2 && (
-                                                    <span className="text-xs text-slate-400 font-bold pl-3 italic">+ {setting.cc_recipient_details.length - 2} more</span>
-                                                )}
-                                                {setting.cc_recipient_details?.length === 0 && (
-                                                    <span className="text-xs text-slate-300 italic">None</span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="p-2">
-                                            {setting.project_details ? (
-                                                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-300">
-                                                    <Briefcase size={12} className="text-blue-500" />
-                                                    {setting.project_details.code}
-                                                </div>
-                                            ) : (
-                                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 italic">
-                                                    <Globe size={12} /> Global
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="p-2 text-right pr-6">
-                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                                                <button
-                                                    onClick={() => {
-                                                        setEditingSetting(setting);
-                                                        setFormData({
-                                                            recipients: setting.recipients,
-                                                            cc_recipients: setting.cc_recipients,
-                                                            project: setting.project || '',
-                                                            is_active: setting.is_active
-                                                        });
-                                                        setIsModalOpen(true);
-                                                    }}
-                                                    className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition"
-                                                >
-                                                    <Edit2 size={12} />
-                                                </button>
-                                                <button onClick={() => handleDelete(setting.id)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition">
-                                                    <Trash2 size={12} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                <SectionCard noPadding className="flex-1 flex flex-col border border-enterprise-line shadow-sm rounded-xl overflow-hidden min-h-0">
+                    <div className="flex-1 flex flex-col min-h-0 p-3">
+                        <DataTable
+                            columns={columns}
+                            rows={rows}
+                            rowKey="id"
+                            loading={loading}
+                            exportFileName="Escalation_Rules"
+                            emptyTitle="No escalation rules configured"
+                            emptyDescription="Add a rule to notify people beyond the department head."
+                        />
                     </div>
                 </SectionCard>
             </div>

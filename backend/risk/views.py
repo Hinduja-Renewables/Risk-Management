@@ -42,6 +42,7 @@ from .serializers import (
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
+from .realtime import broadcast
 from .permissions import HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver
 from .email_utils import (
     notify_risk_creation, notify_project_change,
@@ -728,6 +729,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 other_impact=r.other_impact
             ))
         RiskSnapshot.objects.bulk_create(snapshots)
+        broadcast('snapshots', project=project.pk)  # bulk_create skips model signals
         create_audit_log(self.request.user, "SNAPSHOT", "Project", f"Captured monthly snapshot for {project.name}", self.request)
         return Response({'status': f'Captured {len(snapshots)} snapshots'})
 
@@ -2700,6 +2702,7 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                 with transaction.atomic():
                     EnterpriseRisk.objects.all().delete()
                     EnterpriseRisk.objects.bulk_create(rows_to_create)
+                    broadcast('enterprise-risks')  # bulk_create skips model signals
                     imported_count = len(rows_to_create)
 
             if os.path.exists(tmp_path):

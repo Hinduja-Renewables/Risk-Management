@@ -4,8 +4,9 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import DataTable from '../components/common/DataTable';
-import { Clock, Shield, Download } from 'lucide-react';
+import { Clock, Shield } from 'lucide-react';
 import clsx from 'clsx';
+import { useLiveRefresh } from '../contexts/RealtimeContext';
 
 const ACTION_OPTIONS = ['CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'REJECT', 'REQUEST_UPDATE', 'SNAPSHOT', 'SEED', 'SEED_COMPLETE'];
 const MODULE_OPTIONS = ['Project', 'Risk', 'Department', 'System'];
@@ -15,17 +16,21 @@ const AuditLogsPage = () => {
     const [logs, setLogs] = useState([]);
     const [exporting, setExporting] = useState(false);
 
+    const fetchLogs = () => axios.get('/api/audit-logs/')
+        .then(res => {
+            setLogs(res.data);
+            setLoading(false);
+        })
+        .catch(err => {
+            console.error("Failed to fetch logs", err);
+            setLoading(false);
+        });
+
     useEffect(() => {
-        axios.get('/api/audit-logs/')
-            .then(res => {
-                setLogs(res.data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Failed to fetch logs", err);
-                setLoading(false);
-            });
+        fetchLogs();
     }, []);
+
+    useLiveRefresh('audit-logs', () => fetchLogs());
 
     const handleExport = async () => {
         setExporting(true);
@@ -132,26 +137,17 @@ const AuditLogsPage = () => {
 
     return (
         <div className="space-y-6 animate-slide-in h-full flex flex-col">
-            <PageTitleBar
-                title="Audit Logs"
-                rightNode={
-                    <button
-                        onClick={handleExport}
-                        disabled={exporting || logs.length === 0}
-                        className="btn-primary flex items-center gap-2"
-                    >
-                        <Download size={18} />
-                        {exporting ? 'Exporting...' : 'Export Logs'}
-                    </button>
-                }
-            />
+            <PageTitleBar title="Audit Logs" />
 
-            <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md flex-1 flex flex-col" noPadding>
-                <div className="flex-1 flex flex-col min-h-[400px] h-[calc(100vh-280px)] p-3">
+            <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md flex-1 min-h-0" noPadding>
+                <div className="flex-1 flex flex-col min-h-[400px] p-3">
                     <DataTable
                         columns={columns}
                         rows={logs}
                         rowKey="id"
+                        exportFileName="Audit_Logs"
+                        onExport={handleExport}
+                        loading={exporting}
                         emptyTitle="No audit records found"
                         emptyDescription="Logs will appear here as system actions are performed."
                     />

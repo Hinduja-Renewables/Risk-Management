@@ -20,8 +20,13 @@ const STYLES = {
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
 
+  // Two steps: flag the toast as leaving so it can play its exit animation,
+  // then drop it once the animation has run.
   const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
+    setToasts((prev) => prev.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 260);
   }, []);
 
   const pushToast = useCallback(
@@ -51,8 +56,8 @@ export const ToastProvider = ({ children }) => {
             <div
               key={toast.id}
               className={`pointer-events-auto min-w-72 max-w-sm rounded-md border px-3 py-2 shadow-panel ${
-                STYLES[toast.type] || STYLES.info
-              }`}
+                toast.leaving ? 'animate-toast-out' : 'animate-toast-in'
+              } ${STYLES[toast.type] || STYLES.info}`}
               role="status"
             >
               <div className="flex items-start gap-2">

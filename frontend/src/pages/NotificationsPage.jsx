@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import { useToast } from '../contexts/ToastContext';
+import { useLiveRefresh } from '../contexts/RealtimeContext';
 
 const getNotificationIcon = (title, message) => {
   const content = `${title} ${message}`.toLowerCase();
@@ -47,8 +48,9 @@ const NotificationsPage = () => {
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
-  const fetchNotifications = async () => {
-    setLoading(true);
+  // `silent` keeps a live update from swapping the list out for a skeleton.
+  const fetchNotifications = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await axios.get('/api/in-app-notifications/');
       setNotifications(res.data);
@@ -62,6 +64,8 @@ const NotificationsPage = () => {
   useEffect(() => {
     fetchNotifications();
   }, []);
+
+  useLiveRefresh('notifications', () => fetchNotifications(true));
 
   const grouped = useMemo(() => groupNotifications(notifications), [notifications]);
 
@@ -77,7 +81,7 @@ const NotificationsPage = () => {
   return (
     <div className="space-y-4 animate-slide-in">
       <PageTitleBar title="Notifications" subtitle="Project alerts, approvals, and overdue assessments" />
-      <SectionCard title="All Notifications" noPadding className="border border-slate-200 shadow-sm rounded-md">
+      <SectionCard title="All Notifications" noPadding className="border border-enterprise-line shadow-sm rounded-md">
         {loading ? (
           <div className="p-8 text-sm font-bold text-slate-400">Loading notifications...</div>
         ) : grouped.length === 0 ? (

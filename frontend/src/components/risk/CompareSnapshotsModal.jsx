@@ -142,15 +142,18 @@ const CompareSnapshotsModal = ({ isOpen, onClose, projects }) => {
             {diffResult.results.length === 0 ? (
               <p className="px-4 py-8 text-center font-bold text-slate-400 text-[12px]">No changes between these two dates.</p>
             ) : (
-              <div className="overflow-x-auto max-h-[50vh] overflow-y-auto">
-                <table className="w-full text-[12px] border-collapse">
+              <div className="table-container custom-scrollbar max-h-[50vh] !rounded-none !border-0">
+                {/* ponytail: hand-rolled, not DataTable - the rowSpan grouping per
+                    changed risk is the point here, and DataTable renders flat rows.
+                    Uses the shared .enterprise-table shell so it still matches. */}
+                <table className="enterprise-table w-full">
                   <thead>
-                    <tr className="bg-slate-900 text-white sticky top-0 z-10">
-                      <th className="px-3 py-2 text-left">Category</th>
-                      <th className="px-3 py-2 text-left">Sub-risk</th>
-                      <th className="px-3 py-2 text-left">Field</th>
-                      <th className="px-3 py-2 text-left">Old Value</th>
-                      <th className="px-3 py-2 text-left">New Value</th>
+                    <tr>
+                      <th>Category</th>
+                      <th>Sub-risk</th>
+                      <th>Field</th>
+                      <th>Old Value</th>
+                      <th>New Value</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

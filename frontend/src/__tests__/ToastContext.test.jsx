@@ -61,6 +61,12 @@ describe('ToastContext', () => {
     await act(async () => {
       vi.advanceTimersByTime(3200);
     });
+    // Dismissal plays a 250ms exit animation before the toast is unmounted.
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
 
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });

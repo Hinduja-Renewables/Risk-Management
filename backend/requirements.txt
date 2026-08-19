@@ -15,4 +15,7 @@ django-crontab
 django-storages
 openpyxl
 django-axes
-
+channels
+channels-redis
+daphne
+uvicorn[standard]

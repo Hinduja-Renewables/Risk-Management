@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
+import DataTable from '../components/common/DataTable';
 import { useToast } from '../contexts/ToastContext';
 import { useUi } from '../contexts/UiContext';
+import { useLiveRefresh } from '../contexts/RealtimeContext';
 import { Plus, Edit2, Trash2, X, UserPlus, Mail, Briefcase, ShieldCheck, Search } from 'lucide-react';
 import clsx from 'clsx';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -78,20 +80,18 @@ const UserManagementPage = () => {
     const [assignTakenTypeFilter, setAssignTakenTypeFilter] = useState('');
     const { pushToast } = useToast();
     const [usersView, setUsersView] = useState('table');
-    const [searchQuery, setSearchQuery] = useState('');
-
-    const filteredUsers = users.filter(profile => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return true;
-        return (
-            profile.user?.username?.toLowerCase().includes(query) ||
-            profile.user?.email?.toLowerCase().includes(query) ||
-            profile.user?.first_name?.toLowerCase().includes(query) ||
-            profile.user?.last_name?.toLowerCase().includes(query) ||
-            profile.role_details?.name?.toLowerCase().includes(query) ||
-            profile.departments_details?.some(d => d.name?.toLowerCase().includes(query))
-        );
-    });
+    // Flat row shape so DataTable's search / per-column filters / sorting /
+    // export all work off the values themselves; `profile` rides along for the
+    // row actions.
+    const userRows = users.map((profile) => ({
+        id: profile.id,
+        username: profile.user?.username || '',
+        email: profile.user?.email || '',
+        department: profile.departments_details?.map(d => d.name).join(', ') || 'N/A',
+        role: profile.role_details?.name || 'Staff',
+        projects: profile.assigned_projects?.length || 0,
+        profile,
+    }));
 
     const filteredAssignProjects = projects.filter(proj =>
         (assignStageFilter === '' || proj.stage === assignStageFilter) &&
@@ -110,6 +110,8 @@ const UserManagementPage = () => {
         window.addEventListener('open-provision-modal', openModal);
         return () => window.removeEventListener('open-provision-modal', openModal);
     }, []);
+
+    useLiveRefresh(['admin', 'projects'], () => fetchData());
 
     const fetchData = async () => {
         try {
@@ -185,137 +187,135 @@ const UserManagementPage = () => {
         }
     };
 
+    const openEditUser = (profile) => {
+        setEditingUser(profile);
+        setFormData({
+            username: profile.user?.username || '',
+            email: profile.user?.email || '',
+            first_name: profile.user?.first_name || '',
+            last_name: profile.user?.last_name || '',
+            role: profile.role || '',
+            departments: profile.departments || [],
+            assigned_projects: profile.assigned_projects || [],
+        });
+        setIsModalOpen(true);
+    };
+
+    const userColumns = [
+        {
+            key: 'username',
+            label: 'Username',
+            render: (val) => (
+                <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold shrink-0">
+                        {val?.[0]?.toUpperCase()}
+                    </div>
+                    <p className="font-bold text-slate-900 dark:text-slate-100 capitalize leading-none">{val}</p>
+                </div>
+            ),
+        },
+        {
+            key: 'email',
+            label: 'Email',
+            render: (val) => (
+                <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                    <Mail size={12} className="text-slate-400 shrink-0" />
+                    {val}
+                </div>
+            ),
+        },
+        {
+            key: 'department',
+            label: 'Department',
+            filterType: 'select',
+            filterOptions: depts.map(d => d.name),
+            // Multi-department cells hold a joined list, so an equality match would miss them.
+            filter: (val, selected) => String(val).split(', ').includes(selected),
+            render: (val) => (
+                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                    <Briefcase size={12} className="text-slate-300" />
+                    {val}
+                </div>
+            ),
+        },
+        {
+            key: 'role',
+            label: 'System role',
+            filterType: 'select',
+            filterOptions: roles.map(r => r.name),
+            render: (val) => (
+                <span className={clsx(
+                    "badge border",
+                    val === 'Admin' ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
+                )}>
+                    {val}
+                </span>
+            ),
+        },
+        {
+            key: 'projects',
+            label: 'Projects',
+            render: (val) => (val > 0 ? (
+                <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 badge">
+                    {val} Proj
+                </span>
+            ) : (
+                <span className="text-slate-400 text-xs font-medium italic">None</span>
+            )),
+        },
+        {
+            key: 'actions',
+            label: 'Actions',
+            sortable: false,
+            filterable: false,
+            exportable: false,
+            className: 'text-right',
+            render: (_val, row) => (
+                <div className="flex justify-end gap-1">
+                    <button
+                        onClick={() => handleSendWelcomeEmail(row.profile)}
+                        title="Send welcome email manually"
+                        className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-sm transition"
+                    >
+                        <Mail size={14} />
+                    </button>
+                    <button
+                        onClick={() => openEditUser(row.profile)}
+                        className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
+                    >
+                        <Edit2 size={14} />
+                    </button>
+                    <button
+                        onClick={() => handleDelete(row.id)}
+                        className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
+                    >
+                        <Trash2 size={14} />
+                    </button>
+                </div>
+            ),
+        },
+    ];
+
     if (loading) return <Skeleton className="h-64" />;
 
     return (
         <>
             <div className="flex-1 animate-slide-in flex flex-col min-h-0 space-y-3">
-                <div className="relative w-72 shrink-0">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={16} />
-                    <input
-                        type="text"
-                        placeholder="Search users..."
-                        className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 pl-9 pr-8 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:focus:border-blue-400 dark:focus:ring-blue-400 transition"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                    {searchQuery && (
-                        <button
-                            onClick={() => setSearchQuery('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
-                        >
-                            <X size={14} />
-                        </button>
-                    )}
-                </div>
                 <SectionCard noPadding className="flex-1 flex flex-col border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden min-h-0">
                     {usersView === 'viz' ? (
                         <div className="flex-1 min-h-0 overflow-y-auto">
                             <UserDeptChart users={users} />
                         </div>
                     ) : (
-                        <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0">
-                            <table className="w-full text-left text-base border-separate border-spacing-0">
-                                 <thead>
-                                    <tr className="bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold text-xs tracking-tight">
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 pl-4">Username</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Email</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Department</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">System role</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800">Projects</th>
-                                        <th className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10 p-3 border-b border-slate-100 dark:border-slate-800 text-right pr-4">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                                    {filteredUsers.length === 0 && (
-                                        <tr>
-                                            <td colSpan={6} className="py-8 text-center text-sm text-slate-400 italic">
-                                                No users match "{searchQuery}".
-                                            </td>
-                                        </tr>
-                                    )}
-                                    {filteredUsers.map((profile, idx) => (
-                                        <tr key={profile.id} className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/80 transition-colors group ${idx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900'}`}>
-                                            <td className="py-1 px-3 pl-4">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="h-9 w-9 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold text-base shrink-0">
-                                                        {profile.user?.username?.[0]?.toUpperCase()}
-                                                    </div>
-                                                    <p className="font-bold text-slate-900 dark:text-slate-100 text-sm capitalize leading-none">{profile.user?.username}</p>
-                                                </div>
-                                            </td>
-                                            <td className="py-2 px-3 text-slate-700 dark:text-slate-300 font-normal text-sm">
-                                                <div className="flex items-center gap-1.5">
-                                                    <Mail size={12} className="text-slate-400 shrink-0" />
-                                                    {profile.user?.email}
-                                                </div>
-                                            </td>
-                                            <td className="py-2 px-3">
-                                                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-normal text-sm">
-                                                    <Briefcase size={12} className="text-slate-300" />
-                                                    {profile.departments_details?.map(d => d.name).join(', ') || 'N/A'}
-                                                </div>
-                                            </td>
-                                            <td className="py-2 px-3">
-                                                <div className="flex items-center gap-2">
-                                                    <span className={clsx(
-                                                        "badge border",
-                                                        profile.role_details?.name === 'Admin' ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-500/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
-                                                    )}>
-                                                        {profile.role_details?.name || 'Staff'}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td className="py-2 px-3">
-                                                <div className="flex items-center gap-1">
-                                                    {profile.assigned_projects?.length > 0 ? (
-                                                        <span className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20 badge">
-                                                            {profile.assigned_projects.length} Proj
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-slate-400 text-xs font-medium italic">None</span>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="py-1 px-3 text-right pr-4">
-                                                <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button 
-                                                        onClick={() => handleSendWelcomeEmail(profile)} 
-                                                        title="Send welcome email manually"
-                                                        className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-sm transition"
-                                                    >
-                                                        <Mail size={14} />
-                                                    </button>
-                                                    <button 
-                                                        onClick={() => { 
-                                                            setEditingUser(profile); 
-                                                            setFormData({ 
-                                                                username: profile.user?.username || '', 
-                                                                email: profile.user?.email || '', 
-                                                                first_name: profile.user?.first_name || '', 
-                                                                last_name: profile.user?.last_name || '', 
-                                                                role: profile.role || '', 
-                                                                departments: profile.departments || [],
-                                                                assigned_projects: profile.assigned_projects || []
-                                                            });
-                                                            setIsModalOpen(true); 
-                                                        }} 
-                                                        className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-sm transition"
-                                                    >
-                                                        <Edit2 size={14} />
-                                                    </button>
-                                                    <button 
-                                                        onClick={() => handleDelete(profile.id)} 
-                                                        className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-sm transition"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                        <div className="flex-1 flex flex-col min-h-0 p-3">
+                            <DataTable
+                                columns={userColumns}
+                                rows={userRows}
+                                rowKey="id"
+                                exportFileName="Users"
+                                emptyTitle="No users found"
+                                emptyDescription="Adjust the search or filters, or add a user."
+                            />
                         </div>
                     )}
                 </SectionCard>

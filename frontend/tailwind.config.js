@@ -5,7 +5,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"SF Pro"', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
+        sans: ['Poppins', '-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"SF Pro"', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
       },
       boxShadow: {
         panel: '0 1px 3px rgba(9, 30, 66, 0.08), 0 6px 16px rgba(9, 30, 66, 0.06)',
@@ -20,11 +20,12 @@ export default {
           900: '#064e3b',
         },
         enterprise: {
-          line: '#d5deea',
-          panel: '#ffffff',
-          bg: '#f3f5f9',
-          text: '#111827',
-          muted: '#4b5563',
+          line: 'var(--border-light)',
+          panel: 'var(--bg-card)',
+          'panel-hover': 'var(--panel-hover)',
+          bg: 'var(--bg-main)',
+          text: 'var(--text-main)',
+          muted: 'var(--text-muted)',
         },
       },
     },

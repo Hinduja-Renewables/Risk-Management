@@ -2,9 +2,11 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
+import DataTable from '../components/common/DataTable';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { isRemote, useLiveRefresh, useRealtime } from '../contexts/RealtimeContext';
 import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, AlertTriangle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
@@ -14,11 +16,11 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
     const [editing, setEditing] = React.useState(false);
     const [inputVal, setInputVal] = React.useState('');
     const themes = {
-      rose: { bg: 'bg-[#fef2f2]', icon: 'text-[#ef4444]' },
-      emerald: { bg: 'bg-[#f0fdf4]', icon: 'text-[#10b981]' },
-      blue: { bg: 'bg-[#eff6ff]', icon: 'text-[#3b82f6]' },
-      amber: { bg: 'bg-[#fffbeb]', icon: 'text-[#f59e0b]' },
-      indigo: { bg: 'bg-[#eef2ff]', icon: 'text-[#6366f1]' },
+      rose: { bg: 'bg-[#fef2f2]', icon: 'text-[#ef4444]', hover: 'hover:border-rose-400' },
+      emerald: { bg: 'bg-[#f0fdf4]', icon: 'text-[#10b981]', hover: 'hover:border-emerald-400' },
+      blue: { bg: 'bg-[#eff6ff]', icon: 'text-[#3b82f6]', hover: 'hover:border-blue-400' },
+      amber: { bg: 'bg-[#fffbeb]', icon: 'text-[#f59e0b]', hover: 'hover:border-amber-400' },
+      indigo: { bg: 'bg-[#eef2ff]', icon: 'text-[#6366f1]', hover: 'hover:border-indigo-400' },
     };
     const style = themes[theme] || themes.rose;
 
@@ -40,7 +42,12 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
     };
   
     return (
-      <div className="bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[130px] relative transition-all duration-300 group/kpi">
+      <div className={clsx(
+        "bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-enterprise-line flex flex-col min-h-[130px] relative group/kpi",
+        // Lifts and picks up its icon's colour on hover.
+        "transition-all duration-300 hover:shadow-lg hover:scale-[1.02]",
+        style.hover
+      )}>
         <div className="flex justify-between items-start mb-1">
           <h4 className="text-[14px] font-normal text-[#64748b] leading-[1.3] max-w-[140px] pt-1">
             {label}
@@ -331,6 +338,11 @@ const ProjectRiskSheet = () => {
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
     const [risks, setRisks] = useState([]);
+    // Mirrors `risks` synchronously so a live refresh can diff old vs new
+    // without waiting for a re-render.
+    const risksRef = useRef([]);
+    const [flashIds, setFlashIds] = useState(() => new Set());
+    const { userId: myUserId } = useRealtime();
     const [categories, setCategories] = useState([]);
     const [departments, setDepartments] = useState([]);
     const [pendingApprovals, setPendingApprovals] = useState([]);
@@ -346,116 +358,15 @@ const ProjectRiskSheet = () => {
     const [viewerUrl, setViewerUrl] = useState(null);
     const [showDetails, setShowDetails] = useState(false);
     const [showAssessment, setShowAssessment] = useState(false);
-    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
-    const [searchQuery, setSearchQuery] = useState('');
     const [selectedMonth, setSelectedMonth] = useState('');
-
     const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
     const [rejectionApprovalId, setRejectionApprovalId] = useState(null);
     const [rejectionReason, setRejectionReason] = useState('');
-
     const [approvalNoteModalOpen, setApprovalNoteModalOpen] = useState(false);
     const [approvalNoteApprovalId, setApprovalNoteApprovalId] = useState(null);
     const [approvalNoteOverrides, setApprovalNoteOverrides] = useState(null);
     const [approvalNote, setApprovalNote] = useState('');
 
-    const handleSort = (key) => {
-        const cycleKeys = ['likelihood', 'impact', 'weightage', 'score'];
-        if (cycleKeys.includes(key)) {
-            if (sortConfig.key !== key) {
-                // First click: Highest Risk on top (descending)
-                setSortConfig({ key, direction: 'desc' });
-            } else if (sortConfig.direction === 'desc') {
-                // Second click: Lowest Risk on top (ascending)
-                setSortConfig({ key, direction: 'asc' });
-            } else {
-                // Third click: Default serial wise (unsorted)
-                setSortConfig({ key: null, direction: 'asc' });
-            }
-        } else {
-            let direction = 'asc';
-            if (sortConfig.key === key && sortConfig.direction === 'asc') {
-                direction = 'desc';
-            }
-            setSortConfig({ key, direction });
-        }
-    };
-
-    const sortedRisks = React.useMemo(() => {
-        let sortableRisks = [...risks];
-        if (sortConfig.key !== null) {
-            sortableRisks.sort((a, b) => {
-                let aValue, bValue;
-
-                switch (sortConfig.key) {
-                    case 'category':
-                        aValue = a.sub_risk_details?.category_name || '';
-                        bValue = b.sub_risk_details?.category_name || '';
-                        break;
-                    case 'sub_risk':
-                        aValue = a.sub_risk_details?.name || '';
-                        bValue = b.sub_risk_details?.name || '';
-                        break;
-                    case 'owner':
-                        aValue = a.owner_name || '';
-                        bValue = b.owner_name || '';
-                        break;
-                    case 'score':
-                        aValue = Number(a.proposed_metrics?.risk_score ?? a.risk_score);
-                        bValue = Number(b.proposed_metrics?.risk_score ?? b.risk_score);
-                        break;
-                    case 'likelihood':
-                        aValue = Number(a.proposed_metrics?.likelihood ?? a.likelihood);
-                        bValue = Number(b.proposed_metrics?.likelihood ?? b.likelihood);
-                        break;
-                    case 'impact':
-                        aValue = Number(a.proposed_metrics?.impact ?? a.impact);
-                        bValue = Number(b.proposed_metrics?.impact ?? b.impact);
-                        break;
-                    case 'weightage':
-                        aValue = Number(a.proposed_metrics?.weightage ?? a.weightage);
-                        bValue = Number(b.proposed_metrics?.weightage ?? b.weightage);
-                        break;
-                    default:
-                        aValue = a[sortConfig.key] || '';
-                        bValue = b[sortConfig.key] || '';
-                }
-
-                if (aValue < bValue) {
-                    return sortConfig.direction === 'asc' ? -1 : 1;
-                }
-                if (aValue > bValue) {
-                    return sortConfig.direction === 'asc' ? 1 : -1;
-                }
-                return 0;
-            });
-        }
-        return sortableRisks;
-    }, [risks, sortConfig]);
-    const [filters, setFilters] = useState({
-        category: '',
-        subRisk: '',
-        description: '',
-        likelihood: '',
-        impact: '',
-        weightage: '',
-        score: '',
-        owner: '',
-        department: '',
-        justification: '',
-        existingControl: '',
-        mitigationAction: '',
-        trend: ''
-    });
-    const [visibleFilters, setVisibleFilters] = useState({
-        category: false,
-        likelihood: false,
-        impact: false,
-        weightage: false,
-        owner: false,
-        department: false,
-        trend: false
-    });
     const [editingCell, setEditingCell] = useState(null); // { riskId, field }
     const [approvalForm, setApprovalForm] = useState({ likelihood: 1, impact: 1, weightage: '1' });
     const canSeeSystemApprovals = canSystemApprove() || user?.user?.is_superuser;
@@ -549,6 +460,7 @@ const ProjectRiskSheet = () => {
                 .map(buildPendingCreateRisk)
                 .filter(Boolean) : [];
 
+            const nextRisks = [];
             if (selectedMonth) {
                 // Historical snapshots: map them to standard risk shape so they render seamlessly
                 const mappedRisks = riskRes.data.map(snap => ({
@@ -569,10 +481,12 @@ const ProjectRiskSheet = () => {
                     cross_function_department_names: snap.cross_function_department_names || [],
                     trend: snap.trend || 'stable'
                 }));
-                setRisks(mappedRisks);
+                nextRisks.push(...mappedRisks);
             } else {
-                setRisks([...riskRes.data, ...pendingCreateRisks]);
+                nextRisks.push(...riskRes.data, ...pendingCreateRisks);
             }
+            risksRef.current = nextRisks;
+            setRisks(nextRisks);
             
             if (!silent) setLoading(false);
         } catch (err) {
@@ -583,9 +497,33 @@ const ProjectRiskSheet = () => {
 
     useEffect(() => {
         fetchData();
-        const interval = setInterval(() => fetchData(true), 30000);
-        return () => clearInterval(interval);
     }, [id, selectedMonth]);
+
+    // Live updates replace the old 30s poll: refetch only when something actually
+    // changed, then flash the rows that moved so the change isn't missed.
+    useLiveRefresh(['risks', 'approvals', 'projects', 'snapshots'], async (events) => {
+        const relevant = events.filter((event) => event.project == null || String(event.project) === String(id));
+        if (events.length && !relevant.length) return;
+
+        const before = new Map((risksRef.current || []).map((risk) => [risk.id, risk.updated_at]));
+        await fetchData(true);
+
+        const remote = relevant.filter((event) => isRemote(event, myUserId));
+        if (!remote.length) return;
+
+        const changed = (risksRef.current || [])
+            .filter((risk) => before.has(risk.id) && before.get(risk.id) !== risk.updated_at)
+            .map((risk) => risk.id);
+        if (changed.length) {
+            setFlashIds(new Set(changed));
+            window.setTimeout(() => setFlashIds(new Set()), 2000);
+        }
+        pushToast({
+            type: 'info',
+            title: 'Register updated',
+            message: `${remote[0].actor || 'Someone'} just made a change here.`,
+        });
+    });
 
     useEffect(() => {
         if (loading || !highlightRiskId) return;
@@ -1110,24 +1048,297 @@ const ProjectRiskSheet = () => {
         blue: { fill: 'bg-slate-200 dark:bg-slate-700', pill: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
     }[riskScoreTheme];
 
-    const getRisksByCategory = (catId) => {
-        return risks.filter(r => {
-            const matchesCategoryGroup = r.sub_risk_details.category === catId;
-            if (!matchesCategoryGroup) return false;
-
-            // Apply filters
-            const matchesCategory = filters.category === '' || r.sub_risk_details.category_name?.toLowerCase().includes(filters.category.toLowerCase());
-            const matchesL = filters.likelihood === '' || r.likelihood.toString() === filters.likelihood;
-            const matchesI = filters.impact === '' || r.impact.toString() === filters.impact;
-            const matchesW = filters.weightage === '' || r.weightage.toString().includes(filters.weightage);
-            const departmentIds = [r.owner?.toString(), ...(r.cross_function_departments || []).map(String)].filter(Boolean);
-            const matchesOwner = filters.owner === '' || r.owner?.toString() === filters.owner;
-            const matchesDepartment = filters.department === '' || departmentIds.includes(filters.department);
-            const matchesTrend = filters.trend === '' || r.trend === filters.trend;
-
-            return matchesCategory && matchesL && matchesI && matchesW && matchesOwner && matchesDepartment && matchesTrend;
+    // One flat row per risk, built in taxonomy-category order so the default
+    // (unsorted) view still reads grouped by category the way the old table did.
+    // Not memoised: this block sits after the loading / not-found early returns,
+    // and a hook there changes hook order between renders.
+    const matrixRows = (() => {
+        const ordered = categories.flatMap(cat => risks.filter(r => r.sub_risk_details?.category === cat.id));
+        const seen = new Set(ordered.map(r => r.id));
+        const all = [...ordered, ...risks.filter(r => !seen.has(r.id))];
+        return all.map((risk, idx) => {
+            const proposed = risk.proposed_metrics || {};
+            const score = Number(proposed.risk_score ?? risk.risk_score);
+            const metrics = [];
+            if (risk.mitigation_threshold !== null && risk.mitigation_threshold !== undefined) metrics.push(`Threshold: ${risk.mitigation_threshold}`);
+            if (risk.mitigation_target !== null && risk.mitigation_target !== undefined) metrics.push(`Target: ${risk.mitigation_target}`);
+            if (risk.mitigation_timeline) metrics.push(`By: ${new Date(risk.mitigation_timeline).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`);
+            if (risk.mitigation_delta_measure !== null && risk.mitigation_delta_measure !== undefined) metrics.push(`Delta: ${risk.mitigation_delta_measure}%`);
+            return {
+                id: risk.id,
+                s_no: idx + 1,
+                category: risk.sub_risk_details?.category_name || '',
+                sub_risk: risk.sub_risk_details?.name || '',
+                description: risk.description || '',
+                owner: risk.owner_name || '',
+                departments: (risk.cross_function_department_names || []).join(', ') || 'NA',
+                likelihood: Number(proposed.likelihood ?? risk.likelihood),
+                impact: Number(proposed.impact ?? risk.impact),
+                weightage: Number(proposed.weightage ?? risk.weightage),
+                score,
+                intensity: score >= 3.5 ? 'Critical' : score >= 2.8 ? 'High' : score >= 2.0 ? 'Medium' : 'Low',
+                justification: risk.justification || '',
+                existing_control: risk.existing_control || '',
+                mitigation_action: risk.mitigation_action || '',
+                mitigation_metrics: metrics.join(' - '),
+                impact_quantification: [
+                    risk.financial_impact !== null && risk.financial_impact !== undefined ? `INR ${risk.financial_impact} Cr` : '',
+                    risk.other_impact || '',
+                ].filter(Boolean).join(' - '),
+                trend: risk.trend || '',
+                risk,
+            };
         });
+    })();
+
+    const editableCell = (risk) => clsx(canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20");
+
+    const inlineScoreCell = (field) => (val, row) => {
+        const risk = row.risk;
+        const proposed = risk.proposed_metrics?.[field];
+        const isProposed = proposed !== undefined && proposed !== null;
+        if (editingCell?.riskId === risk.id && editingCell?.field === field) {
+            return (
+                <input
+                    type="number" min="1" max="5" autoFocus
+                    className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
+                    defaultValue={val}
+                    onBlur={(e) => handleInlineSave(risk, field, e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, field, e.target.value)}
+                />
+            );
+        }
+        return (
+            <span
+                onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field })}
+                className={clsx("block font-bold", editableCell(risk), isProposed ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-slate-900 dark:text-slate-100")}
+            >
+                {val}
+            </span>
+        );
     };
+
+    // Every non-score cell opens the edit modal, same as the old grid did.
+    const openOnClick = (row, node) => (
+        <div onClick={() => openRiskEditFromCell(row.risk)} className={editableCell(row.risk)}>{node}</div>
+    );
+
+    const matrixColumns = [
+        {
+            key: 's_no', label: '#', width: '48px', filterable: false, className: 'text-center',
+            // The anchor the "highlight" query param scrolls to lives here.
+            render: (val, row) => <span id={`risk-row-${row.id}`} className="font-bold text-[10px] text-slate-400">{val}</span>,
+        },
+        { key: 'category', label: 'Category', render: (val) => <span className="font-bold text-[10px] text-slate-500 dark:text-slate-400">{val}</span> },
+        {
+            key: 'sub_risk', label: 'Sub-risk',
+            render: (val, row) => {
+                const hasPendingApproval = (row.risk.pending_change_count || 0) > 0 || (row.risk.proposed_metrics && Object.keys(row.risk.proposed_metrics).length > 0);
+                return (
+                    <div className="flex flex-col gap-1.5">
+                        <span className="font-bold text-slate-900 dark:text-slate-100">{val}</span>
+                        {hasPendingApproval && (
+                            <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20">
+                                <AlertCircle size={10} className="shrink-0" /> Pending Approval
+                            </span>
+                        )}
+                    </div>
+                );
+            },
+        },
+        { key: 'description', label: 'Risk description', width: '260px', render: (val, row) => openOnClick(row, <span className="text-slate-600 dark:text-slate-400 leading-relaxed">{val}</span>) },
+        {
+            key: 'owner', label: 'Owner', width: '150px',
+            filterType: 'select',
+            filterOptions: departments.map(d => ({ value: String(d.id), label: d.name })),
+            filter: (_val, selected, row) => String(row.risk.owner) === String(selected),
+            render: (val, row) => (
+                <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                        {(val || 'U')[0]}
+                    </div>
+                    <div className="flex flex-col">
+                        <span className="font-bold text-slate-700 dark:text-slate-300 break-words">{val || '-'}</span>
+                        {row.risk.owner_position && <span className="text-[10px] text-slate-400 font-semibold break-words">{row.risk.owner_position}</span>}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'departments', label: 'Cross-Department', width: '180px',
+            filterType: 'select',
+            filterOptions: departments.map(d => ({ value: String(d.id), label: d.name })),
+            filter: (_val, selected, row) => [row.risk.owner, ...(row.risk.cross_function_departments || [])].map(String).includes(String(selected)),
+            render: (_val, row) => (
+                <div className="flex flex-wrap gap-1.5">
+                    {(row.risk.cross_function_department_names || []).length === 0 ? (
+                        <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-400 dark:bg-slate-800 dark:text-slate-500">NA</span>
+                    ) : row.risk.cross_function_department_names.map((name) => (
+                        <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">{name}</span>
+                    ))}
+                </div>
+            ),
+        },
+        { key: 'likelihood', label: 'L', width: '64px', className: 'text-center', filterType: 'select', filterOptions: ['1', '2', '3', '4', '5'], render: inlineScoreCell('likelihood') },
+        { key: 'impact', label: 'I', width: '64px', className: 'text-center', filterType: 'select', filterOptions: ['1', '2', '3', '4', '5'], render: inlineScoreCell('impact') },
+        {
+            key: 'weightage', label: 'W', width: '64px', className: 'text-center',
+            filterType: 'select', filterOptions: ['0.75', '1', '1.25'],
+            render: (val, row) => openOnClick(row, (
+                <span className={clsx(row.risk.proposed_metrics?.weightage != null ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-slate-500 dark:text-slate-400 font-medium")}>{val}</span>
+            )),
+        },
+        {
+            key: 'score', label: 'Score', width: '80px', className: 'text-center',
+            render: (val, row) => (
+                <span className={clsx(
+                    "inline-block px-2 py-0.5 rounded-sm font-bold text-[11px] border",
+                    row.risk.proposed_metrics?.risk_score != null
+                        ? "bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 font-extrabold"
+                        : getScoreBadge(row.risk.risk_score)
+                )}>
+                    {Number(val).toFixed(1)}
+                </span>
+            ),
+        },
+        {
+            // ponytail: Intensity is derived from Score - filtering it filters the label, not the number.
+            key: 'intensity', label: 'Intensity', width: '90px', className: 'text-center',
+            filterType: 'select', filterOptions: ['Critical', 'High', 'Medium', 'Low'],
+            render: (val, row) => {
+                const isProposed = row.risk.proposed_metrics?.risk_score != null;
+                return (
+                    <>
+                        <div className={clsx("h-2 w-full rounded-full mt-1.5", isProposed ? "bg-amber-400 dark:bg-amber-500" : getScoreBadge(row.risk.risk_score).split(' ')[0])} />
+                        <span className={clsx("text-[9px] font-bold mt-1 block", isProposed ? "text-amber-600 dark:text-amber-400" : "text-slate-400")}>
+                            {isProposed ? 'Proposed' : val}
+                        </span>
+                    </>
+                );
+            },
+        },
+        {
+            key: 'justification', label: 'Justification', width: '200px',
+            render: (val, row) => openOnClick(row, (
+                <div className="flex flex-col gap-1 text-[11px] italic text-slate-500 dark:text-slate-400">
+                    {row.risk.proposed_metrics?.justification !== undefined ? (
+                        <div className="flex flex-col gap-1">
+                            <span className="font-bold text-amber-600 dark:text-amber-400">{row.risk.proposed_metrics.justification || '-'}</span>
+                            <span className="line-through text-[9px] opacity-70">{val || '-'}</span>
+                        </div>
+                    ) : <span>{val || '-'}</span>}
+                    {row.risk.previous_justification && (
+                        <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400">
+                            <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
+                            {row.risk.previous_justification}
+                        </div>
+                    )}
+                </div>
+            )),
+        },
+        {
+            key: 'existing_control', label: 'Existing control', width: '200px',
+            render: (val, row) => openOnClick(row, (
+                row.risk.proposed_metrics?.existing_control !== undefined ? (
+                    <div className="flex flex-col gap-1 text-[11px]">
+                        <span className="font-bold text-amber-600 dark:text-amber-400">{row.risk.proposed_metrics.existing_control || '-'}</span>
+                        <span className="line-through text-[9px] opacity-70">{val || '-'}</span>
+                    </div>
+                ) : <span className="text-[11px] text-slate-500 dark:text-slate-400">{val || '-'}</span>
+            )),
+        },
+        {
+            key: 'mitigation_action', label: 'Mitigation action', width: '260px',
+            render: (val, row) => openOnClick(row, (
+                <div className="flex flex-col gap-1">
+                    {row.risk.proposed_metrics?.mitigation_action !== undefined ? (
+                        <>
+                            <span className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed block">{row.risk.proposed_metrics.mitigation_action || '-'}</span>
+                            <span className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed block">{val || '-'}</span>
+                        </>
+                    ) : (
+                        <span className="text-slate-600 dark:text-slate-400 font-bold leading-relaxed block">{val || '-'}</span>
+                    )}
+                    {row.risk.previous_mitigation && (
+                        <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
+                            <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
+                            {row.risk.previous_mitigation}
+                        </div>
+                    )}
+                </div>
+            )),
+        },
+        {
+            key: 'mitigation_metrics', label: 'Mitigation Metrics', width: '200px',
+            render: (val, row) => openOnClick(row, (
+                <div className="flex flex-col gap-1 text-[10px] leading-relaxed">
+                    <span className="text-slate-600 dark:text-slate-400 font-bold">{val || '-'}</span>
+                    {row.risk.mitigation_linked_to_bplan && (
+                        <span className="inline-flex items-center gap-1 self-start rounded bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            Linked to B-Plan
+                        </span>
+                    )}
+                </div>
+            )),
+        },
+        {
+            key: 'impact_quantification', label: 'Quantification of Impact', width: '220px',
+            render: (_val, row) => {
+                const risk = row.risk;
+                const proposed = risk.proposed_metrics || {};
+                return openOnClick(row, (
+                    <div className="flex flex-col gap-1 text-[11px] leading-normal">
+                        {proposed.financial_impact !== undefined ? (
+                            <div className="flex flex-col">
+                                {proposed.financial_impact !== null && <span className="font-extrabold text-amber-600 dark:text-amber-400">Proposed: INR {proposed.financial_impact} Cr</span>}
+                                {risk.financial_impact != null && <span className="text-[10px] text-slate-400 line-through">Current: INR {risk.financial_impact} Cr</span>}
+                            </div>
+                        ) : (risk.financial_impact != null ? (
+                            <span className="font-extrabold text-slate-700 dark:text-slate-300">INR {risk.financial_impact} Cr</span>
+                        ) : null)}
+                        {proposed.other_impact !== undefined ? (
+                            <div className="flex flex-col">
+                                <p className="font-bold text-amber-600 dark:text-amber-400 italic">Proposed: {proposed.other_impact || 'Empty'}</p>
+                                {risk.other_impact && <p className="text-[10px] text-slate-400 line-through italic">Current: {risk.other_impact}</p>}
+                            </div>
+                        ) : (risk.other_impact ? <p className="text-slate-500 dark:text-slate-400 italic font-medium">{risk.other_impact}</p> : null)}
+                        {!risk.financial_impact && !risk.other_impact && proposed.financial_impact === undefined && proposed.other_impact === undefined && (
+                            <span className="text-slate-400">-</span>
+                        )}
+                    </div>
+                ));
+            },
+        },
+        {
+            key: 'trend', label: 'Trend', width: '70px', className: 'text-center',
+            filterType: 'select',
+            filterOptions: [
+                { value: 'up', label: 'Increasing' },
+                { value: 'down', label: 'Decreasing' },
+                { value: 'stable', label: 'No Change' },
+                { value: 'new', label: 'New' },
+            ],
+            render: (val) => getTrendIcon(val),
+        },
+        {
+            key: 'actions', label: 'Actions', width: '80px', className: 'text-center',
+            sortable: false, filterable: false, exportable: false,
+            render: (_val, row) => (
+                <div className="flex items-center justify-center gap-1">
+                    {canEditRow(row.risk) && (
+                        <button onClick={() => openEditModal(row.risk)} className="p-1 text-slate-400 hover:text-blue-600 transition">
+                            <Edit2 size={14} />
+                        </button>
+                    )}
+                    {canEditApprovals() && (
+                        <button onClick={() => handleEscalateRisk(row.id)} className="p-1 text-slate-400 hover:text-amber-600 transition" title="Escalate to department head">
+                            <AlertTriangle size={14} />
+                        </button>
+                    )}
+                </div>
+            ),
+        },
+    ];
 
     return (
         <>
@@ -1231,7 +1442,7 @@ const ProjectRiskSheet = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => handleApproval(approval.id, 'reject')}
-                                                        className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-2 text-[12px] font-bold text-slate-600 border border-slate-200 hover:bg-slate-50 transition shadow-sm"
+                                                        className="inline-flex items-center gap-1 rounded-md bg-white dark:bg-slate-900 px-3 py-2 text-[12px] font-bold text-slate-600 dark:text-slate-300 border border-enterprise-line hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-sm"
                                                     >
                                                         <X size={14} /> Reject
                                                     </button>
@@ -1334,13 +1545,6 @@ const ProjectRiskSheet = () => {
                             <div className="flex items-center gap-1.5 shrink-0">
                                 <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
                             </div>
-                            <input
-                                type="text"
-                                placeholder="Search risks..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50 w-44"
-                            />
                             <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md shrink-0">
                                 <button 
                                     onClick={() => setRiskView('table')}
@@ -1357,612 +1561,30 @@ const ProjectRiskSheet = () => {
                             </div>
                         </div>
                     }
-                    className="border border-slate-200 shadow-sm rounded-md !overflow-visible relative"
+                    className="border border-enterprise-line shadow-sm rounded-md !overflow-visible relative"
                 >
 
                     {riskView === 'viz' ? (
                         <RiskHeatmap risks={risks} />
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[1400px] text-[12px] border-collapse">
-                                <thead>
-                                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-3 text-center font-bold text-[11px] w-10">#</th>
-                                        <th 
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition-colors"
-                                            onClick={() => handleSort('category')}
-                                        >
-                                            <div className="flex items-center gap-1">
-                                                <span>Category</span>
-                                                {sortConfig.key === 'category' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={filters.category}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
-                                            />
-                                        </th>
-                                        <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] cursor-pointer hover:bg-slate-800 transition-colors"
-                                            onClick={() => handleSort('sub_risk')}
-                                        >
-                                            <div className="flex items-center gap-1">
-                                                <span>Sub-risk</span>
-                                                {sortConfig.key === 'sub_risk' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={filters.subRisk}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, subRisk: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
-                                            />
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
-                                            Risk description
-                                            <input
-                                                type="text"
-                                                value={filters.description}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, description: e.target.value }))}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
-                                            />
-                                        </th>
-                                        <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-32"
-                                        >
-                                            <div className="flex items-center gap-1 cursor-pointer" onClick={() => handleSort('owner')}>
-                                                <span>Owner</span>
-                                                {sortConfig.key === 'owner' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <select
-                                                value={filters.owner}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, owner: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
-                                            >
-                                                <option value="">All owners</option>
-                                                {departments.map((d) => (
-                                                    <option key={d.id} value={d.id}>{d.name}</option>
-                                                ))}
-                                            </select>
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-44">
-                                            Cross-Department
-                                            <select
-                                                value={filters.department}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
-                                            >
-                                                <option value="">All departments</option>
-                                                {departments.map((d) => (
-                                                    <option key={d.id} value={d.id}>{d.name}</option>
-                                                ))}
-                                            </select>
-                                        </th>
-                                        <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
-                                            onClick={() => handleSort('likelihood')}
-                                        >
-                                            <div className="flex items-center justify-center gap-1">
-                                                <span>L</span>
-                                                {sortConfig.key === 'likelihood' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <select
-                                                value={filters.likelihood}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, likelihood: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
-                                            >
-                                                <option value="">All</option>
-                                                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-                                            </select>
-                                        </th>
-                                        <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
-                                            onClick={() => handleSort('impact')}
-                                        >
-                                            <div className="flex items-center justify-center gap-1">
-                                                <span>I</span>
-                                                {sortConfig.key === 'impact' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <select
-                                                value={filters.impact}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, impact: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
-                                            >
-                                                <option value="">All</option>
-                                                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-                                            </select>
-                                        </th>
-                                        <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
-                                            onClick={() => handleSort('weightage')}
-                                        >
-                                            <div className="flex items-center justify-center gap-1">
-                                                <span>W</span>
-                                                {sortConfig.key === 'weightage' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <select
-                                                value={filters.weightage}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, weightage: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
-                                            >
-                                                <option value="">All</option>
-                                                <option value="0.75">0.75</option>
-                                                <option value="1">1.0</option>
-                                                <option value="1.25">1.25</option>
-                                            </select>
-                                        </th>
-                                        <th
-                                            className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 cursor-pointer hover:bg-slate-800 transition-colors"
-                                            onClick={() => handleSort('score')}
-                                        >
-                                            <div className="flex items-center justify-center gap-1">
-                                                <span>Score</span>
-                                                {sortConfig.key === 'score' && (
-                                                    sortConfig.direction === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />
-                                                )}
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={filters.score}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, score: e.target.value }))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 text-center placeholder:text-slate-500"
-                                            />
-                                        </th>
-                                        {/* ponytail: Intensity is derived from Score, not a stored field — filter it via Score above */}
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-24">Intensity</th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                            Justification
-                                            <input
-                                                type="text"
-                                                value={filters.justification}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, justification: e.target.value }))}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
-                                            />
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                            Existing control
-                                            <input
-                                                type="text"
-                                                value={filters.existingControl}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, existingControl: e.target.value }))}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
-                                            />
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-64">
-                                            Mitigation action
-                                            <input
-                                                type="text"
-                                                value={filters.mitigationAction}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, mitigationAction: e.target.value }))}
-                                                placeholder="Filter..."
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 placeholder:text-slate-500"
-                                            />
-                                         </th>
-                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-48">
-                                             Mitigation Metrics
-                                        </th>
-                                         <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-left font-bold text-[11px] w-56">
-                                             Quantification of Impact
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-16">
-                                            Trend
-                                            <select
-                                                value={filters.trend}
-                                                onChange={(e) => setFilters((prev) => ({ ...prev, trend: e.target.value }))}
-                                                className="mt-1 w-full rounded bg-slate-800 border border-slate-700 text-white text-[10px] font-normal py-0.5 px-1 cursor-pointer text-center appearance-none"
-                                            >
-                                                <option value="">All</option>
-                                                <option value="up">Increasing</option>
-                                                <option value="down">Decreasing</option>
-                                                <option value="stable">No Change</option>
-                                                <option value="new">New</option>
-                                            </select>
-                                        </th>
-                                        <th className="sticky top-0 bg-slate-900 z-10 py-2 px-4 text-center font-bold text-[11px] w-20 pr-5">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {(() => {
-                                        // 1. Filter all sorted risks using the search and filter criteria
-                                        const filteredRisks = sortedRisks.filter(risk => {
-                                            const matchesCategory = filters.category === '' || risk.sub_risk_details.category_name?.toLowerCase().includes(filters.category.toLowerCase());
-                                            const matchesSubRisk = filters.subRisk === '' || (risk.sub_risk_details?.name || '').toLowerCase().includes(filters.subRisk.toLowerCase());
-                                            const matchesDescription = filters.description === '' || (risk.description || '').toLowerCase().includes(filters.description.toLowerCase());
-                                            const matchesL = filters.likelihood === '' || risk.likelihood.toString() === filters.likelihood;
-                                            const matchesI = filters.impact === '' || risk.impact.toString() === filters.impact;
-                                            const matchesW = filters.weightage === '' || risk.weightage.toString().includes(filters.weightage);
-                                            const matchesScore = filters.score === '' || risk.risk_score?.toString().includes(filters.score);
-                                            const departmentIds = [risk.owner?.toString(), ...(risk.cross_function_departments || []).map(String)].filter(Boolean);
-                                            const matchesOwner = filters.owner === '' || risk.owner?.toString() === filters.owner;
-                                            const matchesDepartment = filters.department === '' || departmentIds.includes(filters.department);
-                                            const matchesJustification = filters.justification === '' || (risk.justification || '').toLowerCase().includes(filters.justification.toLowerCase());
-                                            const matchesExistingControl = filters.existingControl === '' || (risk.existing_control || '').toLowerCase().includes(filters.existingControl.toLowerCase());
-                                            const matchesMitigationAction = filters.mitigationAction === '' || (risk.mitigation_action || '').toLowerCase().includes(filters.mitigationAction.toLowerCase());
-                                            const matchesTrend = filters.trend === '' || risk.trend === filters.trend;
-
-                                            const matchesSearch = searchQuery === '' || (
-                                                (risk.sub_risk_details?.category_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.sub_risk_details?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.owner_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.cross_function_department_names || []).some(dept => dept.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                                                (risk.justification || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.existing_control || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.mitigation_action || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                                (risk.other_impact || '').toLowerCase().includes(searchQuery.toLowerCase())
-                                            );
-
-                                            return matchesCategory && matchesSubRisk && matchesDescription && matchesL && matchesI && matchesW && matchesScore && matchesOwner && matchesDepartment && matchesJustification && matchesExistingControl && matchesMitigationAction && matchesTrend && matchesSearch;
-                                        });
-
-                                        // 2. Define groups based on whether a global sort is active
-                                        let groups = [];
-                                        if (sortConfig.key !== null) {
-                                            // Globally sorted: render all risks as one single flat group
-                                            groups = [{
-                                                id: 'all-sorted',
-                                                name: 'Sorted List',
-                                                risks: filteredRisks
-                                            }];
-                                        } else {
-                                            // Unsorted (default): group risks by category
-                                            groups = categories.map(cat => ({
-                                                id: cat.id,
-                                                name: cat.name,
-                                                risks: filteredRisks.filter(r => r.sub_risk_details.category === cat.id)
-                                            })).filter(g => g.risks.length > 0);
-                                        }
-
-                                        let globalRowIdx = 0;
-                                        return groups.map(group => {
-                                            const groupRisks = group.risks;
-                                            if (groupRisks.length === 0) return null;
-
-                                            return (
-                                                <React.Fragment key={group.id}>
-                                                    {groupRisks.map((risk) => {
-                                                        const currentRowIdx = globalRowIdx++;
-                                                        const hasPendingApproval =
-                                                            (risk.pending_change_count || 0) > 0 ||
-                                                            (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
-                                                        return (
-                                                        <tr key={risk.id} id={`risk-row-${risk.id}`} className={clsx(
-                                                            "hover:bg-blue-50/50 dark:hover:bg-blue-500/10 transition-all group border-b border-slate-50 dark:border-slate-800",
-                                                            String(risk.id) === highlightRiskId
-                                                                ? 'ring-2 ring-inset ring-blue-500 bg-blue-50/70 dark:bg-blue-500/10'
-                                                                : hasPendingApproval
-                                                                ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500 shadow-[inset_0_1px_0_rgba(245,158,11,0.1)] transition-all'
-                                                                : currentRowIdx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/40' : 'bg-white dark:bg-slate-900'
-                                                        )}>
-                                                            <td className="py-3 px-3 text-center font-bold text-[10px] text-slate-400 dark:text-slate-500 align-top w-10">
-                                                                {currentRowIdx + 1}
-                                                            </td>
-                                                            <td className="py-3 px-4 font-bold text-[10px] text-slate-500 dark:text-slate-400 align-top">
-                                                                {risk.sub_risk_details?.category_name || group.name}
-                                                            </td>
-                                                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100 align-top">
-                                                                <div className="flex flex-col gap-1.5">
-                                                                    <span>{risk.sub_risk_details.name}</span>
-                                                                    {hasPendingApproval && (
-                                                                        <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20 animate-pulse">
-                                                                            <AlertCircle size={10} className="shrink-0" /> Pending Approval
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            </td>
-                                                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400 leading-relaxed align-top">
-                                                                {risk.description}
-                                                            </td>
-                                                            <td className="py-3 px-4 align-top">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                                                                        {(risk.owner_name || 'U')[0]}
-                                                                    </div>
-                                                                    <div className="flex flex-col">
-                                                                        <span className="font-bold text-slate-700 dark:text-slate-300 text-[12px] break-words">{risk.owner_name || '-'}</span>
-                                                                        {risk.owner_position && (
-                                                                            <span className="text-[10px] text-slate-400 font-semibold break-words">{risk.owner_position}</span>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-                                                            <td className="py-3 px-4 align-top">
-                                                                <div className="flex flex-wrap gap-1.5">
-                                                                    {(risk.cross_function_department_names || []).length === 0 ? (
-                                                                        <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-400 dark:bg-slate-800 dark:text-slate-500">NA</span>
-                                                                    ) : risk.cross_function_department_names.map((name) => (
-                                                                        <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                                                            {name}
-                                                                        </span>
-                                                                    ))}
-                                                                    {risk.pending_change_count > 0 && (
-                                                                        <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
-                                                                            Pending
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            </td>
-                                                                    <td
-                                                                        className={clsx(
-                                                                            "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                                        )}
-                                                                        onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field: 'likelihood' })}
-                                                                    >
-                                                                        {editingCell?.riskId === risk.id && editingCell?.field === 'likelihood' ? (
-                                                                            <input 
-                                                                                type="number" min="1" max="5" autoFocus 
-                                                                                className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
-                                                                                defaultValue={risk.proposed_metrics?.likelihood ?? risk.likelihood}
-                                                                                onBlur={(e) => handleInlineSave(risk, 'likelihood', e.target.value)}
-                                                                                onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'likelihood', e.target.value)}
-                                                                            />
-                                                                        ) : (
-                                                                            <span className={clsx(
-                                                                                risk.proposed_metrics?.likelihood !== undefined && risk.proposed_metrics?.likelihood !== null
-                                                                                    ? "text-amber-600 dark:text-amber-400 font-extrabold"
-                                                                                    : "text-slate-900 dark:text-slate-100"
-                                                                            )}>
-                                                                                {risk.proposed_metrics?.likelihood ?? risk.likelihood}
-                                                                            </span>
-                                                                        )}
-                                                                    </td>
-                                                                    <td
-                                                                        className={clsx(
-                                                                            "py-3 px-4 text-center align-top font-bold transition-colors",
-                                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                                        )}
-                                                                        onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field: 'impact' })}
-                                                                    >
-                                                                        {editingCell?.riskId === risk.id && editingCell?.field === 'impact' ? (
-                                                                            <input 
-                                                                                type="number" min="1" max="5" autoFocus 
-                                                                                className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
-                                                                                defaultValue={risk.proposed_metrics?.impact ?? risk.impact}
-                                                                                onBlur={(e) => handleInlineSave(risk, 'impact', e.target.value)}
-                                                                                onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, 'impact', e.target.value)}
-                                                                        />
-                                                                    ) : (
-                                                                        <span className={clsx(
-                                                                            risk.proposed_metrics?.impact !== undefined && risk.proposed_metrics?.impact !== null
-                                                                                ? "text-amber-600 dark:text-amber-400 font-extrabold"
-                                                                                : "text-slate-900 dark:text-slate-100"
-                                                                        )}>
-                                                                            {risk.proposed_metrics?.impact ?? risk.impact}
-                                                                        </span>
-                                                                    )}
-                                                                </td>
-                                                                <td 
-                                                                    className={clsx(
-                                                                        "py-3 px-4 text-center align-top transition-colors",
-                                                                        canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                                    )} 
-                                                                    onClick={() => canEditRow(risk) && openRiskEditFromCell(risk)}
-                                                                >
-                                                                    <span className={clsx(
-                                                                        risk.proposed_metrics?.weightage !== undefined && risk.proposed_metrics?.weightage !== null
-                                                                            ? "text-amber-600 dark:text-amber-400 font-extrabold"
-                                                                            : "text-slate-500 dark:text-slate-400 font-medium"
-                                                                    )}>
-                                                                        {risk.proposed_metrics?.weightage ?? risk.weightage}
-                                                                    </span>
-                                                                </td>
-                                                                <td className="py-3 px-4 text-center align-top">
-                                                                    <span className={clsx(
-                                                                        "inline-block px-2 py-0.5 rounded-sm font-bold text-[11px] border",
-                                                                        risk.proposed_metrics?.risk_score !== undefined && risk.proposed_metrics?.risk_score !== null
-                                                                            ? "bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 font-extrabold animate-pulse"
-                                                                            : getScoreBadge(risk.risk_score)
-                                                                    )}>
-                                                                        {Number(risk.proposed_metrics?.risk_score ?? risk.risk_score).toFixed(1)}
-                                                                    </span>
-                                                                </td>
-                                                                <td className="py-3 px-4 text-center align-top">
-                                                                    <div className={clsx(
-                                                                        "h-2 w-full rounded-full mt-1.5",
-                                                                        risk.proposed_metrics?.risk_score !== undefined && risk.proposed_metrics?.risk_score !== null
-                                                                            ? "bg-amber-400 dark:bg-amber-500"
-                                                                            : getScoreBadge(risk.risk_score).split('')[0]
-                                                                    )} />
-                                                                    <span className={clsx(
-                                                                        "text-[9px] font-bold mt-1 block",
-                                                                        risk.proposed_metrics?.risk_score !== undefined && risk.proposed_metrics?.risk_score !== null
-                                                                            ? "text-amber-600 dark:text-amber-400"
-                                                                            : "text-slate-400"
-                                                                    )}>
-                                                                        {risk.proposed_metrics?.risk_score !== undefined && risk.proposed_metrics?.risk_score !== null
-                                                                            ? 'Proposed'
-                                                                            : Number(risk.risk_score) >= 3.5 ? 'Critical' : Number(risk.risk_score) >= 2.8 ? 'High' : Number(risk.risk_score) >= 2.0 ? 'Medium' : 'Low'}
-                                                                    </span>
-                                                                </td>
-                                                        <td className={clsx(
-                                                            "py-3 px-4 text-[11px] leading-normal align-top italic relative group/just text-slate-500 dark:text-slate-400",
-                                                            canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                        )} onClick={() => openRiskEditFromCell(risk)}>
-                                                            <div className="flex flex-col gap-1">
-                                                                {risk.proposed_metrics?.justification !== undefined ? (
-                                                                    <div className="flex flex-col gap-1">
-                                                                        <span className="font-bold text-amber-600 dark:text-amber-400">{risk.proposed_metrics.justification || '-'}</span>
-                                                                        <span className="line-through text-[9px] opacity-70">{risk.justification || '-'}</span>
-                                                                    </div>
-                                                                ) : (
-                                                                    <span>{risk.justification || '-'}</span>
-                                                                )}
-                                                                {risk.previous_justification && (
-                                                                    <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400">
-                                                                        <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
-                                                                        {risk.previous_justification}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                        <td
-                                                            className={clsx(
-                                                                "py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] leading-normal align-top",
-                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                            )}
-                                                            onClick={() => openRiskEditFromCell(risk)}
-                                                        >
-                                                            {risk.proposed_metrics?.existing_control !== undefined ? (
-                                                                <div className="flex flex-col gap-1">
-                                                                    <span className="font-bold text-amber-600 dark:text-amber-400">{risk.proposed_metrics.existing_control || '-'}</span>
-                                                                    <span className="line-through text-[9px] opacity-70">{risk.existing_control || '-'}</span>
-                                                                </div>
-                                                            ) : (
-                                                                <span>{risk.existing_control || '-'}</span>
-                                                            )}
-                                                        </td>
-                                                        <td
-                                                            className={clsx(
-                                                                "py-3 px-4 align-top",
-                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                            )}
-                                                            onClick={() => openRiskEditFromCell(risk)}
-                                                        >
-                                                            <div className="flex flex-col gap-1">
-                                                                {risk.proposed_metrics?.mitigation_action !== undefined ? (
-                                                                    <>
-                                                                        <span className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed block">{risk.proposed_metrics.mitigation_action || '-'}</span>
-                                                                        <span className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed block">{risk.mitigation_action || '-'}</span>
-                                                                    </>
-                                                                ) : (
-                                                                    <span className="text-slate-600 dark:text-slate-400 font-bold leading-relaxed block">{risk.mitigation_action || '-'}</span>
-                                                                )}
-                                                                {risk.previous_mitigation && (
-                                                                    <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
-                                                                        <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
-                                                                        {risk.previous_mitigation}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                        <td
-                                                            className={clsx(
-                                                                "py-3 px-4 align-top text-[10px] leading-relaxed",
-                                                                canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                            )}
-                                                            onClick={() => openRiskEditFromCell(risk)}
-                                                        >
-                                                            {(() => {
-                                                                const parts = [];
-                                                                if (risk.mitigation_threshold !== null && risk.mitigation_threshold !== undefined) parts.push(`Threshold: ${risk.mitigation_threshold}`);
-                                                                if (risk.mitigation_target !== null && risk.mitigation_target !== undefined) parts.push(`Target: ${risk.mitigation_target}`);
-                                                                if (risk.mitigation_timeline) parts.push(`By: ${new Date(risk.mitigation_timeline).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`);
-                                                                if (risk.mitigation_delta_measure !== null && risk.mitigation_delta_measure !== undefined) parts.push(`Δ: ${risk.mitigation_delta_measure}%`);
-                                                                return (
-                                                                    <div className="flex flex-col gap-1">
-                                                                        <span className="text-slate-600 dark:text-slate-400 font-bold">{parts.length > 0 ? parts.join(' · ') : '-'}</span>
-                                                                        {risk.mitigation_linked_to_bplan && (
-                                                                            <span className="inline-flex items-center gap-1 self-start rounded bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                                                                                Linked to B-Plan
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                );
-                                                            })()}
-                                                        </td>
-                                                         <td
-                                                             className={clsx(
-                                                                 "py-3 px-4 align-top text-[11px] leading-normal",
-                                                                 canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20"
-                                                             )}
-                                                             onClick={() => openRiskEditFromCell(risk)}
-                                                         >
-                                                             <div className="flex flex-col gap-1">
-                                                                 {/* Financial Impact */}
-                                                                 {risk.proposed_metrics?.financial_impact !== undefined ? (
-                                                                     <div className="flex flex-col">
-                                                                         {risk.proposed_metrics.financial_impact !== null && (
-                                                                             <span className="font-extrabold text-amber-600 dark:text-amber-400">Proposed: INR {risk.proposed_metrics.financial_impact} Cr</span>
-                                                                         )}
-                                                                         {risk.financial_impact !== null && risk.financial_impact !== undefined && (
-                                                                             <span className="text-[10px] text-slate-400 line-through">Current: INR {risk.financial_impact} Cr</span>
-                                                                         )}
-                                                                     </div>
-                                                                 ) : (
-                                                                     risk.financial_impact !== null && risk.financial_impact !== undefined ? (
-                                                                         <span className="font-extrabold text-slate-700 dark:text-slate-300">INR {risk.financial_impact} Cr</span>
-                                                                     ) : null
-                                                                 )}
-
-                                                                 {/* Other Impact */}
-                                                                 {risk.proposed_metrics?.other_impact !== undefined ? (
-                                                                     <div className="flex flex-col">
-                                                                         <p className="font-bold text-amber-600 dark:text-amber-400 italic">Proposed: {risk.proposed_metrics.other_impact || 'Empty'}</p>
-                                                                         {risk.other_impact && (
-                                                                             <p className="text-[10px] text-slate-400 line-through italic">Current: {risk.other_impact}</p>
-                                                                         )}
-                                                                     </div>
-                                                                 ) : (
-                                                                     risk.other_impact ? (
-                                                                         <p className="text-slate-500 dark:text-slate-400 italic font-medium">{risk.other_impact}</p>
-                                                                     ) : null
-                                                                 )}
-
-                                                                 {!risk.financial_impact && !risk.other_impact && 
-                                                                  risk.proposed_metrics?.financial_impact === undefined && 
-                                                                  risk.proposed_metrics?.other_impact === undefined && (
-                                                                     <span className="text-slate-400">-</span>
-                                                                 )}
-                                                             </div>
-                                                         </td>
-                                                        <td className="py-3 px-4 text-center align-top">
-                                                            {getTrendIcon(risk.trend)}
-                                                        </td>
-                                                        <td className="py-3 px-4 text-center align-top pr-5">
-                                                            <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                {canEditRow(risk) && (
-                                                                    <button
-                                                                        onClick={() => openEditModal(risk)}
-                                                                        className="p-1 text-slate-400 hover:text-blue-600 transition"
-                                                                    >
-                                                                        <Edit2 size={14} />
-                                                                    </button>
-                                                                )}
-                                                                {canEditApprovals() && (
-                                                                    <button
-                                                                        onClick={() => handleEscalateRisk(risk.id)}
-                                                                        className="p-1 text-slate-400 hover:text-amber-600 transition"
-                                                                        title="Escalate to department head"
-                                                                    >
-                                                                        <AlertTriangle size={14} />
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                )})}
-                                                </React.Fragment>
-                                            );
-                                        });
-                                    })()}
-                                </tbody>
-                            </table>
+                            <DataTable
+                                columns={matrixColumns}
+                                rows={matrixRows}
+                                rowKey="id"
+                                minWidth="1400px"
+                                exportFileName={`Risk_Matrix_${project.code}`}
+                                emptyTitle="No risks match this view"
+                                emptyDescription="Clear the search or column filters to see the full matrix."
+                                rowClassName={(row) => clsx(
+                                    flashIds.has(row.id) && 'animate-row-flash',
+                                    String(row.id) === highlightRiskId
+                                        ? 'ring-2 ring-inset ring-blue-500 bg-blue-50/70 dark:bg-blue-500/10'
+                                        : ((row.risk.pending_change_count || 0) > 0 || (row.risk.proposed_metrics && Object.keys(row.risk.proposed_metrics).length > 0))
+                                            ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500'
+                                            : ''
+                                )}
+                            />
                             <div className="sticky left-0 mt-6 min-w-full max-w-full pb-4">
                                 <SectionCard 
                                     title="Project Attachments"
@@ -1978,7 +1600,7 @@ const ProjectRiskSheet = () => {
                                             <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
                                         </label>
                                     }
-                                    className="border border-slate-200 shadow-sm rounded-md"
+                                    className="border border-enterprise-line shadow-sm rounded-md"
                                 >
                                     {project.attachments?.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center py-8 text-slate-400">
@@ -2456,7 +2078,7 @@ const ProjectRiskSheet = () => {
                                 </a>
                                 <button 
                                     onClick={() => setViewerUrl(null)} 
-                                    className="p-2 hover:bg-slate-100 rounded-md transition"
+                                    className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition"
                                 >
                                     <X size={20} />
                                 </button>
@@ -3402,7 +3024,7 @@ const ProjectRiskSheet = () => {
                         <button
                             type="button"
                             onClick={() => setRejectionModalOpen(false)}
-                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition"
+                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-enterprise-line rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                         >
                             Cancel
                         </button>
@@ -3442,7 +3064,7 @@ const ProjectRiskSheet = () => {
                         <button
                             type="button"
                             onClick={() => setApprovalNoteModalOpen(false)}
-                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition"
+                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-enterprise-line rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                         >
                             Cancel
                         </button>

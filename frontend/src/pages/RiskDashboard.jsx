@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import XLSX from 'xlsx-js-style';
+import { loadXlsx } from '../utils/lazyXlsx';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
@@ -9,13 +9,15 @@ import DataTable from '../components/common/DataTable';
 import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download, Clock, Award } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
+import { useLiveRefresh } from '../contexts/RealtimeContext';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie, Treemap } from 'recharts';
 
 const EXCEL_BORDER = { style: 'thin', color: { rgb: 'D9DEE5' } };
 const EXCEL_BORDERS = { top: EXCEL_BORDER, bottom: EXCEL_BORDER, left: EXCEL_BORDER, right: EXCEL_BORDER };
 
-const downloadExcel = (rows, filename, { sheetName = 'Sheet1', headerColor = '1e293b', wrapColumns = [] } = {}) => {
+const downloadExcel = async (rows, filename, { sheetName = 'Sheet1', headerColor = '1e293b', wrapColumns = [] } = {}) => {
     if (!rows || rows.length === 0) return;
+    const XLSX = await loadXlsx();
     const headers = Object.keys(rows[0]);
     const ws = XLSX.utils.json_to_sheet(rows);
 
@@ -59,7 +61,7 @@ const HEATMAP_CELL_STYLE = (avgScore, count) => {
     return { fill: '10B981', font: 'FFFFFF' };
 };
 
-const downloadHeatmapExcel = (heatmapData, filename = 'Likelihood_Impact_Heatmap') => {
+const downloadHeatmapExcel = async (heatmapData, filename = 'Likelihood_Impact_Heatmap') => {
     const likelihoods = [5, 4, 3, 2, 1];
     const impacts = [1, 2, 3, 4, 5];
     const findCell = (l, i) => heatmapData.find(d => d.likelihood === l && d.impact === i)
@@ -77,6 +79,7 @@ const downloadHeatmapExcel = (heatmapData, filename = 'Likelihood_Impact_Heatmap
         ])
     ];
 
+    const XLSX = await loadXlsx();
     const ws = XLSX.utils.aoa_to_sheet(aoa);
 
     impacts.forEach((_, cIdx) => {
@@ -201,12 +204,12 @@ const PortfolioStackedBar = ({ data }) => {
             <div className="min-w-[1200px] h-[360px]">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={chartData} margin={{ top: 20, right: 30, left: -20, bottom: 40 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                         <XAxis
                             dataKey="name"
                             tick={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }}
                             tickLine={false}
-                            axisLine={{ stroke: '#e2e8f0' }}
+                            axisLine={{ stroke: 'var(--border-light)' }}
                             interval={0}
                             angle={-45}
                             textAnchor="end"
@@ -219,8 +222,8 @@ const PortfolioStackedBar = ({ data }) => {
                         />
                         <Tooltip
                             contentStyle={{
-                                backgroundColor: '#ffffff',
-                                border: '1px solid #e2e8f0',
+                                backgroundColor: 'var(--bg-card)',
+                                border: '1px solid var(--border-light)',
                                 borderRadius: '12px',
                                 boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                                 fontSize: '12px',
@@ -329,12 +332,12 @@ const PortfolioTrendChart = ({ data }) => {
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height={360}>
                 <ComposedChart data={enrichedData} margin={{ top: 30, right: 30, left: -10, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                     <XAxis
                         dataKey="month"
                         tick={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }}
                         tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
+                        axisLine={{ stroke: 'var(--border-light)' }}
                     />
                     <YAxis
                         tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
@@ -343,8 +346,8 @@ const PortfolioTrendChart = ({ data }) => {
                     />
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #e2e8f0',
+                            backgroundColor: 'var(--bg-card)',
+                            border: '1px solid var(--border-light)',
                             borderRadius: '12px',
                             boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                             fontSize: '12px',
@@ -371,7 +374,7 @@ const PortfolioTrendChart = ({ data }) => {
                         name="Total"
                         stroke="#3b82f6"
                         strokeWidth={4}
-                        dot={{ r: 6, fill: '#fff', stroke: '#3b82f6', strokeWidth: 3 }}
+                        dot={{ r: 6, fill: 'var(--bg-card)', stroke: '#3b82f6', strokeWidth: 3 }}
                         activeDot={{ r: 8 }}
                     >
                         <LabelList dataKey="Total" position="top" offset={12} style={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 800 }} />
@@ -385,33 +388,25 @@ const PortfolioTrendChart = ({ data }) => {
 const PortfolioTrendTable = ({ data }) => {
     if (!data || data.length === 0) return null;
 
+    const rows = data.map((row) => ({ ...row, Total: row.Critical + row.High + row.Medium }));
+    const columns = [
+        { key: 'month', label: 'Month', render: (val) => <span className="font-bold text-slate-700 dark:text-slate-300">{val}</span> },
+        { key: 'Critical', label: 'Critical', className: 'text-center', render: (val) => <span className="font-bold text-rose-600">{val}</span> },
+        { key: 'High', label: 'High', className: 'text-center', render: (val) => <span className="font-bold text-orange-500">{val}</span> },
+        { key: 'Medium', label: 'Medium', className: 'text-center', render: (val) => <span className="font-bold text-amber-500">{val}</span> },
+        { key: 'Total', label: 'Total', className: 'text-right', render: (val) => <span className="font-black text-blue-600 dark:text-blue-400">{val}</span> },
+    ];
+
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ height: '400px', maxHeight: '400px' }}>
-            <table className="w-full text-left border-collapse">
-                <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Month</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-rose-500">Critical</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-orange-500">High</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900 text-amber-500">Medium</th>
-                        <th className="py-3 px-4 text-right bg-white dark:bg-slate-900 text-blue-600 font-bold">Total</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {data.map((row, idx) => {
-                        const total = row.Critical + row.High + row.Medium;
-                        return (
-                            <tr key={idx} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                                <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">{row.month}</td>
-                                <td className="py-3.5 px-4 text-center font-bold text-rose-600 dark:text-rose-450">{row.Critical}</td>
-                                <td className="py-3.5 px-4 text-center font-bold text-orange-500 dark:text-orange-450">{row.High}</td>
-                                <td className="py-3.5 px-4 text-center font-bold text-amber-500 dark:text-amber-450">{row.Medium}</td>
-                                <td className="py-3.5 px-4 text-right font-black text-blue-600 dark:text-blue-400">{total}</td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
+        <div className="w-full flex flex-col" style={{ height: '400px' }}>
+            <DataTable
+                columns={columns}
+                rows={rows}
+                rowKey="month"
+                exportFileName="Portfolio_Trend"
+                emptyTitle="No trend data"
+                emptyDescription="Monthly totals appear once snapshots exist."
+            />
         </div>
     );
 };
@@ -423,8 +418,8 @@ const RiskDonutChartTooltip = ({ active, payload }) => {
         const pct = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
         return (
             <div style={{
-                backgroundColor: '#ffffff',
-                border: '1px solid #f1f5f9',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-light)',
                 borderRadius: '12px',
                 padding: '8px 14px',
                 fontSize: '12px',
@@ -432,7 +427,7 @@ const RiskDonutChartTooltip = ({ active, payload }) => {
                 boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
             }}>
                 <span style={{ color: item.payload.color }}>■ </span>
-                {item.name}: {item.value} <span style={{ color: '#64748b' }}>({pct}%)</span>
+                {item.name}: {item.value} <span style={{ color: 'var(--text-muted)' }}>({pct}%)</span>
             </div>
         );
     }
@@ -528,7 +523,7 @@ const CategoryIntensityChart = ({ data }) => {
         <div className="flex-1 min-h-[450px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 40, left: 20, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" horizontal={false} />
                     <XAxis type="number" hide />
                     <YAxis
                         dataKey="name"
@@ -540,8 +535,8 @@ const CategoryIntensityChart = ({ data }) => {
                     />
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #f1f5f9',
+                            backgroundColor: 'var(--bg-card)',
+                            border: '1px solid var(--border-light)',
                             borderRadius: '12px',
                             fontSize: '12px',
                             fontWeight: 700
@@ -572,7 +567,7 @@ const AgingRisksChart = ({ data }) => {
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 40, left: 20, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" horizontal={false} />
                     <XAxis type="number" hide />
                     <YAxis
                         dataKey="name"
@@ -584,7 +579,7 @@ const AgingRisksChart = ({ data }) => {
                     />
                     <Tooltip
                         formatter={(v, n, p) => [`${v} days`, p.payload.code]}
-                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                        contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
                     />
                     <Bar dataKey="Days" fill="#f59e0b" radius={[0, 6, 6, 0]} maxBarSize={22}>
                         <LabelList dataKey="Days" position="right" offset={8} formatter={(v) => `${v}d`} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
@@ -603,7 +598,7 @@ const ScoreDeltaChart = ({ data }) => {
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 40, left: 20, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" horizontal={false} />
                     <XAxis type="number" hide />
                     <YAxis
                         dataKey="name"
@@ -615,9 +610,9 @@ const ScoreDeltaChart = ({ data }) => {
                     />
                     <Tooltip
                         formatter={(v, n, p) => [(v > 0 ? '+' : '') + v.toFixed(1), p.payload.code]}
-                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                        contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
                     />
-                    <ReferenceLine x={0} stroke="#cbd5e1" />
+                    <ReferenceLine x={0} stroke="var(--border-light)" />
                     <Bar dataKey="Delta" radius={[0, 6, 6, 0]} maxBarSize={22}>
                         <LabelList dataKey="Delta" position="right" offset={8} formatter={(v) => (v > 0 ? '+' : '') + v.toFixed(1)} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
                         {chartData.map((entry, index) => (
@@ -640,7 +635,7 @@ const HighestEverTreemapCell = (props) => {
     const showLabel = width > 55 && height > 34;
     return (
         <g>
-            <rect x={x} y={y} width={width} height={height} style={{ fill: scoreSeverityColor(score), stroke: '#fff', strokeWidth: 2 }} />
+            <rect x={x} y={y} width={width} height={height} style={{ fill: scoreSeverityColor(score), stroke: 'var(--bg-card)', strokeWidth: 2 }} />
             {showLabel && (
                 <>
                     <text x={x + 8} y={y + 20} fill="#fff" fontSize={13} fontWeight={800}>{score.toFixed(1)}</text>
@@ -660,11 +655,11 @@ const HighestEverChart = ({ data }) => {
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
-                <Treemap data={chartData} dataKey="size" stroke="#fff" content={<HighestEverTreemapCell />}>
+                <Treemap data={chartData} dataKey="size" stroke="var(--bg-card)" content={<HighestEverTreemapCell />}>
                     <Tooltip
                         formatter={(_v, _n, p) => [p.payload.score?.toFixed(1) ?? '-', p.payload.code]}
                         labelFormatter={(_l, p) => p?.[0]?.payload?.name}
-                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f1f5f9', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                        contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
                     />
                 </Treemap>
             </ResponsiveContainer>
@@ -756,12 +751,12 @@ const DeptHistoricalChart = ({ data }) => {
                             <stop offset="100%" stopColor="#ef4444" stopOpacity={0.85} />
                         </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                     <XAxis
                         dataKey="department"
                         tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 700 }}
                         tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
+                        axisLine={{ stroke: 'var(--border-light)' }}
                     />
                     <YAxis
                         tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
@@ -878,12 +873,12 @@ const CategoryHistoricalChart = ({ data }) => {
                             <stop offset="100%" stopColor="#ef4444" stopOpacity={0.85} />
                         </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                     <XAxis
                         dataKey="category"
                         tick={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }}
                         tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
+                        axisLine={{ stroke: 'var(--border-light)' }}
                     />
                     <YAxis
                         tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 600 }}
@@ -954,7 +949,7 @@ const CategoryHistoricalChart = ({ data }) => {
                             dataKey={month}
                             stroke={lineColors[month] || fallbackColors[idx % fallbackColors.length]}
                             strokeWidth={3}
-                            dot={{ r: 4, fill: '#fff', stroke: lineColors[month] || fallbackColors[idx % fallbackColors.length], strokeWidth: 2 }}
+                            dot={{ r: 4, fill: 'var(--bg-card)', stroke: lineColors[month] || fallbackColors[idx % fallbackColors.length], strokeWidth: 2 }}
                             activeDot={{ r: 6 }}
                             legendType="none"
                             animationDuration={1500}
@@ -977,53 +972,49 @@ const CategoryTrendTable = ({ data }) => {
     const prevData = data[data.length - 2] || {};
     const currData = data[data.length - 1] || {};
 
+    const rows = allCats.map((cat) => {
+        const diff = (currData[cat] || 0) - (prevData[cat] || 0);
+        const row = { category: cat, trend: diff > 0.05 ? 'Increasing' : diff < -0.05 ? 'Decreasing' : 'Stable' };
+        months.forEach((m) => { row[m] = data.find(p => p.month === m)?.[cat] || 0; });
+        return row;
+    });
+
+    const trendColors = {
+        Increasing: 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600',
+        Decreasing: 'border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400',
+        Stable: 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400',
+    };
+
+    const columns = [
+        { key: 'category', label: 'Taxonomy Category', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        ...months.map((m) => ({
+            key: m,
+            label: m,
+            className: 'text-center',
+            render: (val) => <span className="font-bold text-slate-500 dark:text-slate-400">{val > 0 ? val.toFixed(2) : '-'}</span>,
+        })),
+        {
+            key: 'trend',
+            label: 'Trend',
+            filterType: 'select',
+            filterOptions: ['Increasing', 'Decreasing', 'Stable'],
+            className: 'text-center',
+            render: (val) => (
+                <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColors[val])}>{val}</span>
+            ),
+        },
+    ];
+
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
-            <table className="w-full text-left border-collapse">
-                <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Taxonomy Category</th>
-                        {months.map(m => (
-                            <th key={m} className="py-3 px-4 text-center bg-white dark:bg-slate-900">{m}</th>
-                        ))}
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {allCats.map((cat, index) => {
-                        const prevScore = prevData[cat] || 0;
-                        const currScore = currData[cat] || 0;
-                        const diff = currScore - prevScore;
-
-                        let trendLabel = 'Stable';
-                        let trendColor = 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400';
-                        if (diff > 0.05) {
-                            trendLabel = 'Increasing';
-                            trendColor = 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-450';
-                        } else if (diff < -0.05) {
-                            trendLabel = 'Decreasing';
-                            trendColor = 'border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400';
-                        }
-
-                        return (
-                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{cat}</td>
-                                {months.map(m => {
-                                    const score = data.find(p => p.month === m)?.[cat] || 0;
-                                    return (
-                                        <td key={m} className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{score > 0 ? score.toFixed(2) : '-'}</td>
-                                    );
-                                })}
-                                <td className="py-4 px-4 text-center">
-                                    <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColor)}>
-                                        {trendLabel}
-                                    </span>
-                                </td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
+        <div className="w-full flex flex-col" style={{ height: '450px' }}>
+            <DataTable
+                columns={columns}
+                rows={rows}
+                rowKey="category"
+                exportFileName="Category_Trend"
+                emptyTitle="No category trend data"
+                emptyDescription="Scores appear once monthly snapshots exist."
+            />
         </div>
     );
 };
@@ -1039,51 +1030,48 @@ const DeptHistoricalTable = ({ data, departmentStats, onDeptClick }) => {
         data.flatMap(point => Object.keys(point).filter(k => k !== 'month'))
     )).sort();
 
+    const rows = allDepts.map((dept) => {
+        const row = {
+            department: dept,
+            exposed: departmentStats?.find(s => s.department === dept)?.exposed_projects || 0,
+        };
+        months.forEach((m) => { row[m] = data.find(p => p.month === m)?.[dept]; });
+        return row;
+    });
+
+    const columns = [
+        { key: 'department', label: 'Department', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        {
+            key: 'exposed',
+            label: 'Exposed Projects',
+            className: 'text-center',
+            render: (val, row) => (
+                <button
+                    onClick={() => onDeptClick && onDeptClick(row.department)}
+                    className="inline-flex items-center justify-center px-3 py-1 rounded-lg border border-indigo-250 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors cursor-pointer"
+                >
+                    {val}
+                </button>
+            ),
+        },
+        ...months.map((m) => ({
+            key: m,
+            label: m,
+            className: 'text-right',
+            render: (val) => <span className="font-black text-slate-800 dark:text-slate-200">{val !== undefined ? val.toFixed(2) : '-'}</span>,
+        })),
+    ];
+
     return (
-        <div className="w-full" style={{ height: '450px', maxHeight: '450px', overflowY: 'scroll' }}>
-            <table className="w-full text-left border-collapse table-fixed">
-                <colgroup>
-                    <col style={{ width: '30%' }} />
-                    <col style={{ width: '23%' }} />
-                    {months.map(m => <col key={m} style={{ width: `${47 / months.length}%` }} />)}
-                </colgroup>
-                <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Exposed Projects</th>
-                        {months.map(m => (
-                            <th key={m} className="py-3 px-4 text-right bg-white dark:bg-slate-900">{m}</th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {allDepts.map((dept, index) => {
-                        const deptStat = departmentStats?.find(s => s.department === dept);
-                        const exposedCount = deptStat ? deptStat.exposed_projects : 0;
-                        return (
-                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
-                                <td className="py-4 px-4 text-center">
-                                    <button
-                                        onClick={() => onDeptClick && onDeptClick(dept)}
-                                        className="inline-flex items-center justify-center px-3 py-1 rounded-lg border border-indigo-250 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors cursor-pointer"
-                                    >
-                                        {exposedCount}
-                                    </button>
-                                </td>
-                                {months.map(m => {
-                                    const score = data.find(p => p.month === m)?.[dept];
-                                    return (
-                                        <td key={m} className="py-4 px-4 text-right font-black text-slate-800 dark:text-slate-200">
-                                            {score !== undefined ? score.toFixed(2) : '-'}
-                                        </td>
-                                    );
-                                })}
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
+        <div className="w-full flex flex-col" style={{ height: '450px' }}>
+            <DataTable
+                columns={columns}
+                rows={rows}
+                rowKey="department"
+                exportFileName="Department_History"
+                emptyTitle="No department history"
+                emptyDescription="Scores appear once monthly snapshots exist."
+            />
         </div>
     );
 };
@@ -1095,8 +1083,8 @@ const ProjectStageChartTooltip = ({ active, payload }) => {
         const pct = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
         return (
             <div style={{
-                backgroundColor: '#ffffff',
-                border: '1px solid #f1f5f9',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-light)',
                 borderRadius: '12px',
                 padding: '8px 14px',
                 fontSize: '12px',
@@ -1104,7 +1092,7 @@ const ProjectStageChartTooltip = ({ active, payload }) => {
                 boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
             }}>
                 <span style={{ color: item.payload.color }}>■ </span>
-                {item.name}: {item.value} <span style={{ color: '#64748b' }}>({pct}%)</span>
+                {item.name}: {item.value} <span style={{ color: 'var(--text-muted)' }}>({pct}%)</span>
             </div>
         );
     }
@@ -1168,12 +1156,12 @@ const ProjectCapacityChart = ({ data }) => {
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 20, right: 30, left: -10, bottom: 40 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                     <XAxis
                         dataKey="name"
                         tick={{ fill: 'var(--graph-text)', fontSize: 11, fontWeight: 700 }}
                         tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
+                        axisLine={{ stroke: 'var(--border-light)' }}
                         interval={0}
                         angle={-45}
                         textAnchor="end"
@@ -1186,8 +1174,8 @@ const ProjectCapacityChart = ({ data }) => {
                     />
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #e2e8f0',
+                            backgroundColor: 'var(--bg-card)',
+                            border: '1px solid var(--border-light)',
                             borderRadius: '12px',
                             boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                             fontSize: '12px',
@@ -1302,34 +1290,27 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
 
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) => {
     const [showTooltip, setShowTooltip] = useState(false);
-    const [isDark, setIsDark] = useState(false);
-
-    useEffect(() => {
-        const checkDarkMode = () => {
-            setIsDark(document.documentElement.classList.contains('dark'));
-        };
-        checkDarkMode();
-        const observer = new MutationObserver(checkDarkMode);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-        return () => observer.disconnect();
-    }, []);
-
     const themes = {
-        rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400', border: 'border-rose-100 dark:border-rose-950/30' },
-        emerald: { bg: 'bg-[#f0fdf4] dark:bg-emerald-500/10', icon: 'text-[#10b981] dark:text-emerald-400', border: 'border-emerald-100 dark:border-emerald-950/30' },
-        blue: { bg: 'bg-[#eff6ff] dark:bg-blue-500/10', icon: 'text-[#3b82f6] dark:text-blue-400', border: 'border-blue-100 dark:border-blue-950/30' },
-        amber: { bg: 'bg-[#fffbeb] dark:bg-amber-500/10', icon: 'text-[#f59e0b] dark:text-amber-400', border: 'border-amber-100 dark:border-amber-950/30' },
-        indigo: { bg: 'bg-[#eef2ff] dark:bg-indigo-500/10', icon: 'text-[#6366f1] dark:text-indigo-400', border: 'border-indigo-100 dark:border-indigo-950/30' },
+        rose: { bg: 'bg-[#fef2f2] dark:bg-rose-500/10', icon: 'text-[#ef4444] dark:text-rose-400', border: 'border-rose-100 dark:border-rose-950/30', hover: 'hover:border-rose-400' },
+        emerald: { bg: 'bg-[#f0fdf4] dark:bg-emerald-500/10', icon: 'text-[#10b981] dark:text-emerald-400', border: 'border-emerald-100 dark:border-emerald-950/30', hover: 'hover:border-emerald-400' },
+        blue: { bg: 'bg-[#eff6ff] dark:bg-blue-500/10', icon: 'text-[#3b82f6] dark:text-blue-400', border: 'border-blue-100 dark:border-blue-950/30', hover: 'hover:border-blue-400' },
+        amber: { bg: 'bg-[#fffbeb] dark:bg-amber-500/10', icon: 'text-[#f59e0b] dark:text-amber-400', border: 'border-amber-100 dark:border-amber-950/30', hover: 'hover:border-amber-400' },
+        indigo: { bg: 'bg-[#eef2ff] dark:bg-indigo-500/10', icon: 'text-[#6366f1] dark:text-indigo-400', border: 'border-indigo-100 dark:border-indigo-950/30', hover: 'hover:border-indigo-400' },
     };
     const style = themes[theme] || themes.rose;
 
     return (
         <div
-            className="bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-[#f1f5f9] dark:border-slate-800 flex flex-col min-h-[120px] relative transition-all duration-300 hover:shadow-md overflow-hidden"
+            className={clsx(
+                "bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-enterprise-line flex flex-col min-h-[120px] relative overflow-hidden",
+                // Lifts and picks up its icon's colour on hover.
+                "transition-all duration-300 hover:shadow-lg hover:scale-[1.02]",
+                style.hover
+            )}
         >
             <div className="flex justify-between items-start mb-1">
                 <div className="flex items-center gap-1.5 pt-1">
-                    <h4 className="text-[13px] font-bold text-[#64748b]">
+                    <h4 className="text-[13px] font-bold text-enterprise-muted">
                         {label}
                     </h4>
                     <span
@@ -1350,7 +1331,7 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) 
 
             <div className="mt-auto">
                 <p className={clsx(
-                    "font-bold text-[#1e293b] dark:text-white leading-none mb-1",
+                    "font-bold text-enterprise-text leading-none mb-1",
                     typeof value === 'string' && value.length > 8 ? "text-[22px]" : "text-[32px]"
                 )}>
                     {value}
@@ -1367,20 +1348,20 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) 
                 <div
                     className="absolute inset-0 rounded-[20px] p-4 z-20 flex flex-col justify-center animate-fade-in backdrop-blur-[1px] border shadow-xl pointer-events-none"
                     style={{
-                        backgroundColor: isDark ? '#1e293b' : '#ffffff',
-                        borderColor: isDark ? '#334155' : '#f1f5f9'
+                        backgroundColor: 'var(--bg-card)',
+                        borderColor: 'var(--border-light)'
                     }}
                 >
                     <h5
                         className="text-[10px] font-extrabold tracking-wider uppercase mb-1 flex items-center gap-1"
-                        style={{ color: isDark ? '#94a3b8' : '#64748b' }}
+                        style={{ color: 'var(--text-muted)' }}
                     >
                         <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-ping" />
                         Source Details
                     </h5>
                     <p
                         className="text-[11px] font-bold leading-normal"
-                        style={{ color: isDark ? '#f8fafc' : '#1e293b' }}
+                        style={{ color: 'var(--text-main)' }}
                     >
                         {dataSource}
                     </p>
@@ -1400,53 +1381,49 @@ const DeptTrendTable = ({ data }) => {
     const prevData = data[data.length - 2] || {};
     const currData = data[data.length - 1] || {};
 
+    const rows = allDepts.map((dept) => {
+        const diff = (currData[dept] || 0) - (prevData[dept] || 0);
+        const row = { department: dept, trend: diff > 0.05 ? 'Increasing' : diff < -0.05 ? 'Decreasing' : 'Stable' };
+        months.forEach((m) => { row[m] = data.find(p => p.month === m)?.[dept] || 0; });
+        return row;
+    });
+
+    const trendColors = {
+        Increasing: 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600',
+        Decreasing: 'border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400',
+        Stable: 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400',
+    };
+
+    const columns = [
+        { key: 'department', label: 'Department', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        ...months.map((m) => ({
+            key: m,
+            label: m,
+            className: 'text-center',
+            render: (val) => <span className="font-bold text-slate-500 dark:text-slate-400">{val > 0 ? val.toFixed(2) : '-'}</span>,
+        })),
+        {
+            key: 'trend',
+            label: 'Trend',
+            filterType: 'select',
+            filterOptions: ['Increasing', 'Decreasing', 'Stable'],
+            className: 'text-center',
+            render: (val) => (
+                <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColors[val])}>{val}</span>
+            ),
+        },
+    ];
+
     return (
-        <div className="w-full overflow-y-auto pr-1" style={{ maxHeight: '450px' }}>
-            <table className="w-full text-left border-collapse">
-                <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold text-slate-900 dark:text-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                        <th className="py-3 px-4 bg-white dark:bg-slate-900">Department</th>
-                        {months.map(m => (
-                            <th key={m} className="py-3 px-4 text-center bg-white dark:bg-slate-900">{m}</th>
-                        ))}
-                        <th className="py-3 px-4 text-center bg-white dark:bg-slate-900">Trend</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px]">
-                    {allDepts.map((dept, index) => {
-                        const prevScore = prevData[dept] || 0;
-                        const currScore = currData[dept] || 0;
-                        const diff = currScore - prevScore;
-
-                        let trendLabel = 'Stable';
-                        let trendColor = 'border-amber-250 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400';
-                        if (diff > 0.05) {
-                            trendLabel = 'Increasing';
-                            trendColor = 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-450';
-                        } else if (diff < -0.05) {
-                            trendLabel = 'Decreasing';
-                            trendColor = 'border-emerald-250 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400';
-                        }
-
-                        return (
-                            <tr key={index} className="even:bg-slate-100 dark:even:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors">
-                                <td className="py-4 px-4 font-semibold text-slate-700 dark:text-slate-300">{dept}</td>
-                                {months.map(m => {
-                                    const score = data.find(p => p.month === m)?.[dept] || 0;
-                                    return (
-                                        <td key={m} className="py-4 px-4 text-center font-bold text-slate-500 dark:text-slate-400">{score > 0 ? score.toFixed(2) : '-'}</td>
-                                    );
-                                })}
-                                <td className="py-4 px-4 text-center">
-                                    <span className={clsx("inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-bold", trendColor)}>
-                                        {trendLabel}
-                                    </span>
-                                </td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
+        <div className="w-full flex flex-col" style={{ height: '450px' }}>
+            <DataTable
+                columns={columns}
+                rows={rows}
+                rowKey="department"
+                exportFileName="Department_Trend"
+                emptyTitle="No department trend data"
+                emptyDescription="Scores appear once monthly snapshots exist."
+            />
         </div>
     );
 };
@@ -1456,6 +1433,9 @@ const RiskDashboard = () => {
     const [isFetching, setIsFetching] = useState(false);
     const [error, setError] = useState(null);
     const [data, setData] = useState(null);
+    // Read inside `load` to decide skeleton-vs-inline-spinner without making the
+    // callback (and therefore the initial fetch effect) depend on `data`.
+    const dataRef = useRef(null);
     const [minScore, setMinScore] = useState('');
 
     const [portfolioView, setPortfolioView] = useState('table');
@@ -1493,30 +1473,34 @@ const RiskDashboard = () => {
         return totalCapacity > 0 ? (totalWeightedScore / totalCapacity).toFixed(1) : '0.0';
     };
 
-    useEffect(() => {
+    const load = useCallback((silent) => {
         const url = minScore ? `/api/dashboard/?min_score=${minScore}` : '/api/dashboard/';
-        const load = (silent) => {
-            if (!silent) {
-                if (!data) setLoading(true);
-                else setIsFetching(true);
-            }
-            axios.get(url)
-                .then(res => {
-                    setData(res.data);
-                    setLoading(false);
-                    setIsFetching(false);
-                })
-                .catch(err => {
-                    console.error("Failed to fetch dashboard data", err);
-                    setError(err.message || "Failed to connect to risk server");
-                    setLoading(false);
-                    setIsFetching(false);
-                });
-        };
-        load(false);
-        const interval = setInterval(() => load(true), 30000);
-        return () => clearInterval(interval);
+        if (!silent) {
+            if (!dataRef.current) setLoading(true);
+            else setIsFetching(true);
+        }
+        return axios.get(url)
+            .then(res => {
+                dataRef.current = res.data;
+                setData(res.data);
+                setLoading(false);
+                setIsFetching(false);
+            })
+            .catch(err => {
+                console.error("Failed to fetch dashboard data", err);
+                setError(err.message || "Failed to connect to risk server");
+                setLoading(false);
+                setIsFetching(false);
+            });
     }, [minScore]);
+
+    useEffect(() => {
+        load(false);
+    }, [load]);
+
+    // Any risk edit anywhere shifts these aggregates, so the dashboard follows
+    // every risk/snapshot/project change instead of polling on a 30s timer.
+    useLiveRefresh(['risks', 'snapshots', 'projects'], () => load(true));
 
     if (loading && !data) return (
         <div className="p-8 space-y-6">
