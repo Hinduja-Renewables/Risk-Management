@@ -3,6 +3,52 @@
 from django.db import migrations, models
 
 
+def _existing_columns(schema_editor, table_name):
+    with schema_editor.connection.cursor() as cursor:
+        return {
+            col.name
+            for col in schema_editor.connection.introspection.get_table_description(
+                cursor, table_name
+            )
+        }
+
+
+def add_fields_forwards(apps, schema_editor):
+    columns = _existing_columns(schema_editor, 'risk_riskentry')
+    RiskEntry = apps.get_model('risk', 'RiskEntry')
+
+    fields_to_add = [
+        ('mitigation_delta_measure', RiskEntry._meta.get_field('mitigation_delta_measure')),
+        ('mitigation_linked_to_bplan', RiskEntry._meta.get_field('mitigation_linked_to_bplan')),
+        ('mitigation_target', RiskEntry._meta.get_field('mitigation_target')),
+        ('mitigation_threshold', RiskEntry._meta.get_field('mitigation_threshold')),
+        ('mitigation_timeline', RiskEntry._meta.get_field('mitigation_timeline')),
+        ('owner_position', RiskEntry._meta.get_field('owner_position')),
+    ]
+
+    for field_name, field in fields_to_add:
+        if field_name not in columns:
+            schema_editor.add_field(RiskEntry, field)
+
+
+def add_fields_backwards(apps, schema_editor):
+    columns = _existing_columns(schema_editor, 'risk_riskentry')
+    RiskEntry = apps.get_model('risk', 'RiskEntry')
+
+    fields_to_remove = [
+        'mitigation_delta_measure',
+        'mitigation_linked_to_bplan',
+        'mitigation_target',
+        'mitigation_threshold',
+        'mitigation_timeline',
+        'owner_position',
+    ]
+
+    for field_name in fields_to_remove:
+        if field_name in columns:
+            schema_editor.remove_field(RiskEntry, RiskEntry._meta.get_field(field_name))
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -10,34 +56,41 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AddField(
-            model_name='riskentry',
-            name='mitigation_delta_measure',
-            field=models.DecimalField(blank=True, decimal_places=2, max_digits=6, null=True),
-        ),
-        migrations.AddField(
-            model_name='riskentry',
-            name='mitigation_linked_to_bplan',
-            field=models.BooleanField(default=False),
-        ),
-        migrations.AddField(
-            model_name='riskentry',
-            name='mitigation_target',
-            field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True),
-        ),
-        migrations.AddField(
-            model_name='riskentry',
-            name='mitigation_threshold',
-            field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True),
-        ),
-        migrations.AddField(
-            model_name='riskentry',
-            name='mitigation_timeline',
-            field=models.DateField(blank=True, null=True),
-        ),
-        migrations.AddField(
-            model_name='riskentry',
-            name='owner_position',
-            field=models.CharField(blank=True, help_text='Responsible position/title (e.g. "Head of Land Acquisition"), independent of the owning department.', max_length=255),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(add_fields_forwards, add_fields_backwards),
+            ],
+            state_operations=[
+                migrations.AddField(
+                    model_name='riskentry',
+                    name='mitigation_delta_measure',
+                    field=models.DecimalField(blank=True, decimal_places=2, max_digits=6, null=True),
+                ),
+                migrations.AddField(
+                    model_name='riskentry',
+                    name='mitigation_linked_to_bplan',
+                    field=models.BooleanField(default=False),
+                ),
+                migrations.AddField(
+                    model_name='riskentry',
+                    name='mitigation_target',
+                    field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True),
+                ),
+                migrations.AddField(
+                    model_name='riskentry',
+                    name='mitigation_threshold',
+                    field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True),
+                ),
+                migrations.AddField(
+                    model_name='riskentry',
+                    name='mitigation_timeline',
+                    field=models.DateField(blank=True, null=True),
+                ),
+                migrations.AddField(
+                    model_name='riskentry',
+                    name='owner_position',
+                    field=models.CharField(blank=True, help_text='Responsible position/title (e.g. "Head of Land Acquisition"), independent of the owning department.', max_length=255),
+                ),
+            ],
         ),
     ]
