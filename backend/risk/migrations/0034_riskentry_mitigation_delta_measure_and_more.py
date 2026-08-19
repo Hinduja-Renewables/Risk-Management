@@ -14,39 +14,33 @@ def _existing_columns(schema_editor, table_name):
 
 
 def add_fields_forwards(apps, schema_editor):
-    columns = _existing_columns(schema_editor, 'risk_riskentry')
-    RiskEntry = apps.get_model('risk', 'RiskEntry')
-
-    fields_to_add = [
-        ('mitigation_delta_measure', RiskEntry._meta.get_field('mitigation_delta_measure')),
-        ('mitigation_linked_to_bplan', RiskEntry._meta.get_field('mitigation_linked_to_bplan')),
-        ('mitigation_target', RiskEntry._meta.get_field('mitigation_target')),
-        ('mitigation_threshold', RiskEntry._meta.get_field('mitigation_threshold')),
-        ('mitigation_timeline', RiskEntry._meta.get_field('mitigation_timeline')),
-        ('owner_position', RiskEntry._meta.get_field('owner_position')),
-    ]
-
-    for field_name, field in fields_to_add:
-        if field_name not in columns:
-            schema_editor.add_field(RiskEntry, field)
+    if schema_editor.connection.vendor == 'sqlite':
+        with schema_editor.connection.cursor() as cursor:
+            cursor.execute("PRAGMA table_info(risk_riskentry)")
+            cols = {row[1] for row in cursor.fetchall()}
+            if 'mitigation_delta_measure' not in cols:
+                cursor.execute("ALTER TABLE risk_riskentry ADD COLUMN mitigation_delta_measure decimal")
+            if 'mitigation_linked_to_bplan' not in cols:
+                cursor.execute("ALTER TABLE risk_riskentry ADD COLUMN mitigation_linked_to_bplan bool DEFAULT 0 NOT NULL")
+            if 'mitigation_target' not in cols:
+                cursor.execute("ALTER TABLE risk_riskentry ADD COLUMN mitigation_target decimal")
+            if 'mitigation_threshold' not in cols:
+                cursor.execute("ALTER TABLE risk_riskentry ADD COLUMN mitigation_threshold decimal")
+            if 'mitigation_timeline' not in cols:
+                cursor.execute("ALTER TABLE risk_riskentry ADD COLUMN mitigation_timeline date")
+            if 'owner_position' not in cols:
+                cursor.execute("ALTER TABLE risk_riskentry ADD COLUMN owner_position varchar(255) DEFAULT '' NOT NULL")
+    else:
+        schema_editor.execute("ALTER TABLE risk_riskentry ADD COLUMN IF NOT EXISTS mitigation_delta_measure numeric(6, 2) NULL;")
+        schema_editor.execute("ALTER TABLE risk_riskentry ADD COLUMN IF NOT EXISTS mitigation_linked_to_bplan boolean NOT NULL DEFAULT FALSE;")
+        schema_editor.execute("ALTER TABLE risk_riskentry ADD COLUMN IF NOT EXISTS mitigation_target numeric(10, 2) NULL;")
+        schema_editor.execute("ALTER TABLE risk_riskentry ADD COLUMN IF NOT EXISTS mitigation_threshold numeric(10, 2) NULL;")
+        schema_editor.execute("ALTER TABLE risk_riskentry ADD COLUMN IF NOT EXISTS mitigation_timeline date NULL;")
+        schema_editor.execute("ALTER TABLE risk_riskentry ADD COLUMN IF NOT EXISTS owner_position varchar(255) NOT NULL DEFAULT '';")
 
 
 def add_fields_backwards(apps, schema_editor):
-    columns = _existing_columns(schema_editor, 'risk_riskentry')
-    RiskEntry = apps.get_model('risk', 'RiskEntry')
-
-    fields_to_remove = [
-        'mitigation_delta_measure',
-        'mitigation_linked_to_bplan',
-        'mitigation_target',
-        'mitigation_threshold',
-        'mitigation_timeline',
-        'owner_position',
-    ]
-
-    for field_name in fields_to_remove:
-        if field_name in columns:
-            schema_editor.remove_field(RiskEntry, RiskEntry._meta.get_field(field_name))
+    pass
 
 
 class Migration(migrations.Migration):
