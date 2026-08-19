@@ -106,28 +106,30 @@ const RiskHeatmap = ({ risks }) => {
 
     const getColor = (l, i) => {
         const score = (l + 1) * (i + 1);
-        if (score >= 20) return 'bg-rose-600 text-white';
-        if (score >= 13) return 'bg-red-500 text-white';
-        if (score >= 7) return 'bg-amber-500 text-slate-900';
-        return 'bg-emerald-500 text-white';
+        if (score >= 20) return 'bg-rose-600 dark:bg-rose-700 text-white';
+        if (score >= 13) return 'bg-red-500 dark:bg-red-600 text-white';
+        if (score >= 7) return 'bg-amber-500 dark:bg-amber-600 text-white';
+        return 'bg-emerald-500 dark:bg-emerald-600 text-white';
     };
 
 
     return (
         <div className="flex flex-col items-center p-6">
-            <div className="text-[11px] font-bold text-slate-400 mb-6">Likelihood vs impact heatmap</div>
-            <div className="grid grid-cols-6 gap-2 w-full max-w-lg aspect-square text-[11px]">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-6">
+                Likelihood vs Impact Heatmap
+            </div>
+            <div className="grid grid-cols-6 gap-2.5 w-full max-w-xl aspect-square text-xs">
                 {/* Empty top-left */}
-                <div className="flex items-center justify-center font-bold text-slate-400 border border-transparent">L \ I</div>
+                <div className="flex items-center justify-center font-bold text-slate-400 dark:text-slate-500">L \ I</div>
                 {/* Impact Headers */}
                 {[1, 2, 3, 4, 5].map(i => (
-                    <div key={i} className="flex items-center justify-center font-bold text-slate-500 border border-transparent">I-{i}</div>
+                    <div key={i} className="flex items-center justify-center font-bold text-slate-600 dark:text-slate-300">I-{i}</div>
                 ))}
                 {/* Rows for Likelihood (5 down to 1) */}
-                {[5, 4, 3, 2, 1].map((l, lIdx) => (
+                {[5, 4, 3, 2, 1].map((l) => (
                     <React.Fragment key={l}>
-                        <div className="flex items-center justify-center font-bold text-slate-500">L-{l}</div>
-                        {[1, 2, 3, 4, 5].map((i, iIdx) => {
+                        <div className="flex items-center justify-center font-bold text-slate-600 dark:text-slate-300">L-{l}</div>
+                        {[1, 2, 3, 4, 5].map((i) => {
                             const cellRisks = grid[l-1][i-1];
                             const count = cellRisks.length;
                             
@@ -143,43 +145,56 @@ const RiskHeatmap = ({ risks }) => {
                                 <div 
                                     key={i} 
                                     className={clsx(
-                                        "aspect-square flex flex-col items-center justify-center font-black rounded-sm transition-all shadow-sm border border-slate-100 dark:border-slate-800 relative group cursor-help",
-                                        count > 0 ? getColor(l-1, i-1) : 'bg-slate-50 dark:bg-slate-800 text-slate-300 dark:text-slate-600 opacity-40'
+                                        "aspect-square flex flex-col items-center justify-center font-black rounded-lg transition-all border relative group cursor-help p-1.5",
+                                        count > 0 
+                                            ? clsx(getColor(l-1, i-1), "border-white/20 shadow-md scale-[1.02]") 
+                                            : 'bg-slate-50 dark:bg-slate-800/80 text-slate-400 dark:text-slate-400 border-slate-200 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-slate-800'
                                     )}
                                 >
-                                    <span className="text-xl">{count}</span>
+                                    <span className={clsx("text-2xl font-black leading-none", count === 0 && "text-slate-400 dark:text-slate-400")}>
+                                        {count}
+                                    </span>
                                     {count > 0 ? (
-                                        <div className="flex flex-col items-center leading-none mt-1">
-                                            <span className="text-[9px] opacity-90">{avgScore} Score</span>
-                                            <span className="text-[6px] opacity-70 mt-0.5">W: {avgWeight}</span>
+                                        <div className="flex flex-col items-center leading-tight mt-1 text-center">
+                                            <span className="text-[10px] font-extrabold text-white drop-shadow-xs">
+                                                {avgScore} Score
+                                            </span>
+                                            <span className="text-[9px] font-bold text-white/95 mt-0.5">
+                                                WC: {avgWeight}
+                                            </span>
                                         </div>
                                     ) : (
-                                        <span className="text-[7px] opacity-80 mt-0.5">Score {l * i}</span>
+                                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-400 mt-1">
+                                            Score {l * i}
+                                        </span>
                                     )}
 
                                     {/* Tooltip */}
                                     {count > 0 && (
                                         <div className={clsx(
-                                            "absolute z-[100] left-1/2 -translate-x-1/2 hidden group-hover:block w-64 animate-fade-in",
-                                            l >= 4 ? "top-full mt-0 pt-2" : "bottom-full mb-0 pb-2"
+                                            "absolute z-[100] left-1/2 -translate-x-1/2 hidden group-hover:block w-72 animate-fade-in",
+                                            l >= 4 ? "top-full mt-1 pt-1" : "bottom-full mb-1 pb-1"
                                         )}>
-                                            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-lg p-3 text-left pointer-events-auto">
-                                                <div className="flex justify-between items-center mb-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-                                                    <span className="font-bold text-slate-400 text-[9px]">{count} risks at L-{l} I-{i}</span>
-                                                    <span className="font-bold text-blue-600 text-[9px]">Base score: {l*i}</span>
+                                            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl p-3.5 text-left pointer-events-auto">
+                                                <div className="flex justify-between items-center mb-2.5 border-b border-slate-100 dark:border-slate-800 pb-2">
+                                                    <span className="font-bold text-slate-600 dark:text-slate-300 text-xs">{count} {count === 1 ? 'risk' : 'risks'} at L-{l} I-{i}</span>
+                                                    <span className="font-extrabold text-blue-600 dark:text-blue-400 text-xs bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-100 dark:border-blue-800/40">Base: {l*i}</span>
                                                 </div>
-                                                <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200">
-                                                    {cellRisks.map((risk, idx) => (
-                                                        <div key={idx} className="flex flex-col gap-0.5 border-l-2 border-blue-500 pl-2">
-                                                            <div className="text-[11px] font-black text-slate-900 dark:text-white leading-tight" title={risk.sub_risk_details.name}>
-                                                                {risk.sub_risk_details.name}
+                                                <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+                                                    {cellRisks.map((risk, idx) => {
+                                                        const riskName = (typeof risk.sub_risk_details === 'object' ? risk.sub_risk_details?.name : risk.sub_risk_details) || risk.sub_risk_name || risk.risk_title || 'Risk Entry';
+                                                        return (
+                                                            <div key={idx} className="flex flex-col gap-1 border-l-2 border-blue-500 pl-2.5">
+                                                                <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight" title={riskName}>
+                                                                    {riskName}
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-xs font-black text-blue-600 dark:text-blue-400">{Number(risk.risk_score).toFixed(1)}</span>
+                                                                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Weightage {Number(risk.weightage).toFixed(2)}</span>
+                                                                </div>
                                                             </div>
-                                                            <div className="flex items-baseline gap-2">
-                                                                <span className="text-[12px] font-black text-blue-600">{Number(risk.risk_score).toFixed(1)}</span>
-                                                                <span className="text-[10px] font-bold text-slate-400">Weightage {Number(risk.weightage).toFixed(2)}</span>
-                                                            </div>
-                                                        </div>
-                                                    ))}
+                                                        );
+                                                    })}
                                                 </div>
                                                 {/* Arrow */}
                                                 <div className={clsx(
@@ -197,13 +212,12 @@ const RiskHeatmap = ({ risks }) => {
                     </React.Fragment>
                 ))}
             </div>
-            <div className="flex gap-4 mt-6 text-[10px] font-bold">
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-emerald-500 rounded-sm"></div> Low (&lt; 2.0)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-amber-400 rounded-sm"></div> Medium (2.0 - 2.7)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-orange-500 rounded-sm"></div> High (2.8 - 3.4)</div>
-                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-rose-600 rounded-sm"></div> Critical (&gt;= 3.5)</div>
+            <div className="flex flex-wrap items-center justify-center gap-4 mt-6 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <div className="flex items-center gap-1.5"><div className="w-3.5 h-3.5 bg-emerald-500 rounded-sm shadow-xs"></div> Low (&lt; 2.0)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3.5 h-3.5 bg-amber-400 rounded-sm shadow-xs"></div> Medium (2.0 - 2.7)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3.5 h-3.5 bg-orange-500 rounded-sm shadow-xs"></div> High (2.8 - 3.4)</div>
+                <div className="flex items-center gap-1.5"><div className="w-3.5 h-3.5 bg-rose-600 rounded-sm shadow-xs"></div> Critical (&gt;= 3.5)</div>
             </div>
-
         </div>
     );
 };
@@ -1533,9 +1547,9 @@ const ProjectRiskSheet = () => {
                 <SectionCard 
                     noPadding={true}
                     title={
-                        <span className="flex items-center gap-2">
-                            Risk Matrix Data
-                            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 leading-none">
+                        <span className="flex items-center gap-2.5">
+                            <span className="text-base font-bold text-slate-900 dark:text-white">Risk Matrix Data</span>
+                            <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-xs leading-none">
                                 {risks.length} {risks.length === 1 ? 'risk' : 'risks'}
                             </span>
                         </span>
@@ -1659,11 +1673,18 @@ const ProjectRiskSheet = () => {
                 return (
                     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
                         <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
-                            <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                                <div>
-                                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}</h2>
-                                </div>
-                                <button onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-sm transition shadow-sm text-slate-500 dark:text-slate-400"><X size={18} /></button>
+                            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50 min-h-[58px]">
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight my-0">
+                                    {editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}
+                                </h2>
+                                <button 
+                                    type="button"
+                                    onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} 
+                                    className="p-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-700/80 rounded-md transition text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center"
+                                    aria-label="Close modal"
+                                >
+                                    <X size={18} />
+                                </button>
                             </div>
                             <form onSubmit={editingRisk ? handleRiskSave : handleAddRisk} className="flex flex-col flex-1 overflow-hidden">
                                 <div className="px-8 py-6 overflow-y-auto space-y-6 flex-1">
@@ -1860,51 +1881,56 @@ const ProjectRiskSheet = () => {
                                             </div>
 
                                             {!(isDeptLevel && !editingRisk) && (
-                                            <div className="grid grid-cols-[1fr_1fr_1.8fr] gap-x-4 gap-y-1">
-                                                <label className="field-label mb-0">Likelihood (1-5)</label>
-                                                <label className="field-label mb-0">Impact (1-5)</label>
-                                                <label className="field-label mb-0">Weightage</label>
-
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    max="5"
-                                                    disabled={!canEditField('likelihood')}
-                                                    className={clsx(
-                                                        "field-input text-center font-bold",
-                                                        editingRisk?.proposed_metrics?.likelihood !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    value={riskFormData.likelihood}
-                                                    onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
-                                                />
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    max="5"
-                                                    disabled={!canEditField('impact')}
-                                                    className={clsx(
-                                                        "field-input text-center font-bold",
-                                                        editingRisk?.proposed_metrics?.impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    value={riskFormData.impact}
-                                                    onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
-                                                />
-                                                <select 
-                                                    className={clsx(
-                                                        "field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
-                                                        editingRisk?.proposed_metrics?.weightage !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    value={riskFormData.weightage}
-                                                    onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
-                                                    disabled={!canEditWeightageField}
-                                                >
-                                                    <option value="0.75">0.75 (Low)</option>
-                                                    <option value="1">1.0 (Standard)</option>
-                                                    <option value="1.25">1.25 (High)</option>
-                                                </select>
-                                            </div>
-                                        )}
-                                    </div>
+                                                <div className="col-span-1 md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                                    <div>
+                                                        <label className="field-label">Likelihood (1-5)</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            max="5"
+                                                            disabled={!canEditField('likelihood')}
+                                                            className={clsx(
+                                                                "field-input text-center font-bold",
+                                                                editingRisk?.proposed_metrics?.likelihood !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                            )}
+                                                            value={riskFormData.likelihood}
+                                                            onChange={e => setRiskFormData({...riskFormData, likelihood: e.target.value})}
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="field-label">Impact (1-5)</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            max="5"
+                                                            disabled={!canEditField('impact')}
+                                                            className={clsx(
+                                                                "field-input text-center font-bold",
+                                                                editingRisk?.proposed_metrics?.impact !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                            )}
+                                                            value={riskFormData.impact}
+                                                            onChange={e => setRiskFormData({...riskFormData, impact: e.target.value})}
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="field-label">Weightage</label>
+                                                        <select 
+                                                            className={clsx(
+                                                                "field-input font-bold disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                                                                editingRisk?.proposed_metrics?.weightage !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                            )}
+                                                            value={riskFormData.weightage}
+                                                            onChange={e => setRiskFormData({...riskFormData, weightage: e.target.value})}
+                                                            disabled={!canEditWeightageField}
+                                                        >
+                                                            <option value="0.75">0.75 (Low)</option>
+                                                            <option value="1">1.0 (Standard)</option>
+                                                            <option value="1.25">1.25 (High)</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
 
                                     <div className="space-y-4">
                                         <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
