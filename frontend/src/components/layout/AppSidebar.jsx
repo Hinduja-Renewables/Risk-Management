@@ -124,7 +124,6 @@ const AppSidebar = () => {
           "text-[10px] font-bold text-slate-400 dark:text-slate-500 leading-tight",
           collapsed && "text-center"
         )}>
-          {collapsed ? "HR ©" : "All rights reserved © Hinduja Renewables"}
         </p>
       </div>
     </aside>

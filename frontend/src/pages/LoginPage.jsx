@@ -180,7 +180,7 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-white font-sans transition-colors duration-500">
+    <div className="flex min-h-screen h-full w-full overflow-hidden bg-white font-sans transition-colors duration-500">
       {/* Left Branding Section */}
       <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-16 text-white overflow-hidden bg-[#003465]">
         {/* Abstract Background Effect */}

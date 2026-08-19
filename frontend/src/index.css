@@ -83,14 +83,8 @@
 }
 
 @layer base {
-  html, body {
-    min-height: 100%;
-  }
-
-  #root {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
+  html, body, #root {
+    height: 100%;
   }
 
   html {
