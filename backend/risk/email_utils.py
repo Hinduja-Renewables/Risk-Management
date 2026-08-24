@@ -13,7 +13,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.html import strip_tags
+from django.utils.html import strip_tags, escape
 import logging
 
 from .models import InAppNotification, RiskChangeRequest
@@ -490,12 +490,12 @@ def send_daily_digest_for_user(user, role_type):
         for k, v in payload.items():
             if k in skip_keys or v is None or v == '':
                 continue
-            name = k.replace('_', ' ').title()
+            name = escape(k.replace('_', ' ').title())
             old_val = (old_payload or {}).get(k)
             if old_val is not None and str(old_val) != str(v):
-                changes.append(f"<strong>{name}</strong>: {old_val} → <b>{v}</b>")
+                changes.append(f"<strong>{name}</strong>: {escape(old_val)} → <b>{escape(v)}</b>")
             else:
-                changes.append(f"<strong>{name}</strong>: {v}")
+                changes.append(f"<strong>{name}</strong>: {escape(v)}")
         return '<br>'.join(changes) if changes else 'Standard updates'
 
     def _format_request(req):

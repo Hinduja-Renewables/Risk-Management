@@ -1,5 +1,5 @@
 from pathlib import Path
-from decouple import config
+from decouple import config, UndefinedValueError
 import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -8,11 +8,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-key')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# The insecure fallback only covers local dev (DEBUG=True); a real deployment
+# must set DJANGO_SECRET_KEY or fail to start rather than sign JWTs/sessions
+# with a key anyone can read in source control.
+if DEBUG:
+    SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-key')
+else:
+    try:
+        SECRET_KEY = config('DJANGO_SECRET_KEY')
+    except UndefinedValueError:
+        raise UndefinedValueError(
+            "DJANGO_SECRET_KEY must be set in the environment when DEBUG=False."
+        )
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
 
@@ -280,6 +291,12 @@ CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SAMESITE = 'Strict'
 SESSION_COOKIE_SAMESITE = 'Strict'
+
+# nginx is the only thing that can reach this app (backend has no published
+# port) and it always sets this header, so it's a trustworthy signal. Without
+# it, request.is_secure() is always False behind the proxy, which silently
+# drops the Secure flag on the JWT cookies set in views._set_auth_cookies.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # HSTS (native SecurityMiddleware emits the header from these settings)
 SECURE_HSTS_SECONDS = 31536000
