@@ -2218,12 +2218,29 @@ const ProjectRiskSheet = () => {
                                 </button>
                             </div>
                         </div>
-                        <div className="flex-1 bg-slate-100 p-2">
-                            <iframe 
-                                src={`${viewerUrl}#toolbar=1&navpanes=0&scrollbar=1`}
-                                className="w-full h-full rounded border border-slate-200 bg-white"
-                                title="PDF Viewer"
-                            />
+                        <div className="flex-1 bg-slate-100 p-2 flex items-center justify-center overflow-auto">
+                            {(() => {
+                                const ext = viewerUrl.split('.').pop()?.toLowerCase().split('?')[0];
+                                if (ext === 'pdf') {
+                                    return (
+                                        <iframe
+                                            src={`${viewerUrl}#toolbar=1&navpanes=0&scrollbar=1`}
+                                            className="w-full h-full rounded border border-slate-200 bg-white"
+                                            title="PDF Viewer"
+                                        />
+                                    );
+                                }
+                                if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+                                    return <img src={viewerUrl} alt="Attachment preview" className="max-w-full max-h-full rounded border border-slate-200 bg-white object-contain" />;
+                                }
+                                return (
+                                    <div className="text-center text-slate-500 dark:text-slate-400 p-8">
+                                        <FileText size={32} className="mx-auto mb-3 opacity-40" />
+                                        <p className="font-semibold">Preview isn't available for this file type.</p>
+                                        <p className="text-sm mt-1">Use Download above to open it.</p>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     </div>
                 </div>

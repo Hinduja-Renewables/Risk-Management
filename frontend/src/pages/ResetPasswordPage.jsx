@@ -1,7 +1,7 @@
 import { KeyRound, ArrowLeft, CheckCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { resetPassword } from '../services/authService';
+import { resetPassword, validateResetToken } from '../services/authService';
 
 const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
@@ -14,6 +14,12 @@ const ResetPasswordPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [tokenValid, setTokenValid] = useState(token && uid ? null : false);
+
+  useEffect(() => {
+    if (!token || !uid) return;
+    validateResetToken(uid, token).then(setTokenValid);
+  }, [token, uid]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,15 +58,25 @@ const ResetPasswordPage = () => {
     }
   };
 
-  if (!token || !uid) {
+  if (tokenValid === false) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
         <div className="w-full max-w-md rounded-2xl border border-enterprise-line bg-white p-8 shadow-panel text-center">
-          <p className="text-red-600 font-medium">Invalid reset link.</p>
+          <p className="text-red-600 font-medium">
+            {!token || !uid ? 'Invalid reset link.' : 'This password reset link has expired or has already been used.'}
+          </p>
           <Link to="/forgot-password" className="mt-4 inline-block text-brand-600 text-base hover:underline">
             Request a new reset link
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (tokenValid === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
+        <p className="text-enterprise-muted">Checking your reset link...</p>
       </div>
     );
   }

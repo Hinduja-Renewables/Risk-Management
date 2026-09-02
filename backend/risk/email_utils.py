@@ -950,28 +950,38 @@ def notify_project_change(project, action_type="updated"):
     return False
 
 
-def notify_new_user(user, raw_password):
+def notify_new_user(user):
     """
     Triggered when a new user is created in user management.
-    Sends welcome email with credentials (username & password) and app link to the new user.
+    Sends a welcome email with a signed link (the same mechanism as
+    "forgot password") the user must click to set their own first password --
+    the account has no usable password until they do, so this replaces the
+    old approach of emailing a plaintext temp password.
     """
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.http import urlsafe_base64_encode
+    from django.utils.encoding import force_bytes
+
     frontend_url = _get_frontend_url()
     if 'dev-riskregister.hindujarenewables.com' in frontend_url:
         frontend_url = frontend_url.replace('dev-riskregister.hindujarenewables.com', 'riskregister.hindujarenewables.com')
+
+    token = default_token_generator.make_token(user)
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    setup_url = f"{frontend_url}/reset-password?uid={uid}&token={token}"
+
     title = "Welcome to Hinduja Renewables Risk Management Portal"
     message = (
         f"Hello {user.username},\n\n"
         f"You have been added to the Hinduja Renewables Risk Management Portal.\n\n"
-        f"Your login credentials are:\n"
-        f"Username/Email: {user.email or user.username}\n"
-        f"Password: {raw_password}\n\n"
-        f"Please log in and access the portal: {frontend_url}\n"
+        f"Login: {user.email or user.username}\n"
+        f"Set your password here to get started: {setup_url}\n"
     )
     context = {
         'recipient_name': user.username,
         'username': user.username,
         'email': user.email,
-        'password': raw_password,
+        'setup_url': setup_url,
         'portal_url': frontend_url,
     }
     return _create_in_app_and_email(

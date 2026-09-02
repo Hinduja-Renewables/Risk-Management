@@ -145,7 +145,7 @@ const LegalFooterSection = () => {
       {/* Terms of Use Modal */}
       <Modal isOpen={termsOpen} onClose={() => setTermsOpen(false)} title="Terms of Use">
         <div className="space-y-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-          <p className="font-semibold text-slate-800 dark:text-white">Last updated: August 20, 2026</p>
+          <p className="font-semibold text-slate-800 dark:text-white">Last updated: August 18, 2026</p>
 
           <h3 className="font-semibold text-slate-800 dark:text-white">1. Acceptance of Terms</h3>
           <p>

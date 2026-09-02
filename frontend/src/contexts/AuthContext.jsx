@@ -36,13 +36,7 @@ const AuthProvider = ({ children }) => {
     const login = async (username, password) => {
         const res = await axios.post('/api/auth/login/', { username, password });
         const me = await fetchMe();
-        return me;
-    };
-
-    const setInitialPassword = async (identifier, password) => {
-        const res = await axios.post('/api/auth/set-password/', { identifier, password });
-        const me = await fetchMe();
-        return me;
+        return { ...me, is_first_login: Boolean(res.data?.user?.is_first_login) };
     };
 
     const loginWithTokens = useCallback(async () => {
@@ -136,7 +130,6 @@ const AuthProvider = ({ children }) => {
         loading,
         isAuthenticated: !!user,
         login,
-        setInitialPassword,
         loginWithTokens,
         logout,
 

@@ -67,10 +67,13 @@ class UserManagementNotificationTest(TestCase):
         email = mail.outbox[0]
         self.assertEqual(email.to, ['new_guy@hindujarenewables.com'])
         self.assertIn('Welcome to Hinduja Renewables', email.subject)
-        
-        # Retrieve the user and verify they have a usable password set (temporary password)
+        self.assertIn('/reset-password?uid=', email.body)
+
+        # A new user has no usable password until they set their own via the
+        # signed link in the welcome email -- prevents anyone who guesses/knows
+        # a plaintext temp password from logging in as them first.
         user = User.objects.get(username='new_guy')
-        self.assertTrue(user.has_usable_password())
+        self.assertFalse(user.has_usable_password())
 
     def test_user_edit_notification(self):
         """Test in-app notification is created and consolidated into daily digest when user is updated."""

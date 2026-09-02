@@ -326,6 +326,13 @@ class LoginSerializer(TokenObtainPairSerializer):
             raise drf_serializers.ValidationError({'error': 'Incorrect password.'})
         user = authenticated_user
 
+        # last_login is never set by this JWT flow otherwise (no django login()
+        # signal fires), so it doubles as a free "has this user ever signed in
+        # before" check -- used by the frontend to say "Welcome" vs "Welcome back".
+        is_first_login = user.last_login is None
+        user.last_login = timezone.now()
+        user.save(update_fields=['last_login'])
+
         refresh = RefreshToken.for_user(user)
         return {
             'refresh': str(refresh),
@@ -337,6 +344,7 @@ class LoginSerializer(TokenObtainPairSerializer):
                 'first_name': user.first_name,
                 'last_name': user.last_name,
                 'is_superuser': user.is_superuser,
+                'is_first_login': is_first_login,
             }
         }
 
@@ -1627,6 +1635,11 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         return Response({'status': 'read', 'count': count})
 
     @action(detail=False, methods=['post'])
+    def mark_all_read(self, request):
+        count = self.get_queryset().filter(is_read=False).update(is_read=True)
+        return Response({'status': 'read', 'count': count})
+
+    @action(detail=False, methods=['post'])
     def email_me_summary(self, request):
         """On-demand version of the scheduled daily/weekly digest: sends the
         requesting user their own summary of undone work right now."""
@@ -1995,34 +2008,25 @@ class UserProfileViewSet(viewsets.ModelViewSet):
     def send_welcome_email(self, request, pk=None):
         profile = self.get_object()
         user = profile.user
-        
-        import secrets
-        import string
-        alphabet = string.ascii_letters + string.digits
-        temp_password = "".join(secrets.choice(alphabet) for _ in range(12))
 
-        user.set_password(temp_password)
-        user.save()
-
-        # notify_new_user/send_auto_email swallow SMTP errors internally and
-        # return False rather than raising -- catching Exception here alone
-        # never actually caught a real send failure, so this used to report
-        # "Welcome email sent" even when it silently wasn't. Check the boolean.
+        # Resending just issues a fresh signed setup/reset link -- same
+        # mechanism as "forgot password" -- rather than resetting the account
+        # to a new temp password.
         try:
             from risk.email_utils import notify_new_user
-            sent = notify_new_user(user, temp_password)
+            sent = notify_new_user(user)
         except Exception as mail_err:
             sent = False
             logger.error(f"Failed to send welcome email to {user.username}: {mail_err}")
 
         if not sent:
             return Response(
-                {'error': f"The password was reset, but the welcome email could not be sent to {user.email or 'this user'}. Try again, or share the new credentials with them directly."},
+                {'error': f"The welcome email could not be sent to {user.email or 'this user'}. Try again, or share portal access with them directly."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
         create_audit_log(request.user, "SEND_WELCOME_EMAIL", "User", f"Manually triggered welcome email for user {user.username}", request)
-        return Response({'message': f'Welcome email sent to {user.email or user.username} with a new temporary password.'}, status=status.HTTP_200_OK)
+        return Response({'message': f'Welcome email sent to {user.email or user.username}.'}, status=status.HTTP_200_OK)
 
 
 class AzureLoginView(views.APIView):
@@ -2188,44 +2192,6 @@ class CheckUserView(views.APIView):
             "exists": True,
             "has_password": user.has_usable_password()
         }, status=status.HTTP_200_OK)
-
-class SetInitialPasswordView(views.APIView):
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        identifier = request.data.get('identifier', '').strip()
-        password = request.data.get('password')
-        
-        if not identifier or not password:
-            return Response({"error": "Identifier and password are required"}, status=status.HTTP_400_BAD_REQUEST)
-            
-        from django.db.models import Q
-        user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
-
-        if not user:
-            return Response({"error": "No user found with that username or email."}, status=status.HTTP_404_NOT_FOUND)
-
-        if user.has_usable_password():
-            return Response({"error": "Password already set. Please login."}, status=status.HTTP_400_BAD_REQUEST)
-
-        user.set_password(password)
-        user.save()
-
-        refresh = RefreshToken.for_user(user)
-        access_token = str(refresh.access_token)
-        refresh_token = str(refresh)
-        
-        response = Response({
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email
-            },
-            'message': 'Password set successfully'
-        }, status=status.HTTP_200_OK)
-        
-        _set_auth_cookies(response, request, access_token, refresh_token)
-        return response
 
 class LogoutView(views.APIView):
     permission_classes = [permissions.AllowAny]
@@ -2990,8 +2956,8 @@ class ForgotPasswordView(views.APIView):
         if not email:
             return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
             
-        user = User.objects.filter(email__iexact=email).first()
-        if user:
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+        if user and user.email:
             token = default_token_generator.make_token(user)
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             frontend_url = settings.FRONTEND_URL.rstrip('/')
@@ -3011,7 +2977,7 @@ class ForgotPasswordView(views.APIView):
                     subject,
                     message,
                     settings.DEFAULT_FROM_EMAIL or 'noreply@hindujarenewables.com',
-                    [email],
+                    [user.email],
                     fail_silently=False,
                 )
             except Exception as e:
@@ -3019,6 +2985,24 @@ class ForgotPasswordView(views.APIView):
                 return Response({'detail': f'Failed to send reset email: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({'detail': 'If the email matches an active account, a reset link has been sent.'}, status=status.HTTP_200_OK)
+
+
+class ValidateResetTokenView(views.APIView):
+    """Side-effect-free pre-check so an expired/used link can tell the user
+    immediately instead of only failing after they fill in the form."""
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        uidb64 = request.query_params.get('uid')
+        token = request.query_params.get('token')
+        if not uidb64 or not token:
+            return Response({'valid': False})
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            user = User.objects.get(pk=uid)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response({'valid': False})
+        return Response({'valid': default_token_generator.check_token(user, token)})
 
 
 class ResetPasswordView(views.APIView):

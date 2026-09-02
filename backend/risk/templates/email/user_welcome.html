@@ -45,32 +45,28 @@
                         <td class="body">
                             <p>Dear {{ recipient_name }},</p>
                             
-                            <p><strong>Admin</strong> has invited you to work on the <strong>Risk Management</strong> portal of Hinduja Renewables Energy Pvt Ltd. Your account has been created with the credentials below.</p>
-                            
+                            <p><strong>Admin</strong> has invited you to work on the <strong>Risk Management</strong> portal of Hinduja Renewables Energy Pvt Ltd. Your account has been created for:</p>
+
                             <table class="cred-table" cellpadding="0" cellspacing="0" role="presentation">
                                 <tr>
                                     <td class="cred-label">Login Email</td>
                                     <td class="cred-value"><a href="mailto:{{ email|default:username }}">{{ email|default:username }}</a></td>
                                 </tr>
-                                <tr>
-                                    <td class="cred-label">Temporary Password</td>
-                                    <td class="cred-value" style="font-family: monospace; font-size: 15px;">{{ password }}</td>
-                                </tr>
                             </table>
-                            
+
                             <div class="warning-box">
                                 <p class="warning-text">
-                                    <strong>Important:</strong> For your security, please change this password the first time you sign in. You will be prompted to set a new password before you can start using the application.
+                                    <strong>Important:</strong> Set your own password before you can sign in. The link below is valid for 30 minutes.
                                 </p>
                             </div>
-                            
+
                             <p style="text-align: left; margin: 0 0 8px 0;">
-                                <a href="{{ portal_url }}" class="cta-button">Sign In to the Portal</a>
+                                <a href="{{ setup_url }}" class="cta-button">Set Your Password</a>
                             </p>
-                            
+
                             <p class="link-text">
                                 Or paste this link into your browser:<br>
-                                <a href="{{ portal_url }}">{{ portal_url }}</a>
+                                <a href="{{ setup_url }}">{{ setup_url }}</a>
                             </p>
                             
                             <div class="signature">

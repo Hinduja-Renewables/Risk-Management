@@ -176,10 +176,10 @@ const UserManagementPage = () => {
     };
 
     const handleSendWelcomeEmail = async (profile) => {
-        if (window.confirm(`Are you sure you want to send the welcome email to ${profile.user?.username || 'this user'}? This will reset their temporary password.`)) {
+        if (window.confirm(`Send a password setup link to ${profile.user?.username || 'this user'}?`)) {
             try {
                 await axios.post(`/api/profiles/${profile.id}/send-welcome-email/`);
-                pushToast({ type: 'success', title: 'Email Sent', message: `Welcome credentials email sent to ${profile.user?.email || 'user'}.` });
+                pushToast({ type: 'success', title: 'Email Sent', message: `Setup link emailed to ${profile.user?.email || 'user'}.` });
             } catch (err) {
                 const errMsg = err.response?.data?.error || 'Failed to trigger welcome email.';
                 pushToast({ type: 'error', title: 'Error', message: errMsg });

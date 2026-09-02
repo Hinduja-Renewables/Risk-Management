@@ -160,13 +160,10 @@ const AppHeader = () => {
   };
 
   const markAllAsRead = async () => {
-    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-    for (const id of unreadIds) {
-      try {
-        await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
-      } catch (e) {}
-    }
+    try {
+      await axios.post('/api/in-app-notifications/mark_all_read/');
+    } catch (e) {}
     fetchNotifications();
   };
 

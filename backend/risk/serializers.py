@@ -180,15 +180,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
                     }
                 )
                 if created:
-                    import secrets
-                    import string
-                    alphabet = string.ascii_letters + string.digits
-                    temp_password = "".join(secrets.choice(alphabet) for _ in range(12))
-                    user.set_password(temp_password)
+                    # No usable password until the user sets their own via the
+                    # emailed, signed setup link -- see notify_new_user.
+                    user.set_unusable_password()
                     user.save()
                     try:
                         from risk.email_utils import notify_new_user
-                        notify_new_user(user, temp_password)
+                        notify_new_user(user)
                     except Exception as mail_err:
                         logger.error(f"Failed to send welcome email: {mail_err}")
             
