@@ -313,9 +313,8 @@ const PortfolioTable = ({ data }) => {
         },
     ];
 
-    // ponytail: app-wide zoom is 80% (index.css); 156.25% local zoom nets 125% of native size for this table only.
     return (
-        <div className="w-full" style={{ height: '450px', zoom: '156.25%' }}>
+        <div className="w-full" style={{ height: '450px' }}>
             <DataTable columns={columns} rows={data} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );

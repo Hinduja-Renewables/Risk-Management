@@ -1189,7 +1189,7 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <span className="text-slate-400 font-bold block">Category</span>
                                                     <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">
-                                                        {approval.risk_entry_details?.sub_risk_details?.category_name
+                                                        {approval.risk_entry_details?.category_name
                                                             || getCategoryNameBySubRisk(approval.payload?.sub_risk || approval.payload?.sub_risk_id)}
                                                     </p>
                                                 </div>
@@ -1207,11 +1207,20 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <span className="text-slate-400 font-bold block">L / I / W</span>
                                                     <p className="font-semibold text-slate-700 dark:text-slate-300">
-                                                        {approval.payload?.likelihood ?? approval.risk_entry_details?.likelihood ?? '-'}
-                                                        {' / '}
-                                                        {approval.payload?.impact ?? approval.risk_entry_details?.impact ?? '-'}
-                                                        {' / '}
-                                                        {approval.payload?.weightage ?? approval.risk_entry_details?.weightage ?? '-'}
+                                                        {['likelihood', 'impact', 'weightage'].map((field, idx) => {
+                                                            const oldVal = approval.risk_entry_details?.[field];
+                                                            const hasProposed = approval.payload && field in approval.payload;
+                                                            const newVal = hasProposed ? approval.payload[field] : oldVal;
+                                                            const changed = approval.request_type === 'UPDATE' && hasProposed && oldVal != null && String(oldVal) !== String(newVal);
+                                                            return (
+                                                                <span key={field}>
+                                                                    {idx > 0 && ' / '}
+                                                                    {changed ? (
+                                                                        <><span className="text-slate-400 line-through">{oldVal}</span> {'→'} {newVal}</>
+                                                                    ) : (newVal ?? '-')}
+                                                                </span>
+                                                            );
+                                                        })}
                                                     </p>
                                                 </div>
                                                 <div>
@@ -1219,7 +1228,12 @@ const ProjectRiskSheet = () => {
                                                     <p className="font-semibold text-slate-700 dark:text-slate-300">
                                                         {(() => {
                                                             const proposedScore = getProposedScore(approval);
-                                                            return proposedScore !== null ? proposedScore.toFixed(1) : (approval.risk_entry_details?.risk_score ?? '-');
+                                                            const oldScore = approval.risk_entry_details?.risk_score;
+                                                            const newDisplay = proposedScore !== null ? proposedScore.toFixed(1) : (oldScore ?? '-');
+                                                            const changed = approval.request_type === 'UPDATE' && oldScore != null && proposedScore !== null && Number(oldScore).toFixed(1) !== newDisplay;
+                                                            return changed ? (
+                                                                <><span className="text-slate-400 line-through">{Number(oldScore).toFixed(1)}</span> {'→'} {newDisplay}</>
+                                                            ) : newDisplay;
                                                         })()}
                                                     </p>
                                                 </div>
