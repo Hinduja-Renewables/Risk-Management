@@ -1,7 +1,16 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator, FileExtensionValidator
 from django.utils import timezone
+
+# pdf, images, docs, sheets, ppts only -- keeps arbitrary file uploads to a project off the server.
+ALLOWED_ATTACHMENT_EXTENSIONS = [
+    'pdf',
+    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp',
+    'doc', 'docx',
+    'xls', 'xlsx', 'csv',
+    'ppt', 'pptx',
+]
 
 class Department(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -356,7 +365,7 @@ class EscalationSetting(models.Model):
 
 class ProjectAttachment(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='attachments')
-    file = models.FileField(upload_to='project_attachments/')
+    file = models.FileField(upload_to='project_attachments/', validators=[FileExtensionValidator(allowed_extensions=ALLOWED_ATTACHMENT_EXTENSIONS)])
     filename = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)

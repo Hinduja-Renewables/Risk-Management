@@ -654,7 +654,7 @@ const ProjectRiskSheet = () => {
             pushToast({ type: 'success', title: 'Uploaded', message: 'File attached successfully.' });
             fetchData(true);
         } catch (err) {
-            pushToast({ type: 'error', title: 'Error', message: 'Failed to upload file.' });
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.file?.[0] || 'Failed to upload file.' });
         } finally {
             setUploading(false);
         }
@@ -1499,7 +1499,13 @@ const ProjectRiskSheet = () => {
                                                 <Plus size={14} />
                                             )}
                                             <span>{uploading ? 'Uploading...' : 'Attach File'}</span>
-                                            <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
+                                            <input
+                                                type="file"
+                                                className="hidden"
+                                                accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx"
+                                                onChange={handleFileUpload}
+                                                disabled={uploading}
+                                            />
                                         </label>
                                     }
                                     className="border border-enterprise-line shadow-sm rounded-md"
