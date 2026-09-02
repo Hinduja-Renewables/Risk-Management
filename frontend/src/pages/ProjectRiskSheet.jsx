@@ -11,6 +11,7 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
 import { loadXlsx } from '../utils/lazyXlsx';
+import { loadDocxPreview } from '../utils/lazyDocxPreview';
 
 const SpreadsheetPreview = ({ url }) => {
     const [html, setHtml] = useState(null);
@@ -54,6 +55,41 @@ const SpreadsheetPreview = ({ url }) => {
             dangerouslySetInnerHTML={{ __html: html }}
         />
     );
+};
+
+const DocxPreview = ({ url }) => {
+    const containerRef = useRef(null);
+    const [error, setError] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        setError(false);
+        (async () => {
+            try {
+                const [{ renderAsync }, res] = await Promise.all([
+                    loadDocxPreview(),
+                    axios.get(url, { responseType: 'blob' }),
+                ]);
+                if (cancelled || !containerRef.current) return;
+                containerRef.current.innerHTML = '';
+                await renderAsync(res.data, containerRef.current, undefined, { ignoreLastRenderedPageBreak: true });
+            } catch (e) {
+                if (!cancelled) setError(true);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [url]);
+
+    if (error) {
+        return (
+            <div className="text-center text-slate-500 dark:text-slate-400 p-8">
+                <FileText size={32} className="mx-auto mb-3 opacity-40" />
+                <p className="font-semibold">Couldn't preview this file.</p>
+                <p className="text-sm mt-1">Use Download above to open it.</p>
+            </div>
+        );
+    }
+    return <div ref={containerRef} className="w-full h-full overflow-auto bg-white rounded" />;
 };
 
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave, footer }) => {
@@ -2280,6 +2316,9 @@ const ProjectRiskSheet = () => {
                                 }
                                 if (['xls', 'xlsx', 'csv'].includes(ext)) {
                                     return <SpreadsheetPreview url={viewerUrl} />;
+                                }
+                                if (ext === 'docx') {
+                                    return <DocxPreview url={viewerUrl} />;
                                 }
                                 return (
                                     <div className="text-center text-slate-500 dark:text-slate-400 p-8">

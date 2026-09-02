@@ -26,6 +26,7 @@ export default defineConfig({
           // Split so the chart library and the on-demand spreadsheet writer
           // don't sit in the critical path with React and the router.
           if (id.includes('xlsx')) return 'xlsx';
+          if (id.includes('docx-preview') || id.includes('jszip')) return 'docx-preview';
           if (id.includes('recharts') || id.includes('d3-') || id.includes('victory')) return 'charts';
           return 'vendor';
         }
