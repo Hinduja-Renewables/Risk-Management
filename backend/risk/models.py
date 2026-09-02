@@ -157,6 +157,10 @@ class RiskEntry(models.Model):
     mitigation_delta_measure = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     mitigation_linked_to_bplan = models.BooleanField(default=False)
     owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
+    owner_role = models.ForeignKey(
+        Role, on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_risk_entries',
+        help_text='Alternative to owner (Department) -- a risk is owned by either a department or a role, not both.'
+    )
     owner_position = models.CharField(max_length=255, blank=True, help_text='Responsible position/title (e.g. "Head of Land Acquisition"), independent of the owning department.')
     cross_function_departments = models.ManyToManyField(Department, blank=True, related_name='cross_function_risks')
     owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')

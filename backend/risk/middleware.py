@@ -15,7 +15,14 @@ class SecurityHeadersMiddleware:
             "img-src 'self' data:; "
             # Same-origin XHR and the /ws/live/ websocket.
             "connect-src 'self'; "
-            "frame-ancestors 'none';"
+            # 'self' (not 'none') so the project-attachment PDF viewer can iframe a
+            # same-origin file -- 'none' applied to every response including the
+            # PDF's own, which blocked the iframe outright regardless of what
+            # X_FRAME_OPTIONS said (that middleware is disabled anyway). Still
+            # blocks any other site from framing this app -- only same-origin
+            # framing is allowed, not a blanket allow. Note: if USE_S3 serves
+            # attachments from a different origin, this alone won't unblock those.
+            "frame-ancestors 'self';"
         )
         response['Permissions-Policy'] = "camera=(), microphone=(), geolocation=(), payment=()"
         response['Server'] = "Web Server"

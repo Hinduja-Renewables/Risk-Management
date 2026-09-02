@@ -704,6 +704,41 @@ const CategoryIntensityTable = ({ data }) => {
     );
 };
 
+const CategoryStageExposureTable = ({ data, stage }) => {
+    const rows = (data || []).filter((r) => r.stage === stage);
+    if (rows.length === 0) return <p className="p-4 text-slate-400 text-sm">No categories have a High+ risk across any {stage} project.</p>;
+
+    const columns = [
+        { key: 'category', label: 'Taxonomy Category', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        {
+            key: 'high_risk_projects',
+            label: 'High+ Risk Projects',
+            render: (val, row) => <span className="font-bold text-slate-800 dark:text-slate-200">{val} of {row.total_projects}</span>,
+        },
+        {
+            key: 'pct',
+            label: 'Exposure',
+            render: (val) => (
+                <div className="flex items-center gap-2 min-w-[120px]">
+                    <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                            className={clsx("h-full rounded-full", val >= 50 ? "bg-rose-500" : val >= 25 ? "bg-orange-500" : "bg-amber-400")}
+                            style={{ width: `${Math.min(100, val)}%` }}
+                        />
+                    </div>
+                    <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 w-10 text-right">{val}%</span>
+                </div>
+            ),
+        },
+    ];
+
+    return (
+        <div className="w-full" style={{ height: '400px' }}>
+            <DataTable columns={columns} rows={rows} rowKey="category" defaultSort={{ key: 'pct', direction: 'desc' }} />
+        </div>
+    );
+};
+
 const DeptHistoricalChart = ({ data }) => {
     if (!data || data.length === 0) return null;
 
@@ -1440,6 +1475,7 @@ const RiskDashboard = () => {
 
     const [portfolioView, setPortfolioView] = useState('table');
     const [categoryView, setCategoryView] = useState('table');
+    const [exposureStage, setExposureStage] = useState('Under Construction');
     const [deptView, setDeptView] = useState('table');
     const [agingView, setAgingView] = useState('table');
     const [deltaView, setDeltaView] = useState('table');
@@ -1769,6 +1805,49 @@ const RiskDashboard = () => {
                     ) : (
                         <CategoryIntensityTable data={data.category_intensity} />
                     )}
+                </SectionCard>
+
+                {/* Category exposure by project stage, e.g. "3 of 10 Under Construction
+                    projects have a High+ risk in this category" */}
+                <SectionCard
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[500px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Exposure by Stage</h3>
+                            <p className="text-xs text-slate-400 font-medium mt-0.5">Projects with a High or Critical risk in each category, out of all projects at that stage</p>
+                        </div>
+                    }
+                    rightNode={
+                        <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+                                {['Pipeline', 'Under Construction', 'Operational'].map((stage) => (
+                                    <button
+                                        key={stage}
+                                        onClick={() => setExposureStage(stage)}
+                                        className={clsx(
+                                            "px-2.5 py-1 rounded-sm text-[11px] font-bold transition-all",
+                                            exposureStage === stage ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400'
+                                        )}
+                                    >
+                                        {stage}
+                                    </button>
+                                ))}
+                            </div>
+                            <DownloadButton title="Download Category Exposure (Excel)" onClick={() => downloadExcel(
+                                (data.category_stage_exposure || []).filter((r) => r.stage === exposureStage).map(c => ({
+                                    'Taxonomy Category': c.category,
+                                    'Stage': c.stage,
+                                    'High+ Risk Projects': c.high_risk_projects,
+                                    'Total Projects': c.total_projects,
+                                    'Exposure %': c.pct
+                                })),
+                                `Category_Exposure_${exposureStage.replace(' ', '_')}`,
+                                { sheetName: 'Category Exposure', headerColor: '3b82f6' }
+                            )} />
+                        </div>
+                    }
+                >
+                    <CategoryStageExposureTable data={data.category_stage_exposure} stage={exposureStage} />
                 </SectionCard>
 
                 {/* Department Level Risks Curve */}

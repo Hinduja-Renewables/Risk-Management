@@ -27,6 +27,11 @@ else:
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
 
+# The forgot-password email tells recipients the reset link is valid for 30
+# minutes; without this setting Django defaults to 3 days, so the email was
+# lying to users about how urgent/short-lived the link actually was.
+PASSWORD_RESET_TIMEOUT = 1800  # seconds = 30 minutes
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -45,6 +50,10 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_filters',
     'rest_framework_simplejwt',
+    # Makes BLACKLIST_AFTER_ROTATION (below) and LogoutView's explicit blacklist()
+    # call actually do something -- without this app installed both were no-ops
+    # and a still-unexpired token kept authenticating after "logout".
+    'rest_framework_simplejwt.token_blacklist',
     'django_crontab',
     'axes',
     
@@ -285,7 +294,11 @@ else:
         },
     }
 
-# Allow iframes for PDF viewing
+# Allow iframes for PDF viewing.
+# Note: django.middleware.clickjacking.XFrameOptionsMiddleware is disabled (see
+# MIDDLEWARE above), so this setting currently has no effect either way -- the
+# actual framing control is SecurityHeadersMiddleware's CSP frame-ancestors
+# directive (risk/middleware.py), which was fixed this session to allow 'self'.
 X_FRAME_OPTIONS = 'ALLOWALL'
 
 # Hardened Cookie and Session Security Settings for VAPT

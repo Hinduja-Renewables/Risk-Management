@@ -3,7 +3,7 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 from django.contrib.auth.models import User
 from django.utils import timezone
-from risk.models import Department, Role, Project, UserProfile, RiskCategory, SubRisk, RiskEntry
+from risk.models import Department, Role, Project, UserProfile, RiskCategory, SubRisk, RiskEntry, RiskChangeRequest
 from risk.views import notify_overdue_assessments
 from unittest.mock import patch, MagicMock
 
@@ -83,6 +83,26 @@ class RiskAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['portfolio_summary']), 1)
         self.assertEqual(response.data['portfolio_summary'][0]['avg_score'], 5.0)
+
+    def test_dashboard_project_trend_matches_risk_trend(self):
+        # Regression: the dashboard's per-project trend arrow used to come from
+        # an independent month-over-month RiskSnapshot comparison, disconnected
+        # from each risk's own real-time `trend` field -- a risk could show
+        # "Increasing" on its own card while the dashboard still said "stable"
+        # for that project. It should now be derived from the same risks.
+        risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk,
+            likelihood=3, impact=3, weightage=1.0, description="H",
+        )  # score 1.8, likelihood <= 2's gt filter means it won't count -- bump likelihood
+        risk.likelihood = 5
+        risk.impact = 5
+        risk.save()  # score jumps -> trend='up' on the risk itself
+        self.assertEqual(risk.trend, 'up')
+
+        self.client.force_authenticate(user=self.admin_user)
+        response = self.client.get('/api/dashboard/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['portfolio_summary'][0]['trend'], 'up')
 
     @patch('risk.views.acquire_token_by_auth_code')
     @patch('requests.get')
@@ -271,4 +291,174 @@ class AssessmentAcknowledgeTest(APITestCase):
         self.assertFalse(
             InAppNotification.objects.filter(title='Assessment overdue').exists()
         )
+
+
+class ChangeRequestApprovalTest(APITestCase):
+    """Regression tests for RiskChangeRequestViewSet.approve() crashing on a
+    stale/deleted FK referenced by the payload, instead of failing cleanly."""
+
+    def setUp(self):
+        self.dept = Department.objects.create(name="ApprovalDept")
+        self.admin = User.objects.create_user(username="cr_admin", password="password", is_superuser=True)
+        self.requester = User.objects.create_user(username="cr_requester", password="password")
+
+        self.project = Project.objects.create(name="P1", code="CRP1", stage="Pipeline")
+        self.category = RiskCategory.objects.create(name="C1")
+        self.sub_risk = SubRisk.objects.create(category=self.category, name="S1")
+
+    def test_approve_create_with_deleted_sub_risk_returns_clean_400(self):
+        sub_risk_id = self.sub_risk.id
+        change = RiskChangeRequest.objects.create(
+            project=self.project, risk_entry=None, requested_by=self.requester,
+            request_type='CREATE', status='PENDING',
+            payload={
+                'project': self.project.id, 'sub_risk': sub_risk_id,
+                'likelihood': 3, 'impact': 3, 'weightage': 1.0, 'description': 'x',
+            },
+        )
+        self.sub_risk.delete()  # orphan the payload's reference, filed before this
+
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(f'/api/risk-change-requests/{change.id}/approve/')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('error', response.data)
+
+        change.refresh_from_db()
+        self.assertEqual(change.status, 'PENDING')  # not silently marked approved
+        self.assertFalse(RiskEntry.objects.filter(project=self.project).exists())  # no half-created risk
+
+    def test_approve_update_with_deleted_proposed_owner_returns_clean_400(self):
+        risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk, owner=self.dept,
+            likelihood=2, impact=2, weightage=1.0, description='R1',
+        )
+        other_dept = Department.objects.create(name="OtherDept")
+        other_dept_id = other_dept.id
+        change = RiskChangeRequest.objects.create(
+            project=self.project, risk_entry=risk, requested_by=self.requester,
+            request_type='UPDATE', status='PENDING',
+            payload={'owner': other_dept_id},
+        )
+        other_dept.delete()  # the proposed new owner no longer exists
+
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(f'/api/risk-change-requests/{change.id}/approve/')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        change.refresh_from_db()
+        self.assertEqual(change.status, 'PENDING')
+        risk.refresh_from_db()
+        self.assertEqual(risk.owner_id, self.dept.id)  # untouched
+
+
+class ChangePasswordTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="pwuser", password="OldPass123")
+
+    def test_change_password_without_old_password_rejected(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post('/api/profiles/change-password/', {'new_password': 'NewPass456'})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('OldPass123'))  # unchanged
+
+    def test_change_password_with_wrong_old_password_rejected(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post('/api/profiles/change-password/', {
+            'old_password': 'WrongPass', 'new_password': 'NewPass456',
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_change_password_success(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post('/api/profiles/change-password/', {
+            'old_password': 'OldPass123', 'new_password': 'NewPass456',
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('NewPass456'))
+
+
+class RiskChangeRequestLockdownTest(APITestCase):
+    """Regression tests: the approve/reject workflow's side effects (RiskEntry
+    mutation, notifications, audit trail) must not be bypassable via a direct
+    REST call on the change-request resource."""
+
+    def setUp(self):
+        self.dept = Department.objects.create(name="LockdownDept")
+        self.admin = User.objects.create_user(username="lockdown_admin", password="password", is_superuser=True)
+        self.project = Project.objects.create(name="LP1", code="LDP1", stage="Pipeline")
+        self.category = RiskCategory.objects.create(name="LC1")
+        self.sub_risk = SubRisk.objects.create(category=self.category, name="LS1")
+        self.risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk, owner=self.dept,
+            likelihood=2, impact=2, weightage=1.0, description='R1',
+        )
+        self.change = RiskChangeRequest.objects.create(
+            project=self.project, risk_entry=self.risk, requested_by=self.admin,
+            request_type='UPDATE', status='PENDING', payload={'justification': 'x'},
+        )
+
+    def test_direct_delete_is_disabled(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.delete(f'/api/risk-change-requests/{self.change.id}/')
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertTrue(RiskChangeRequest.objects.filter(id=self.change.id).exists())
+
+    def test_direct_put_is_disabled(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.put(f'/api/risk-change-requests/{self.change.id}/', {
+            'project': self.project.id, 'request_type': 'UPDATE', 'payload': {},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_patch_cannot_change_status_directly(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(f'/api/risk-change-requests/{self.change.id}/', {'status': 'APPROVED'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)  # status is read_only, silently ignored
+        self.change.refresh_from_db()
+        self.assertEqual(self.change.status, 'PENDING')  # NOT actually approved -- no RiskEntry mutation happened
+
+    def test_patch_payload_still_works_while_pending(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(f'/api/risk-change-requests/{self.change.id}/', {'payload': {'justification': 'updated'}}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.change.refresh_from_db()
+        self.assertEqual(self.change.payload.get('justification'), 'updated')
+
+    def test_patch_rejected_after_already_reviewed(self):
+        self.change.status = 'APPROVED'
+        self.change.save(update_fields=['status'])
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(f'/api/risk-change-requests/{self.change.id}/', {'payload': {'justification': 'sneaky edit'}}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class LoginAxesLockoutTest(APITestCase):
+    """Regression: /api/auth/login/ used to check the password directly
+    (user.check_password()) instead of calling Django's authenticate(), which
+    bypassed django-axes entirely -- failed-login lockout never engaged."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="axes_target", password="CorrectPass123")
+
+    def tearDown(self):
+        from axes.models import AccessAttempt
+        AccessAttempt.objects.all().delete()
+
+    def test_correct_login_still_works(self):
+        response = self.client.post('/api/auth/login/', {'username': 'axes_target', 'password': 'CorrectPass123'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_lockout_engages_after_repeated_failures(self):
+        for _ in range(5):
+            response = self.client.post('/api/auth/login/', {'username': 'axes_target', 'password': 'wrong'})
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 6th attempt, even with the CORRECT password, must still be blocked --
+        # this is the actual regression check: previously axes never saw any of
+        # these attempts, so lockout could never trigger at all.
+        response = self.client.post('/api/auth/login/', {'username': 'axes_target', 'password': 'CorrectPass123'})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 

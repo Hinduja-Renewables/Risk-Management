@@ -309,7 +309,8 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
-    owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    owner_name = serializers.SerializerMethodField()
+    owner_role_name = serializers.ReadOnlyField(source='owner_role.name', default='')
     cross_function_department_names = serializers.SerializerMethodField()
     previous_justification = serializers.SerializerMethodField()
     previous_mitigation = serializers.SerializerMethodField()
@@ -317,6 +318,24 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     proposed_metrics = serializers.SerializerMethodField()
     aging_days = serializers.SerializerMethodField()
     score_delta_pct = serializers.SerializerMethodField()
+
+    def get_owner_name(self, obj):
+        # A risk is owned by either a Department or a Role, not both -- this is
+        # the single display name regardless of which one is actually set.
+        if isinstance(obj, dict):
+            return ''
+        if obj.owner_id:
+            return obj.owner.name
+        if obj.owner_role_id:
+            return f"{obj.owner_role.name} (Role)"
+        return ''
+
+    def validate(self, attrs):
+        owner = attrs.get('owner', getattr(self.instance, 'owner', None))
+        owner_role = attrs.get('owner_role', getattr(self.instance, 'owner_role', None))
+        if owner and owner_role:
+            raise serializers.ValidationError('A risk can be owned by a department or a role, not both -- clear one before setting the other.')
+        return attrs
 
     def get_aging_days(self, obj):
         if isinstance(obj, dict):
@@ -452,7 +471,15 @@ class RiskChangeRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = RiskChangeRequest
         fields = '__all__'
-        read_only_fields = ['status', 'requested_by', 'reviewed_by', 'reviewed_at']
+        # `payload` stays writable -- the approval-review UI edits a pending
+        # request's proposed values before approving it via direct PATCH. Every
+        # other field only changes through the approve/reject actions, which also
+        # apply the real side effects (RiskEntry mutation, notifications, audit
+        # log) that a bare field-level PATCH would silently skip.
+        read_only_fields = [
+            'status', 'requested_by', 'reviewed_by', 'reviewed_at',
+            'project', 'risk_entry', 'request_type', 'old_payload', 'review_comment',
+        ]
 
 class EnterpriseRiskSerializer(serializers.ModelSerializer):
     class Meta:

@@ -145,7 +145,10 @@ def _create_in_app_and_email(user, title, message, project=None, link=None,
         link=link or '',
     )
 
-    # Email
+    # Email. Returns whether the email actually went out -- callers that need to
+    # know (e.g. send-welcome-email, which must not report success when the
+    # recipient never got their new credentials) can check this instead of
+    # assuming it worked.
     if email and user.email:
         html_message = None
         if template_name and context:
@@ -155,12 +158,13 @@ def _create_in_app_and_email(user, title, message, project=None, link=None,
             except Exception as e:
                 logger.error(f"Failed to render email template {template_name}: {e}")
 
-        send_auto_email(
+        return send_auto_email(
             subject=title,
             message=message,
             recipient_list=[user.email],
             html_message=html_message,
         )
+    return True  # nothing to send (email=False or no address on file) -- not a failure
 
 
 # ---------------------------------------------------------------------------
@@ -958,7 +962,7 @@ def notify_new_user(user, raw_password):
         'password': raw_password,
         'portal_url': frontend_url,
     }
-    _create_in_app_and_email(
+    return _create_in_app_and_email(
         user=user,
         title=title,
         message=message,

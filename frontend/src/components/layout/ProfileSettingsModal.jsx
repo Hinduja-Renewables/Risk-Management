@@ -48,6 +48,7 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
     }
     try {
       await axios.post('/api/profiles/change-password/', {
+        old_password: passwords.old,
         new_password: passwords.new
       });
       setPasswordMessage({ type: 'success', text: 'Password updated successfully!' });
@@ -179,6 +180,15 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
 
           {showPasswordForm && (
             <form onSubmit={handlePasswordChange} className="mt-2 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl space-y-2 mx-1">
+              <input
+                type="password"
+                placeholder="Current Password"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                value={passwords.old}
+                onChange={(e) => setPasswords({ ...passwords, old: e.target.value })}
+                autoComplete="current-password"
+                required
+              />
               <input
                 type="password"
                 placeholder="New Password"

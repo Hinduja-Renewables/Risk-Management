@@ -358,6 +358,8 @@ const ProjectRiskSheet = () => {
     const { userId: myUserId } = useRealtime();
     const [categories, setCategories] = useState([]);
     const [departments, setDepartments] = useState([]);
+    const [roles, setRoles] = useState([]);
+    const [ownerFormType, setOwnerFormType] = useState('department');
     const [pendingApprovals, setPendingApprovals] = useState([]);
     const [editingRisk, setEditingRisk] = useState(null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -448,11 +450,12 @@ const ProjectRiskSheet = () => {
                 ? axios.get(`/api/projects/history/?project=${id}&month=${selectedMonth}&latest=true`)
                 : axios.get(`/api/risks/?project=${id}`);
 
-            const [projRes, riskRes, catRes, deptRes, approvalsRes] = await Promise.all([
+            const [projRes, riskRes, catRes, deptRes, roleRes, approvalsRes] = await Promise.all([
                 axios.get(`/api/projects/${id}/`),
                 riskPromise,
                 axios.get('/api/risk-categories/'),
                 axios.get('/api/departments/'),
+                axios.get('/api/roles/'),
                 canViewApprovals() && !selectedMonth // Don't fetch pending approvals for historical view
                     ? axios.get(`/api/risk-change-requests/?project=${id}&status=PENDING`)
                     : Promise.resolve({ data: [] })
@@ -461,6 +464,7 @@ const ProjectRiskSheet = () => {
             setProject(projRes.data);
             setCategories(catRes.data);
             setDepartments(deptRes.data);
+            setRoles(roleRes.data);
             
             const pendingRequests = approvalsRes.data || [];
             const visiblePendingRequests = canSeeSystemApprovals
@@ -675,6 +679,7 @@ const ProjectRiskSheet = () => {
             impact: 1,
             weightage: '1',
             owner: userDeptId ? String(userDeptId) : '',
+            owner_role: null,
             owner_position: '',
             cross_function_departments: [],
             financial_impact: '',
@@ -688,6 +693,7 @@ const ProjectRiskSheet = () => {
             mitigation_delta_measure: '',
             mitigation_linked_to_bplan: false
         });
+        setOwnerFormType('department');
         setShowDetails(true);
         setShowAssessment(true);
         setIsAddModalOpen(true);
@@ -744,6 +750,7 @@ const ProjectRiskSheet = () => {
             existing_control: effectiveExistingControl,
             mitigation_action: effectiveMitigationAction,
             owner: risk.owner,
+            owner_role: risk.owner_role || null,
             owner_position: effectiveOwnerPosition || '',
             cross_function_departments: risk.cross_function_departments || [],
             financial_impact: effectiveFinancialImpact !== null && effectiveFinancialImpact !== undefined ? effectiveFinancialImpact : '',
@@ -754,6 +761,7 @@ const ProjectRiskSheet = () => {
             mitigation_delta_measure: effectiveMitigationDelta !== null && effectiveMitigationDelta !== undefined ? effectiveMitigationDelta : '',
             mitigation_linked_to_bplan: effectiveLinkedToBplan ?? false
         });
+        setOwnerFormType(risk.owner_role ? 'role' : 'department');
         setShowDetails(false);
         setShowAssessment(false);
     };
@@ -1753,30 +1761,72 @@ const ProjectRiskSheet = () => {
 
                                         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                             <div>
-                                                <label className="field-label">Owner / Department</label>
-                                                <select
-                                                    className={clsx(
-                                                        "field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
-                                                        editingRisk?.proposed_metrics?.owner !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
-                                                    )}
-                                                    disabled={!canEditOwnerField}
-                                                    value={riskFormData.owner || ''}
-                                                    onChange={e => {
-                                                        const newOwner = e.target.value;
-                                                        // If the new owner is already in cross-function, remove it from there
-                                                        const existingCross = (riskFormData.cross_function_departments || []).map(String);
-                                                        setRiskFormData({
-                                                            ...riskFormData, 
-                                                            owner: newOwner || null,
-                                                            cross_function_departments: existingCross.filter(id => id !== String(newOwner))
-                                                        });
-                                                    }}
-                                                >
-                                                    <option value="">-- Select Department --</option>
-                                                    {departments.map(d => (
-                                                        <option key={d.id} value={d.id}>{d.name}</option>
-                                                    ))}
-                                                </select>
+                                                <div className="flex items-center justify-between mb-1.5">
+                                                    <label className="field-label !mb-0">Owner</label>
+                                                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+                                                        {['department', 'role'].map((type) => (
+                                                            <button
+                                                                key={type}
+                                                                type="button"
+                                                                disabled={!canEditOwnerField}
+                                                                onClick={() => {
+                                                                    setOwnerFormType(type);
+                                                                    setRiskFormData({
+                                                                        ...riskFormData,
+                                                                        owner: type === 'department' ? riskFormData.owner : null,
+                                                                        owner_role: type === 'role' ? riskFormData.owner_role : null,
+                                                                    });
+                                                                }}
+                                                                className={clsx(
+                                                                    "px-2 py-0.5 rounded-sm text-[10px] font-bold transition-all capitalize disabled:cursor-not-allowed",
+                                                                    ownerFormType === type
+                                                                        ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400'
+                                                                        : 'text-slate-400'
+                                                                )}
+                                                            >
+                                                                {type}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                {ownerFormType === 'role' ? (
+                                                    <select
+                                                        className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                        disabled={!canEditOwnerField}
+                                                        value={riskFormData.owner_role || ''}
+                                                        onChange={e => setRiskFormData({ ...riskFormData, owner_role: e.target.value || null, owner: null })}
+                                                    >
+                                                        <option value="">-- Select Role --</option>
+                                                        {roles.map(r => (
+                                                            <option key={r.id} value={r.id}>{r.name}</option>
+                                                        ))}
+                                                    </select>
+                                                ) : (
+                                                    <select
+                                                        className={clsx(
+                                                            "field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500",
+                                                            editingRisk?.proposed_metrics?.owner !== undefined && "border-amber-300 dark:border-amber-700 focus:border-amber-500 focus:ring-amber-500/10"
+                                                        )}
+                                                        disabled={!canEditOwnerField}
+                                                        value={riskFormData.owner || ''}
+                                                        onChange={e => {
+                                                            const newOwner = e.target.value;
+                                                            // If the new owner is already in cross-function, remove it from there
+                                                            const existingCross = (riskFormData.cross_function_departments || []).map(String);
+                                                            setRiskFormData({
+                                                                ...riskFormData,
+                                                                owner: newOwner || null,
+                                                                owner_role: null,
+                                                                cross_function_departments: existingCross.filter(id => id !== String(newOwner))
+                                                            });
+                                                        }}
+                                                    >
+                                                        <option value="">-- Select Department --</option>
+                                                        {departments.map(d => (
+                                                            <option key={d.id} value={d.id}>{d.name}</option>
+                                                        ))}
+                                                    </select>
+                                                )}
                                             </div>
                                             <div>
                                                 <label className="field-label">Cross Function Dependency</label>
