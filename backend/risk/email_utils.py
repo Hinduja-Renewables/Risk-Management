@@ -963,8 +963,6 @@ def notify_new_user(user):
     from .models import PasswordSetupToken
 
     frontend_url = _get_frontend_url()
-    if 'dev-riskregister.hindujarenewables.com' in frontend_url:
-        frontend_url = frontend_url.replace('dev-riskregister.hindujarenewables.com', 'riskregister.hindujarenewables.com')
 
     setup_token = PasswordSetupToken.issue(user)
     uid = urlsafe_base64_encode(force_bytes(user.pk))

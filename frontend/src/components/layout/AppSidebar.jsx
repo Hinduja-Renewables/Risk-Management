@@ -38,7 +38,7 @@ const AppSidebar = () => {
 
   const collapsed = !isHovered;
 
-  const filteredMenu = useMemo(() => APP_MENU.filter(m => m.module === 'dashboard' || canView(m.module)), [user]);
+  const filteredMenu = useMemo(() => APP_MENU.filter(m => canView(m.module)), [user]);
   const filteredAdminMenu = useMemo(() => ADMIN_MENU.filter(m => canView(m.module)), [user]);
 
   return (

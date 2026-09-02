@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
-import { ROUTES } from "../constants/routes";
+import { ROUTES, APP_MENU } from "../constants/routes";
 import { useAuth } from "../contexts/AuthContext";
 import Skeleton from "../components/common/Skeleton";
 import LoginPage from "../pages/LoginPage";
@@ -33,7 +33,11 @@ const PageFallback = () => (
 );
 
 const AppRouter = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, canView } = useAuth();
+  // Dashboard is no longer unconditionally reachable (it's a real permission
+  // now, like every other module) -- land on the first module this user can
+  // actually see instead of a hardcoded page they might not have access to.
+  const landingRoute = APP_MENU.find(m => canView(m.module))?.path || ROUTES.DASHBOARD;
 
   return (
     <Suspense fallback={<PageFallback />}>
@@ -70,7 +74,7 @@ const AppRouter = () => {
           path="/"
           element={
             <Navigate
-              to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.LOGIN}
+              to={isAuthenticated ? landingRoute : ROUTES.LOGIN}
               replace
             />
           }

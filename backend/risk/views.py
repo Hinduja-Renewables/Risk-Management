@@ -2243,7 +2243,8 @@ class DigiVerseCheckUserView(views.APIView):
         return Response({'exists': user is not None})
 
 class DashboardViewSet(viewsets.ViewSet):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'dashboard'
 
     def list(self, request):
         user = request.user
