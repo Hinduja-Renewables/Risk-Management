@@ -314,7 +314,7 @@ const PortfolioTable = ({ data }) => {
     ];
 
     return (
-        <div className="w-full" style={{ height: '450px' }}>
+        <div className="w-full flex flex-col" style={{ height: '450px' }}>
             <DataTable columns={columns} rows={data} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
@@ -700,7 +700,7 @@ const CategoryIntensityTable = ({ data }) => {
     ];
 
     return (
-        <div className="w-full" style={{ height: '450px' }}>
+        <div className="w-full flex flex-col" style={{ height: '450px' }}>
             <DataTable columns={columns} rows={data} rowKey="name" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
@@ -736,7 +736,7 @@ const CategoryStageExposureTable = ({ data, stage }) => {
     ];
 
     return (
-        <div className="w-full" style={{ height: '400px' }}>
+        <div className="w-full flex flex-col" style={{ height: '400px' }}>
             <DataTable columns={columns} rows={rows} rowKey="category" defaultSort={{ key: 'pct', direction: 'desc' }} />
         </div>
     );
