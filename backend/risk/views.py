@@ -69,6 +69,9 @@ def notify_overdue_assessments(user):
     candidate_projects = list(
         Project.objects.filter(assessment_date__lt=today)
         .exclude(assessment_ack_for_date=F('assessment_date'))
+        # A pending RiskChangeRequest means the user already acted and it's sitting
+        # with an admin -- don't also nag them that the assessment is "overdue".
+        .exclude(risk_change_requests__status='PENDING')
         .distinct()
     )
     projects = [
@@ -619,6 +622,41 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         name = instance.name
         instance.delete()
         create_audit_log(self.request.user, "DELETE", "Department", f"Deleted department: {name}", self.request)
+
+    @action(detail=False, methods=['get'])
+    def my_head_scores(self, request):
+        """For a Department Head (Department.head == request.user): this
+        department's own overall score on every project it has risks on --
+        the cross-project view get_department_scores (per-project only) doesn't
+        provide."""
+        headed_depts = Department.objects.filter(head=request.user)
+        if not headed_depts.exists():
+            return Response([])
+
+        entries = (
+            RiskEntry.objects.filter(owner__in=headed_depts, likelihood__gt=2)
+            .select_related('project', 'owner')
+        )
+        buckets = {}
+        for e in entries:
+            key = (e.owner_id, e.project_id)
+            bucket = buckets.setdefault(key, {
+                'department_id': e.owner_id,
+                'department_name': e.owner.name,
+                'project_id': e.project_id,
+                'project_name': e.project.name,
+                'project_code': e.project.code,
+                'scores': [],
+            })
+            bucket['scores'].append(float(e.risk_score))
+
+        result = [{
+            **{k: v for k, v in b.items() if k != 'scores'},
+            'avg_score': round(sum(b['scores']) / len(b['scores']), 1),
+            'risk_count': len(b['scores']),
+        } for b in buckets.values()]
+        result.sort(key=lambda d: d['avg_score'], reverse=True)
+        return Response(result)
 
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
@@ -1812,6 +1850,27 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         return Response(self.get_serializer(change).data)
+
+    @action(detail=False, methods=['post'])
+    def bulk_approve(self, request):
+        # ponytail: reuses the single-item `approve` action per id rather than
+        # duplicating its payload-validation/sync/notification/audit logic.
+        ids = request.data.get('ids') or []
+        if not isinstance(ids, list) or not ids:
+            return Response({'error': 'Provide a non-empty list of ids to approve.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        results = []
+        for cid in ids:
+            self.kwargs['pk'] = str(cid)
+            try:
+                resp = self.approve(request, pk=cid)
+                results.append({'id': cid, 'ok': resp.status_code == 200, 'detail': resp.data})
+            except Exception as e:
+                logger.error(f"Bulk approve failed for change request {cid}: {e}")
+                results.append({'id': cid, 'ok': False, 'detail': {'error': str(e)}})
+
+        approved = sum(1 for r in results if r['ok'])
+        return Response({'approved': approved, 'failed': len(results) - approved, 'results': results})
 
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):

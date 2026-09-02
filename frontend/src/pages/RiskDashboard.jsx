@@ -302,18 +302,20 @@ const PortfolioTable = ({ data }) => {
                 )
             ),
         },
-        { key: 'critical_count', label: 'Critical', render: (val) => <span className="font-bold text-rose-600">{val}</span> },
-        { key: 'high_count', label: 'High', render: (val) => <span className="font-bold text-orange-500">{val}</span> },
-        { key: 'med_count', label: 'Medium', render: (val) => <span className="font-bold text-amber-500">{val}</span> },
+        { key: 'critical_count', label: 'Critical', className: 'text-center', render: (val) => <span className="font-bold text-rose-600">{val}</span> },
+        { key: 'high_count', label: 'High', className: 'text-center', render: (val) => <span className="font-bold text-orange-500">{val}</span> },
+        { key: 'med_count', label: 'Medium', className: 'text-center', render: (val) => <span className="font-bold text-amber-500">{val}</span> },
         {
             key: 'avg_score',
             label: 'Avg Score',
+            className: 'text-center',
             render: (val) => <span className={scoreBadgeClass(val)}>{val.toFixed(1)}</span>,
         },
     ];
 
+    // ponytail: app-wide zoom is 80% (index.css); 156.25% local zoom nets 125% of native size for this table only.
     return (
-        <div className="w-full" style={{ height: '450px' }}>
+        <div className="w-full" style={{ height: '450px', zoom: '156.25%' }}>
             <DataTable columns={columns} rows={data} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
@@ -394,7 +396,7 @@ const PortfolioTrendTable = ({ data }) => {
         { key: 'Critical', label: 'Critical', className: 'text-center', render: (val) => <span className="font-bold text-rose-600">{val}</span> },
         { key: 'High', label: 'High', className: 'text-center', render: (val) => <span className="font-bold text-orange-500">{val}</span> },
         { key: 'Medium', label: 'Medium', className: 'text-center', render: (val) => <span className="font-bold text-amber-500">{val}</span> },
-        { key: 'Total', label: 'Total', className: 'text-right', render: (val) => <span className="font-black text-blue-600 dark:text-blue-400">{val}</span> },
+        { key: 'Total', label: 'Total', className: 'text-center', render: (val) => <span className="font-black text-blue-600 dark:text-blue-400">{val}</span> },
     ];
 
     return (
@@ -672,7 +674,7 @@ const CategoryIntensityTable = ({ data }) => {
 
     const columns = [
         { key: 'name', label: 'Taxonomy Category', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
-        { key: 'exposed_projects', label: 'Exposed Projects', render: (val) => <span className="text-slate-600 dark:text-slate-400 font-bold">{val}</span> },
+        { key: 'exposed_projects', label: 'Exposed Projects', className: 'text-center', render: (val) => <span className="text-slate-600 dark:text-slate-400 font-bold">{val}</span> },
         {
             key: 'intensity',
             label: 'Intensity Level',
@@ -693,6 +695,7 @@ const CategoryIntensityTable = ({ data }) => {
         {
             key: 'avg_score',
             label: 'Avg Score',
+            className: 'text-center',
             render: (val) => <span className="font-black text-slate-800 dark:text-slate-200">{val.toFixed(1)}</span>,
         },
     ];
@@ -713,6 +716,7 @@ const CategoryStageExposureTable = ({ data, stage }) => {
         {
             key: 'high_risk_projects',
             label: 'High+ Risk Projects',
+            className: 'text-center',
             render: (val, row) => <span className="font-bold text-slate-800 dark:text-slate-200">{val} of {row.total_projects}</span>,
         },
         {
@@ -1238,15 +1242,15 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
 
     const getCellColor = (avgScore, count) => {
         if (count === 0) return 'bg-[#fafafa]/80 dark:bg-slate-900/10 text-slate-300 dark:text-slate-700 border-slate-100 dark:border-slate-800/40';
-        if (avgScore >= 3.5) return 'bg-rose-600 dark:bg-rose-700 text-white border-rose-700 dark:border-rose-800 shadow-sm';
-        if (avgScore >= 2.8) return 'bg-orange-500 dark:bg-orange-650 text-white border-orange-600 dark:border-orange-750 shadow-sm';
-        if (avgScore >= 2.0) return 'bg-amber-500 dark:bg-amber-600 text-white border-amber-600 dark:border-amber-700 shadow-sm';
-        return 'bg-emerald-500 dark:bg-emerald-600 text-white border-emerald-600 dark:border-emerald-700 shadow-sm';
+        if (avgScore >= 3.5) return 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20 shadow-sm';
+        if (avgScore >= 2.8) return 'bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-500/20 shadow-sm';
+        if (avgScore >= 2.0) return 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/20 shadow-sm';
+        return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20 shadow-sm';
     };
 
     const getCellTextStyles = (count) => {
         if (count === 0) return 'text-slate-300 dark:text-slate-700';
-        return '';
+        return 'opacity-80';
     };
 
     return (
@@ -1679,8 +1683,53 @@ const RiskDashboard = () => {
                 />
             </div>
 
-            {/* Portfolio Health & Distribution */}
+            {/* Likelihood vs Impact Heatmap & System-Wide Risk Profile */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+                <SectionCard
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden min-h-[500px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
+                        </div>
+                    }
+                    rightNode={
+                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
+                    }
+                >
+                    <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
+                </SectionCard>
+
+                <SectionCard
+                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
+                    title={
+                        <div className="py-1">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>
+                        </div>
+                    }
+                    rightNode={
+                        <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
+                            data.all_risks.map(r => ({
+                                'Risk Name': r.risk_name,
+                                'Project Name': r.project_name,
+                                'Project Code': r.project_code,
+                                'Criticality': r.rating,
+                                'Score': r.score,
+                                'Department': r.department_name,
+                                'Justification': r.justification || '-',
+                                'Existing Controls': r.existing_control || '-',
+                                'Mitigation Action': r.mitigation_action || '-'
+                            })),
+                            'System_Wide_Risk_Profile',
+                            { sheetName: 'Risk Profile', headerColor: 'f59e0b', wrapColumns: ['Justification', 'Existing Controls', 'Mitigation Action'] }
+                        )} />
+                    }
+                >
+                    <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
+                </SectionCard>
+            </div>
+
+            {/* Portfolio Health & Distribution */}
+            <div className="grid grid-cols-1 gap-8">
                 <SectionCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
                     title={
@@ -1723,56 +1772,12 @@ const RiskDashboard = () => {
                         <PortfolioTable data={data.portfolio_summary} />
                     )}
                 </SectionCard>
-
-                <SectionCard
-                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>
-                        </div>
-                    }
-                    rightNode={
-                        <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
-                            data.all_risks.map(r => ({
-                                'Risk Name': r.risk_name,
-                                'Project Name': r.project_name,
-                                'Project Code': r.project_code,
-                                'Criticality': r.rating,
-                                'Score': r.score,
-                                'Department': r.department_name,
-                                'Justification': r.justification || '-',
-                                'Existing Controls': r.existing_control || '-',
-                                'Mitigation Action': r.mitigation_action || '-'
-                            })),
-                            'System_Wide_Risk_Profile',
-                            { sheetName: 'Risk Profile', headerColor: 'f59e0b', wrapColumns: ['Justification', 'Existing Controls', 'Mitigation Action'] }
-                        )} />
-                    }
-                >
-                    <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
-                </SectionCard>
-            </div>
-
-            {/* Project-Wide Likelihood vs Impact Heatmap */}
-            <div className="grid grid-cols-1 gap-8">
-                <SectionCard
-                    className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden min-h-[500px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
-                        </div>
-                    }
-                    rightNode={
-                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
-                    }
-                >
-                    <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
-                </SectionCard>
             </div>
 
             {/* Category Intensity & Department Historical — stacked vertically */}
             <div className="grid grid-cols-1 gap-8">
                 <SectionCard
+                    centerTitle
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[550px]"
                     title={
                         <div className="py-1">

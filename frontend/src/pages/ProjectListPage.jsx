@@ -20,6 +20,8 @@ const ProjectListPage = () => {
     const [projects, setProjects] = useState([]);
     const [viewMode, setViewMode] = useState('grid');
     const [searchQuery, setSearchQuery] = useState('');
+    const [typeFilter, setTypeFilter] = useState('All');
+    const [stageFilter, setStageFilter] = useState('All');
     const [exporting, setExporting] = useState(false);
     const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -49,6 +51,8 @@ const ProjectListPage = () => {
     };
 
     const filteredProjects = projects.filter(project => {
+        if (typeFilter !== 'All' && project.taken_type !== typeFilter) return false;
+        if (stageFilter !== 'All' && project.stage !== stageFilter) return false;
         const query = searchQuery.trim().toLowerCase();
         if (!query) return true;
         return (
@@ -504,8 +508,27 @@ const ProjectListPage = () => {
                                     </button>
                                 )}
                             </div>
+                            <select
+                                value={typeFilter}
+                                onChange={(e) => setTypeFilter(e.target.value)}
+                                className="rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 px-2 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                            >
+                                <option value="All">All Types</option>
+                                <option value="Utility">Utility</option>
+                                <option value="C&I">C&I</option>
+                            </select>
+                            <select
+                                value={stageFilter}
+                                onChange={(e) => setStageFilter(e.target.value)}
+                                className="rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 px-2 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                            >
+                                <option value="All">All Stages</option>
+                                <option value="Pipeline">Pipeline</option>
+                                <option value="Under Construction">Under Construction</option>
+                                <option value="Operational">Operational</option>
+                            </select>
                             <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-md shadow-inner">
-                                <button 
+                                <button
                                     onClick={() => setViewMode('grid')}
                                     className={clsx("p-2 rounded-sm transition-all", viewMode === 'grid' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                                 >
@@ -553,16 +576,16 @@ const ProjectListPage = () => {
                         </button>
                     </div>
                 ) : viewMode === 'grid' ? (
-                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {filteredProjects.map(project => (
-                            <div 
-                                key={project.id} 
+                            <div
+                                key={project.id}
                                 onClick={(e) => {
                                     if (e.target.closest('button') || e.target.closest('a')) return;
                                     navigate(`/projects/${project.id}/risks`);
                                 }}
                                 className={clsx(
-                                    "group relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] flex flex-col min-h-[180px] transition-all duration-300 hover:shadow-md cursor-pointer border-2",
+                                    "group relative bg-white dark:bg-slate-900 rounded-2xl px-4 py-3 shadow-[0_1px_3px_rgba(0,0,0,0.1)] flex flex-col min-h-[150px] transition-all duration-300 hover:shadow-md cursor-pointer border-2",
                                     project.is_overdue 
                                         ? "border-red-500 dark:border-red-500/80" 
                                         : project.has_pending_approvals 
@@ -741,6 +764,7 @@ const ProjectListPage = () => {
                                     {
                                         key: 'risk_score',
                                         label: 'Risk score',
+                                        className: 'text-center',
                                         render: (val) => (
                                             getRiskAccess() !== 'none' && val !== null && val !== undefined ? (
                                                 <span className={clsx("inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold min-w-[38px]", getRiskScoreBadgeClass(val))}>

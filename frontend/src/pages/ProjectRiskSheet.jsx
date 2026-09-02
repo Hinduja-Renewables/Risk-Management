@@ -382,6 +382,8 @@ const ProjectRiskSheet = () => {
     const [approvalNoteApprovalId, setApprovalNoteApprovalId] = useState(null);
     const [approvalNoteOverrides, setApprovalNoteOverrides] = useState(null);
     const [approvalNote, setApprovalNote] = useState('');
+    const [selectedApprovalIds, setSelectedApprovalIds] = useState([]);
+    const [bulkApproving, setBulkApproving] = useState(false);
 
     const [approvalForm, setApprovalForm] = useState({ likelihood: 1, impact: 1, weightage: '1' });
     const canSeeSystemApprovals = canSystemApprove() || user?.user?.is_superuser;
@@ -829,6 +831,25 @@ const ProjectRiskSheet = () => {
         }
     };
 
+    const submitBulkApproval = async () => {
+        if (selectedApprovalIds.length === 0) return;
+        setBulkApproving(true);
+        try {
+            const { data } = await axios.post('/api/risk-change-requests/bulk_approve/', { ids: selectedApprovalIds });
+            pushToast({
+                type: data.failed > 0 ? 'warning' : 'success',
+                title: 'Bulk Approve',
+                message: `${data.approved} approved${data.failed > 0 ? `, ${data.failed} failed` : ''}.`
+            });
+            setSelectedApprovalIds([]);
+            await fetchData(true);
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: 'Failed to bulk approve requests.' });
+        } finally {
+            setBulkApproving(false);
+        }
+    };
+
     const handleStartApprovalEdit = () => {
         if (!selectedApproval) return;
         setApprovalEditPayload({ ...(selectedApproval.payload || {}) });
@@ -1113,17 +1134,43 @@ const ProjectRiskSheet = () => {
                 />
 
                 {canViewApprovals() && pendingApprovals.length > 0 && (
-                    <SectionCard title="Pending Risk Approvals" className="border border-amber-200 bg-amber-50/40 shadow-sm rounded-md">
+                    <SectionCard
+                        title="Pending Risk Approvals"
+                        className="border border-amber-200 bg-amber-50/40 shadow-sm rounded-md"
+                        rightNode={canEditApprovals() && selectedApprovalIds.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={submitBulkApproval}
+                                disabled={bulkApproving}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-emerald-700 transition shadow-sm disabled:opacity-60"
+                            >
+                                <Check size={14} /> {bulkApproving ? 'Approving...' : `Approve Selected (${selectedApprovalIds.length})`}
+                            </button>
+                        )}
+                    >
                         <div className="grid grid-cols-1 gap-3">
                             {pendingApprovals.map((approval) => (
-                                <div 
-                                    key={approval.id} 
+                                <div
+                                    key={approval.id}
                                     onClick={() => setSelectedApproval(approval)}
                                     className="rounded-md border border-amber-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-amber-500/20 hover:bg-amber-50/50 dark:hover:bg-slate-800/50 cursor-pointer transition-all hover:border-amber-300 dark:hover:border-amber-500/40"
                                 >
                                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2 flex-nowrap whitespace-nowrap overflow-hidden">
+                                                {canEditApprovals() && (
+                                                    <input
+                                                        type="checkbox"
+                                                        className="shrink-0 h-4 w-4 rounded border-amber-300"
+                                                        checked={selectedApprovalIds.includes(approval.id)}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        onChange={(e) => {
+                                                            setSelectedApprovalIds((prev) =>
+                                                                e.target.checked ? [...prev, approval.id] : prev.filter((id) => id !== approval.id)
+                                                            );
+                                                        }}
+                                                    />
+                                                )}
                                                 <ShieldCheck size={16} className="text-amber-600 shrink-0" />
                                                 <p className="text-[13px] font-black text-slate-900 dark:text-white truncate">
                                                     {approval.request_type === 'CREATE' ? 'New departmental risk' : 'Department risk change'}

@@ -128,6 +128,9 @@ const AuthProvider = ({ children }) => {
         return user?.departments || [];
     };
 
+    const getHeadedDepartments = () => user?.departments_headed || [];
+    const isDepartmentHead = () => getHeadedDepartments().length > 0;
+
     const value = useMemo(() => ({
         user,
         loading,
@@ -147,7 +150,9 @@ const AuthProvider = ({ children }) => {
         canEditColumn,
         getRiskAccess,
         getUserDepartmentId,
-        getUserDepartmentIds
+        getUserDepartmentIds,
+        getHeadedDepartments,
+        isDepartmentHead
     }), [user, loading, logout, refreshUser, loginWithTokens]);
 
     return (

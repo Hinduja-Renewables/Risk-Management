@@ -10,13 +10,14 @@ import {
   Settings,
   FolderCog,
   Archive,
-  Database
+  Database,
+  Building2 as HeadIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useUi } from "../../contexts/UiContext";
-import { APP_MENU, ADMIN_MENU } from "../../constants/routes";
+import { APP_MENU, ADMIN_MENU, ROUTES } from "../../constants/routes";
 
 const iconMap = {
   "layout-dashboard": LayoutDashboard,
@@ -32,7 +33,7 @@ const iconMap = {
 };
 
 const AppSidebar = () => {
-  const { user, canView } = useAuth();
+  const { user, canView, isDepartmentHead } = useAuth();
   const [isHovered, setIsHovered] = useState(false);
 
   const collapsed = !isHovered;
@@ -79,6 +80,29 @@ const AppSidebar = () => {
               </NavLink>
             );
           })}
+          {isDepartmentHead() && (
+            <NavLink
+              to={ROUTES.MY_DEPARTMENT}
+              className={({ isActive }) => clsx(
+                "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                collapsed ? "justify-center px-0" : "px-2.5",
+                isActive
+                  ? "bg-blue-600 text-white shadow-md active"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+              )}
+            >
+              {({ isActive }) => (
+                <>
+                  <HeadIcon size={18} className={clsx(
+                    "transition-transform duration-300",
+                    isActive ? "text-white" : "text-slate-400 group-hover:text-slate-600",
+                    !collapsed && "group-hover:scale-110"
+                  )} />
+                  {!collapsed && <span className="truncate">My Department</span>}
+                </>
+              )}
+            </NavLink>
+          )}
         </div>
 
         {filteredAdminMenu.length > 0 && (

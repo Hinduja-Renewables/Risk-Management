@@ -93,7 +93,7 @@ const HistoricalRepositoryPage = () => {
     {
       key: 'risk_score',
       label: 'Score',
-      className: 'text-right',
+      className: 'text-center',
       render: (val) => <span className="font-black text-blue-600">{val.toFixed(1)}</span>,
     },
     { key: 'justification', label: 'Justification', render: (val) => <div className="max-w-xs text-slate-500 dark:text-slate-400">{val}</div> },

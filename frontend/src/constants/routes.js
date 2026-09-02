@@ -9,6 +9,7 @@ export const ROUTES = {
   AUDIT_LOGS: '/audit-logs',
   HISTORICAL_REPOSITORY: '/historical-repository',
   NOTIFICATIONS: '/notifications',
+  MY_DEPARTMENT: '/my-department',
 };
 
 export const APP_MENU = [

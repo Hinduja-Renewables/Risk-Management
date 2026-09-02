@@ -106,6 +106,10 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     def get_is_overdue(self, obj):
         from django.utils import timezone
+        # A change is already awaiting admin action -- don't also flag the project
+        # "overdue" for the same underlying gap; show it as pending approval instead.
+        if self.get_has_pending_approvals(obj):
+            return False
         if obj.assessment_date and not self.get_is_assessment_acknowledged(obj):
             return obj.assessment_date < timezone.now().date()
         return False
@@ -137,7 +141,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     departments_details = DepartmentSerializer(source='departments', many=True, read_only=True)
     role_details = RoleSerializer(source='role', read_only=True)
-    
+    # Department.head is a separate relationship from profile.departments
+    # (membership) -- a head isn't necessarily a member -- so it needs its own field.
+    departments_headed = serializers.SerializerMethodField()
+
+    def get_departments_headed(self, obj):
+        return list(Department.objects.filter(head=obj.user).values('id', 'name'))
+
     class Meta:
         model = UserProfile
         fields = '__all__'

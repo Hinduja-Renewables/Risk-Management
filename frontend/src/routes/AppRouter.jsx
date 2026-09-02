@@ -22,6 +22,7 @@ const AuditLogsPage = lazy(() => import("../pages/AuditLogsPage"));
 const HistoricalRepositoryPage = lazy(() => import("../pages/HistoricalRepositoryPage"));
 const NotificationsPage = lazy(() => import("../pages/NotificationsPage"));
 const EnterpriseRisksPage = lazy(() => import("../pages/EnterpriseRisksPage"));
+const DepartmentHeadPage = lazy(() => import("../pages/DepartmentHeadPage"));
 
 const PageFallback = () => (
   <div className="space-y-4 p-8">
@@ -55,6 +56,7 @@ const AppRouter = () => {
           <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
           <Route path={ROUTES.HISTORICAL_REPOSITORY} element={<HistoricalRepositoryPage />} />
           <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
+          <Route path={ROUTES.MY_DEPARTMENT} element={<DepartmentHeadPage />} />
 
           {/* Consolidated Admin Settings */}
           <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />
