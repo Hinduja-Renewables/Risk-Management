@@ -217,6 +217,8 @@ def notify_new_risk_request(change_request):
     }
 
     for admin in get_super_admins():
+        if requester and admin.id == requester.id:
+            continue  # don't notify approvers of their own submission
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
@@ -289,6 +291,8 @@ def notify_field_change_request(change_request):
         admins = get_project_admins()
 
     for admin in admins:
+        if requester and admin.id == requester.id:
+            continue  # don't notify approvers of their own submission
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
@@ -387,6 +391,8 @@ def notify_approval_to_admin(change_request):
         admins = get_project_admins()
 
     for admin in admins:
+        if reviewer and admin.id == reviewer.id:
+            continue  # don't notify approvers of their own approval
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
@@ -506,11 +512,17 @@ def send_daily_digest_for_user(user, role_type):
             pending = all_pending
             approved = recently_approved
             rejected = recently_rejected
+        # An approver's own submissions/edits aren't news to them.
+        pending = pending.exclude(requested_by=user)
+        approved = approved.exclude(requested_by=user)
+        rejected = rejected.exclude(requested_by=user)
+        direct_activity_qs = direct_activity_qs.exclude(user=user)
         role_label = 'Project Admin Risk Digest'
     else:  # super_admin
-        pending = all_pending
-        approved = recently_approved
-        rejected = recently_rejected
+        pending = all_pending.exclude(requested_by=user)
+        approved = recently_approved.exclude(requested_by=user)
+        rejected = recently_rejected.exclude(requested_by=user)
+        direct_activity_qs = direct_activity_qs.exclude(user=user)
         role_label = 'Portfolio Executive Risk Summary'
 
     def _format_changes(payload, old_payload=None):
@@ -1086,6 +1098,8 @@ def notify_risk_edit(risk, updated_by, changes=None):
     
     admins = get_system_edit_admins()
     for admin in admins:
+        if updated_by and admin.id == updated_by.id:
+            continue  # don't notify approvers of their own edit
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
