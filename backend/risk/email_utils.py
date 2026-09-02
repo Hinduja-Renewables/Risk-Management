@@ -953,22 +953,22 @@ def notify_project_change(project, action_type="updated"):
 def notify_new_user(user):
     """
     Triggered when a new user is created in user management.
-    Sends a welcome email with a signed link (the same mechanism as
-    "forgot password") the user must click to set their own first password --
-    the account has no usable password until they do, so this replaces the
-    old approach of emailing a plaintext temp password.
+    Sends a welcome email with a one-time setup link (PasswordSetupToken) the
+    user must click to set their own first password -- the account has no
+    usable password until they do, so this replaces the old approach of
+    emailing a plaintext temp password.
     """
-    from django.contrib.auth.tokens import default_token_generator
     from django.utils.http import urlsafe_base64_encode
     from django.utils.encoding import force_bytes
+    from .models import PasswordSetupToken
 
     frontend_url = _get_frontend_url()
     if 'dev-riskregister.hindujarenewables.com' in frontend_url:
         frontend_url = frontend_url.replace('dev-riskregister.hindujarenewables.com', 'riskregister.hindujarenewables.com')
 
-    token = default_token_generator.make_token(user)
+    setup_token = PasswordSetupToken.issue(user)
     uid = urlsafe_base64_encode(force_bytes(user.pk))
-    setup_url = f"{frontend_url}/reset-password?uid={uid}&token={token}"
+    setup_url = f"{frontend_url}/reset-password?uid={uid}&token={setup_token.token}"
 
     title = "Welcome to Hinduja Renewables Risk Management Portal"
     message = (

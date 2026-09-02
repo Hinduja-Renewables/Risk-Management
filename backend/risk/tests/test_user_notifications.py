@@ -75,6 +75,38 @@ class UserManagementNotificationTest(TestCase):
         user = User.objects.get(username='new_guy')
         self.assertFalse(user.has_usable_password())
 
+    def test_new_user_setup_link_is_immediately_and_only_once_valid(self):
+        """The welcome-email setup link must work right away (regression check
+        for a report that a freshly issued link showed as 'expired' within
+        seconds) and must not be reusable after the password is set."""
+        import re
+        from risk.models import PasswordSetupToken
+
+        mail.outbox = []
+        self.client.force_authenticate(user=self.admin_user)
+        response = self.client.post('/api/profiles/', {
+            'username': 'fresh_user',
+            'email': 'fresh_user@hindujarenewables.com',
+            'department': self.dept.id,
+            'role': self.staff_role.id
+        })
+        self.assertEqual(response.status_code, 201)
+
+        m = re.search(r'uid=([^&\s]+)&token=([^&\s]+)', mail.outbox[0].body)
+        uid, token = m.group(1), m.group(2)
+
+        anon = APIClient()
+        validate = anon.get(f'/api/auth/validate-reset-token/?uid={uid}&token={token}')
+        self.assertEqual(validate.data, {'valid': True})
+
+        reset = anon.post('/api/auth/reset-password/', {'uid': uid, 'token': token, 'new_password': 'NewPass123!'})
+        self.assertEqual(reset.status_code, 200)
+
+        # Same link can't be replayed to set the password again.
+        replay = anon.post('/api/auth/reset-password/', {'uid': uid, 'token': token, 'new_password': 'AnotherPass123!'})
+        self.assertEqual(replay.status_code, 400)
+        self.assertEqual(PasswordSetupToken.objects.get(token=token).used_at is not None, True)
+
     def test_user_edit_notification(self):
         """Test in-app notification is created and consolidated into daily digest when user is updated."""
         from risk.models import InAppNotification

@@ -373,6 +373,29 @@ class ProjectAttachment(models.Model):
     def __str__(self):
         return f"{self.filename} ({self.project.code})"
 
+class PasswordSetupToken(models.Model):
+    """One-time link for a brand-new user (no usable password yet) to set
+    their first password. Deliberately NOT Django's stateless
+    default_token_generator: that generator's validity is a hash of
+    user.password/email/last_login at check time, so it silently breaks if
+    any of those differ ever so slightly from when the link was issued. A
+    plain DB row with its own expiry has no such coupling."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_setup_tokens')
+    token = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    @classmethod
+    def issue(cls, user):
+        import secrets
+        return cls.objects.create(user=user, token=secrets.token_urlsafe(32))
+
+    def is_valid(self):
+        from django.conf import settings
+        if self.used_at:
+            return False
+        return (timezone.now() - self.created_at).total_seconds() <= settings.PASSWORD_RESET_TIMEOUT
+
 class InAppNotification(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='in_app_notifications')
     project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='in_app_notifications')

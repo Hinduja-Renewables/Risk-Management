@@ -2987,6 +2987,27 @@ class ForgotPasswordView(views.APIView):
         return Response({'detail': 'If the email matches an active account, a reset link has been sent.'}, status=status.HTTP_200_OK)
 
 
+def _resolve_reset_token(uidb64, token):
+    """Shared by ValidateResetTokenView and ResetPasswordView. Returns
+    (user, setup_token_or_None, ok). Checks the DB-backed PasswordSetupToken
+    first (issued for brand-new users -- see notify_new_user), then falls
+    back to Django's stateless default_token_generator (the "forgot
+    password" flow)."""
+    from .models import PasswordSetupToken
+
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        return None, None, False
+
+    setup_token = PasswordSetupToken.objects.filter(user=user, token=token).first()
+    if setup_token:
+        return user, setup_token, setup_token.is_valid()
+
+    return user, None, default_token_generator.check_token(user, token)
+
+
 class ValidateResetTokenView(views.APIView):
     """Side-effect-free pre-check so an expired/used link can tell the user
     immediately instead of only failing after they fill in the form."""
@@ -2997,12 +3018,8 @@ class ValidateResetTokenView(views.APIView):
         token = request.query_params.get('token')
         if not uidb64 or not token:
             return Response({'valid': False})
-        try:
-            uid = force_str(urlsafe_base64_decode(uidb64))
-            user = User.objects.get(pk=uid)
-        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
-            return Response({'valid': False})
-        return Response({'valid': default_token_generator.check_token(user, token)})
+        _, _, ok = _resolve_reset_token(uidb64, token)
+        return Response({'valid': ok})
 
 
 class ResetPasswordView(views.APIView):
@@ -3012,23 +3029,22 @@ class ResetPasswordView(views.APIView):
         uidb64 = request.data.get('uid')
         token = request.data.get('token')
         new_password = request.data.get('new_password')
-        
+
         if not uidb64 or not token or not new_password:
             return Response({'detail': 'uid, token, and new_password are required.'}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         if len(new_password) < 8:
             return Response({'detail': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
-            
-        try:
-            uid = force_str(urlsafe_base64_decode(uidb64))
-            user = User.objects.get(pk=uid)
-        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+
+        user, setup_token, ok = _resolve_reset_token(uidb64, token)
+        if not user or not ok:
             return Response({'detail': 'Invalid or expired password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
-            
-        if not default_token_generator.check_token(user, token):
-            return Response({'detail': 'Invalid or expired password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         user.set_password(new_password)
         user.save()
-        
+
+        if setup_token:
+            setup_token.used_at = timezone.now()
+            setup_token.save(update_fields=['used_at'])
+
         return Response({'detail': 'Password has been reset successfully.'}, status=status.HTTP_200_OK)
