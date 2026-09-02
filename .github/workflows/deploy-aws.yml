@@ -83,7 +83,7 @@ jobs:
             
             # 4. Atomic Migrations & Health Checks
             echo "Running migrations..."
-            if ! docker compose exec -T backend python manage.py migrate --noinput; then
+            if ! docker compose exec -T backend python manage.py migrate_serialized; then
               echo "MIGRATION FAILED - Manual intervention required."
               exit 1
             fi
