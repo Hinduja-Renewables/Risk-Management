@@ -260,7 +260,7 @@ const LoginPage = () => {
                     <div className="relative">
                       <input
                         type="text"
-                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400 text-slate-800"
+                        className="w-full pl-5 pr-12 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400 text-slate-800"
                         placeholder="email@hindujarenewables.com"
                         value={identifier}
                         onChange={e => setIdentifier(e.target.value)}
@@ -289,7 +289,7 @@ const LoginPage = () => {
                       <div className="relative group">
                         <input
                           type={showPassword ? "text" : "password"}
-                          className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
+                          className="w-full pl-5 pr-12 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
                           placeholder="••••••••"
                           value={password}
                           onChange={e => setPassword(e.target.value)}

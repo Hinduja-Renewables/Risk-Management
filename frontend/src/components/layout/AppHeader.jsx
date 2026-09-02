@@ -82,9 +82,22 @@ const AppHeader = () => {
   const panelRef = useRef(null);
   const notifRef = useRef(null);
   const navigate = useNavigate();
+  // The mount fetch and the "socket just connected" resync fetch (useLiveRefresh
+  // fires one on first connect too, not just reconnects) land within
+  // milliseconds of each other -- collapse concurrent calls into one request
+  // so the badge doesn't visibly flicker between two near-simultaneous fetches.
+  const fetchInFlightRef = useRef(null);
 
-  const fetchNotifications = async () => {
-    if (!user) return;
+  const fetchNotifications = () => {
+    if (!user) return Promise.resolve();
+    if (fetchInFlightRef.current) return fetchInFlightRef.current;
+    fetchInFlightRef.current = doFetchNotifications().finally(() => {
+      fetchInFlightRef.current = null;
+    });
+    return fetchInFlightRef.current;
+  };
+
+  const doFetchNotifications = async () => {
     try {
       const res = await axios.get('/api/in-app-notifications/');
       setNotifications(res.data);

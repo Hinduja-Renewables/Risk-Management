@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -49,17 +49,21 @@ const NotificationsPage = () => {
   const [emailingSummary, setEmailingSummary] = useState(false);
   const { pushToast } = useToast();
   const navigate = useNavigate();
+  // Mount fetch + the live-refresh resync fetch on first socket connect land
+  // within milliseconds of each other -- collapse concurrent calls into one.
+  const fetchInFlightRef = useRef(null);
 
-  const fetchNotifications = async (silent = false) => {
+  const fetchNotifications = (silent = false) => {
+    if (fetchInFlightRef.current) return fetchInFlightRef.current;
     if (!silent) setLoading(true);
-    try {
-      const res = await axios.get('/api/in-app-notifications/');
-      setNotifications(res.data);
-    } catch (err) {
-      pushToast({ type: 'error', title: 'Error', message: 'Failed to load notifications.' });
-    } finally {
-      setLoading(false);
-    }
+    fetchInFlightRef.current = axios.get('/api/in-app-notifications/')
+      .then((res) => setNotifications(res.data))
+      .catch(() => pushToast({ type: 'error', title: 'Error', message: 'Failed to load notifications.' }))
+      .finally(() => {
+        setLoading(false);
+        fetchInFlightRef.current = null;
+      });
+    return fetchInFlightRef.current;
   };
 
   useEffect(() => {
