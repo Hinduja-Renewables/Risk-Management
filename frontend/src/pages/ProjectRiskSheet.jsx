@@ -10,6 +10,51 @@ import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, A
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
+import { loadXlsx } from '../utils/lazyXlsx';
+
+const SpreadsheetPreview = ({ url }) => {
+    const [html, setHtml] = useState(null);
+    const [error, setError] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        setHtml(null);
+        setError(false);
+        (async () => {
+            try {
+                const [XLSX, res] = await Promise.all([
+                    loadXlsx(),
+                    axios.get(url, { responseType: 'arraybuffer' }),
+                ]);
+                const workbook = XLSX.read(res.data, { type: 'array' });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                if (!cancelled) setHtml(XLSX.utils.sheet_to_html(sheet));
+            } catch (e) {
+                if (!cancelled) setError(true);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [url]);
+
+    if (error) {
+        return (
+            <div className="text-center text-slate-500 dark:text-slate-400 p-8">
+                <FileText size={32} className="mx-auto mb-3 opacity-40" />
+                <p className="font-semibold">Couldn't preview this file.</p>
+                <p className="text-sm mt-1">Use Download above to open it.</p>
+            </div>
+        );
+    }
+    if (!html) {
+        return <div className="text-slate-400 text-sm">Loading preview...</div>;
+    }
+    return (
+        <div
+            className="w-full h-full overflow-auto bg-white rounded border border-slate-200 p-4 [&_table]:border-collapse [&_td]:border [&_td]:border-slate-200 [&_td]:px-2 [&_td]:py-1 [&_td]:text-sm [&_table]:text-slate-800"
+            dangerouslySetInnerHTML={{ __html: html }}
+        />
+    );
+};
 
 const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave, footer }) => {
     const [editing, setEditing] = React.useState(false);
@@ -2232,6 +2277,9 @@ const ProjectRiskSheet = () => {
                                 }
                                 if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
                                     return <img src={viewerUrl} alt="Attachment preview" className="max-w-full max-h-full rounded border border-slate-200 bg-white object-contain" />;
+                                }
+                                if (['xls', 'xlsx', 'csv'].includes(ext)) {
+                                    return <SpreadsheetPreview url={viewerUrl} />;
                                 }
                                 return (
                                     <div className="text-center text-slate-500 dark:text-slate-400 p-8">
