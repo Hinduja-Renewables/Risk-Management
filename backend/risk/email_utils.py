@@ -21,6 +21,33 @@ from .models import InAppNotification, RiskChangeRequest
 logger = logging.getLogger(__name__)
 
 
+def content_unchanged_since_last_send(user, key, *fingerprint_parts):
+    """Compare `fingerprint_parts` (e.g. sorted ids of whatever the email would
+    list) against what was last actually sent for this (user, key). Returns True
+    -- caller should skip sending -- if nothing has changed, even across many
+    days, or if this (user, key) was already decided today; otherwise records
+    today's fingerprint and returns False so the caller proceeds to send. Used
+    to stop recurring emails (digest, reminders, overdue notices) from
+    repeating an unchanged list every single day."""
+    import hashlib
+    from .models import EmailLog
+
+    fingerprint = hashlib.sha256(repr(fingerprint_parts).encode()).hexdigest()
+    today = timezone.now().date()
+
+    # get_or_create on the (user, key, sent_date) unique constraint keeps this
+    # race-safe across concurrent calls the same day, same as the old daily throttle.
+    log, created = EmailLog.objects.get_or_create(
+        user=user, key=key, sent_date=today,
+        defaults={'content_hash': fingerprint},
+    )
+    if not created:
+        return True
+
+    last = EmailLog.objects.filter(user=user, key=key, sent_date__lt=today).order_by('-sent_date').first()
+    return last is not None and last.content_hash == fingerprint
+
+
 # ---------------------------------------------------------------------------
 # Core send function
 # ---------------------------------------------------------------------------
@@ -541,10 +568,22 @@ def send_daily_digest_for_user(user, role_type):
     pending_list = [_format_request(r) for r in pending]
     approved_list = [_format_request(r) for r in approved]
     rejected_list = [_format_request(r) for r in rejected]
-    direct_list = [_format_direct_log(l) for l in direct_activity_qs[:20]]
+    direct_activity_list = list(direct_activity_qs[:20])
+    direct_list = [_format_direct_log(l) for l in direct_activity_list]
 
     # Don't send empty digests
     if not pending_list and not approved_list and not rejected_list and not direct_list:
+        return False
+
+    # Nor a digest that would say the exact same thing as the last one actually
+    # sent -- e.g. the same stale pending items sitting untouched day after day.
+    fingerprint = (
+        sorted(r.id for r in pending),
+        sorted(r.id for r in approved),
+        sorted(r.id for r in rejected),
+        sorted(l.id for l in direct_activity_list),
+    )
+    if content_unchanged_since_last_send(user, f'digest_{role_type}', fingerprint):
         return False
 
     context = {
@@ -706,9 +745,15 @@ def send_pending_action_reminders():
         f"Please review them at your earliest convenience."
     )
 
+    request_fingerprint = sorted(req.id for req in stale_requests)
+
     sent_count = 0
     for user in users_to_notify:
         if not user.email:
+            continue
+        # Skip if this is the exact same set of stale requests already reminded
+        # about -- otherwise an unresolved backlog re-notifies every single day.
+        if content_unchanged_since_last_send(user, 'pending_action_reminder', request_fingerprint):
             continue
         context = {
             'recipient_name': _get_user_display_name(user),

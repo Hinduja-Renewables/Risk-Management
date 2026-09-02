@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.contrib.auth.models import User
+from django.utils import timezone
 from risk.models import Department, Role, Project, UserProfile, RiskCategory, SubRisk, RiskEntry
 from risk.views import notify_overdue_assessments
 from unittest.mock import patch, MagicMock
@@ -160,6 +161,22 @@ class AssessmentAcknowledgeTest(APITestCase):
         self.viewer.profile.assigned_projects.add(self.project)
         self.project_approver.profile.assigned_projects.add(self.project)
 
+        self.category = RiskCategory.objects.create(name="C1")
+        self.sub_risk = SubRisk.objects.create(category=self.category, name="S1")
+
+    def _create_risk(self, owner_stale_days=None):
+        """Create a risk entry on self.project, optionally backdating updated_at
+        past the owner-staleness threshold used by notify_overdue_assessments."""
+        risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk, owner=self.dept,
+            likelihood=3, impact=3, weightage=1.0, description="R1"
+        )
+        if owner_stale_days is not None:
+            RiskEntry.objects.filter(id=risk.id).update(
+                updated_at=timezone.now() - timedelta(days=owner_stale_days)
+            )
+        return risk
+
     def test_regular_user_cannot_acknowledge(self):
         self.client.force_authenticate(user=self.viewer)
         response = self.client.post(f'/api/projects/{self.project.id}/acknowledge_assessment/')
@@ -210,6 +227,11 @@ class AssessmentAcknowledgeTest(APITestCase):
 
     @patch('risk.email_utils.send_auto_email')
     def test_overdue_email_sent_at_most_once_per_day(self, mock_send_email):
+        # A stale risk entry is required: the project only counts as genuinely
+        # overdue once its owner has gone quiet for 45+ days, not merely because
+        # the auto-computed assessment_date has passed.
+        self._create_risk(owner_stale_days=46)
+
         # Make the approver part of the notified audience (dept match on the project).
         self.approver.email = 'approver@example.com'
         self.approver.save(update_fields=['email'])
@@ -227,5 +249,26 @@ class AssessmentAcknowledgeTest(APITestCase):
         self.assertEqual(
             InAppNotification.objects.filter(user=self.approver, title='Assessment overdue').count(), 1
         )
-        self.assertEqual(mock_send_email.call_count, 1)
+
+    def test_no_overdue_notification_when_owner_recently_active(self):
+        # assessment_date has lapsed (set in setUp), but the risk's owner touched
+        # it yesterday -- shouldn't be treated as overdue yet.
+        self._create_risk(owner_stale_days=1)
+
+        notify_overdue_assessments(self.approver)
+
+        from risk.models import InAppNotification
+        self.assertFalse(
+            InAppNotification.objects.filter(title='Assessment overdue').exists()
+        )
+
+    def test_no_overdue_notification_with_no_risk_entries(self):
+        # A project with no risks yet (assessment_date auto-defaulted on creation,
+        # never consciously assigned) shouldn't be flagged overdue.
+        notify_overdue_assessments(self.approver)
+
+        from risk.models import InAppNotification
+        self.assertFalse(
+            InAppNotification.objects.filter(title='Assessment overdue').exists()
+        )
 

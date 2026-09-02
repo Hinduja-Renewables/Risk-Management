@@ -32,7 +32,6 @@ from .models import (
     Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
     ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation,
-    EmailLog,
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
@@ -57,11 +56,26 @@ def notify_overdue_assessments(user):
     from django.template.loader import render_to_string
 
     today = timezone.now().date()
-    projects = list(
+    now = timezone.now()
+    # assessment_date is auto-computed on every Project.save() (from next_review_date,
+    # which itself defaults to the 13th of this/next month), so it can already be in
+    # the past the moment a project is created -- before anyone ever assigned it on
+    # purpose. Lapsing alone isn't "overdue": only nudge people once the project's risk
+    # owners have actually gone quiet (same signal escalate_stale_risks uses).
+    OWNER_STALE_THRESHOLD_DAYS = 45
+    stale_cutoff = now - timedelta(days=OWNER_STALE_THRESHOLD_DAYS)
+
+    candidate_projects = list(
         Project.objects.filter(assessment_date__lt=today)
         .exclude(assessment_ack_for_date=F('assessment_date'))
         .distinct()
     )
+    projects = [
+        p for p in candidate_projects
+        if p.risk_entries.annotate(
+            last_owner_activity=Coalesce('owner_last_acknowledged_at', 'updated_at')
+        ).filter(last_owner_activity__lte=stale_cutoff).exists()
+    ]
     overdue_project_ids = {p.id for p in projects}
 
     # Auto-resolve: a project that is no longer overdue (assessment acknowledged,
@@ -75,6 +89,10 @@ def notify_overdue_assessments(user):
 
     frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
 
+    # Fan out project -> matching users, then invert to user -> [projects] so each
+    # person gets one consolidated email listing every overdue project they're
+    # relevant to, instead of a separate email per (project, person) pair.
+    projects_by_user = {}
     for project in projects:
         risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
         assigned_user_depts = list(project.assigned_users.values_list('departments__id', flat=True))
@@ -100,46 +118,51 @@ def notify_overdue_assessments(user):
                     project=project,
                     title='Assessment overdue',
                     message=message,
-                    link='/projects',
+                    link=f"/projects/{project.id}/risks",
                 )
 
-            if not u.email:
-                continue
+            projects_by_user.setdefault(u.id, {'user': u, 'projects': []})
+            projects_by_user[u.id]['projects'].append(project)
 
-            # Unique constraint makes this race-safe across concurrent requests,
-            # so the email goes out at most once per user per project per day.
-            _, email_due_today = EmailLog.objects.get_or_create(
-                user=u, key=f'assessment_overdue_{project.id}', sent_date=today,
-            )
-            if not email_due_today:
-                continue
+    from .email_utils import send_auto_email, content_unchanged_since_last_send
 
-            from .email_utils import send_auto_email
+    for entry in projects_by_user.values():
+        u = entry['user']
+        if not u.email:
+            continue
 
-            display_name = f"{u.first_name} {u.last_name}".strip() or u.username
+        user_projects = entry['projects']
 
-            context = {
-                'recipient_name': display_name,
-                'projects': [{
-                    'code': project.code,
-                    'name': project.name,
-                    'assessment_date': project.assessment_date.strftime('%d %b %Y') if project.assessment_date else '—',
-                }],
-                'portal_url': frontend_url,
-                'year': today.year,
-            }
-            try:
-                html_message = render_to_string('email/assessment_overdue.html', context)
-            except Exception as e:
-                logger.error(f"Failed to render assessment_overdue template: {e}")
-                html_message = None
+        # At most once per user per day, and skipped entirely on later days if the
+        # same set of projects is still overdue (no need to repeat an unchanged list).
+        if content_unchanged_since_last_send(u, 'assessment_overdue', sorted(p.id for p in user_projects)):
+            continue
 
-            send_auto_email(
-                "Assessment overdue",
-                f"Assessment date has been crossed for project {project.code}.\n\nPlease review it in the Risk Management Portal.",
-                [u.email],
-                html_message=html_message,
-            )
+        display_name = f"{u.first_name} {u.last_name}".strip() or u.username
+
+        context = {
+            'recipient_name': display_name,
+            'projects': [{
+                'code': p.code,
+                'name': p.name,
+                'assessment_date': p.assessment_date.strftime('%d %b %Y') if p.assessment_date else '—',
+            } for p in user_projects],
+            'portal_url': frontend_url,
+            'year': today.year,
+        }
+        try:
+            html_message = render_to_string('email/assessment_overdue.html', context)
+        except Exception as e:
+            logger.error(f"Failed to render assessment_overdue template: {e}")
+            html_message = None
+
+        project_codes = ', '.join(p.code for p in user_projects)
+        send_auto_email(
+            "Assessment overdue",
+            f"Assessment date has been crossed for: {project_codes}.\n\nPlease review in the Risk Management Portal.",
+            [u.email],
+            html_message=html_message,
+        )
 
 
 def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None, comment=''):
@@ -670,12 +693,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        # Card status reflects this user's own pending requests, not the whole project's.
+        # Card status reflects the whole project's pending state, not just this
+        # viewer's own requests -- otherwise it goes green for one user while other
+        # departments still have unapproved changes outstanding.
         pending_exists = Exists(
             RiskChangeRequest.objects.filter(
                 project=OuterRef('pk'),
-                status='PENDING',
-                requested_by=user
+                status='PENDING'
             )
         )
         if user.is_superuser:
@@ -1513,6 +1537,23 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
             return Response({'group_key': 'This field is required.'}, status=status.HTTP_400_BAD_REQUEST)
         count = self.get_queryset().filter(group_key=group_key).update(is_read=True)
         return Response({'status': 'read', 'count': count})
+
+    @action(detail=False, methods=['post'])
+    def email_me_summary(self, request):
+        """On-demand version of the scheduled daily/weekly digest: sends the
+        requesting user their own summary of undone work right now."""
+        from .email_utils import send_daily_digest_for_user
+        from .permissions import get_digest_role_type
+
+        user = request.user
+        if not user.email:
+            return Response({'detail': 'Your account has no email address on file.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        role_type = get_digest_role_type(user)
+        sent = send_daily_digest_for_user(user, role_type)
+        if not sent:
+            return Response({'sent': False, 'detail': "You're all caught up -- nothing pending to summarize."})
+        return Response({'sent': True, 'detail': f'Summary emailed to {user.email}.'})
 
 class RiskChangeRequestViewSet(viewsets.ModelViewSet):
     serializer_class = RiskChangeRequestSerializer

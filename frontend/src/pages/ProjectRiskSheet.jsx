@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
-import DataTable from '../components/common/DataTable';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -368,7 +367,8 @@ const ProjectRiskSheet = () => {
     const [riskFormData, setRiskFormData] = useState({});
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
-    const [riskView, setRiskView] = useState('table');
+    const [riskView, setRiskView] = useState('cards');
+    const [detailRisk, setDetailRisk] = useState(null);
     const [viewerUrl, setViewerUrl] = useState(null);
     const [showDetails, setShowDetails] = useState(false);
     const [showAssessment, setShowAssessment] = useState(false);
@@ -381,7 +381,6 @@ const ProjectRiskSheet = () => {
     const [approvalNoteOverrides, setApprovalNoteOverrides] = useState(null);
     const [approvalNote, setApprovalNote] = useState('');
 
-    const [editingCell, setEditingCell] = useState(null); // { riskId, field }
     const [approvalForm, setApprovalForm] = useState({ likelihood: 1, impact: 1, weightage: '1' });
     const canSeeSystemApprovals = canSystemApprove() || user?.user?.is_superuser;
 
@@ -604,7 +603,7 @@ const ProjectRiskSheet = () => {
         if (e) e.preventDefault();
         setSaving(true);
         try {
-            const riskId = editingRisk ? editingRisk.id : (editingCell ? editingCell.riskId : null);
+            const riskId = editingRisk?.id;
             if (!riskId) return;
             
             const payload = sanitizeRiskPayload({ ...riskFormData });
@@ -623,7 +622,6 @@ const ProjectRiskSheet = () => {
                         : 'Risk updated successfully.'
             });
             setEditingRisk(null);
-            setEditingCell(null);
             fetchData(true);
         } catch (err) {
             console.error('Failed to update risk:', err.response?.data || err.message);
@@ -633,48 +631,6 @@ const ProjectRiskSheet = () => {
         }
     };
 
-    const handleInlineSave = async (risk, field, value) => {
-        // Validation
-        if (field === 'likelihood' || field === 'impact') {
-            const val = parseInt(value);
-            if (isNaN(val) || val < 1 || val > 5) {
-                pushToast({ type: 'error', title: 'Validation Error', message: 'Value must be between 1 and 5' });
-                return;
-            }
-        }
-
-        const currentValue = (() => {
-            const proposedValue = risk?.proposed_metrics?.[field];
-            const currentFieldValue = risk?.[field];
-            if (field === 'likelihood' || field === 'impact') {
-                return Number(proposedValue ?? currentFieldValue ?? '');
-            }
-            return String(proposedValue ?? currentFieldValue ?? '');
-        })();
-        const nextValue = field === 'likelihood' || field === 'impact' ? Number(value) : String(value ?? '');
-
-        if (currentValue === nextValue) {
-            setEditingCell(null);
-            return;
-        }
-
-        try {
-            // Convert empty string to null for decimal fields (DRF rejects '' for DecimalField)
-            const sanitizedValue = (field === 'financial_impact' && (value === '' || value === undefined)) ? null : value;
-            await axios.patch(`/api/risks/${risk.id}/`, { [field]: sanitizedValue });
-            pushToast({
-                type: 'success',
-                title: isDeptLevel ? 'Submitted' : 'Success',
-                message: isDeptLevel ? 'Change sent for admin approval.' : 'Updated'
-            });
-            setEditingCell(null);
-            fetchData(true);
-        } catch (err) {
-            console.error('Failed to update risk field:', err.response?.data || err.message);
-            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update' });
-        }
-    };
-    
     const handleFileUpload = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -800,11 +756,6 @@ const ProjectRiskSheet = () => {
         });
         setShowDetails(false);
         setShowAssessment(false);
-    };
-
-    const openRiskEditFromCell = (risk) => {
-        if (!canEditRow(risk)) return;
-        openEditModal(risk);
     };
 
     const handleApproval = async (approvalId, action, overrides = null) => {
@@ -1012,6 +963,21 @@ const ProjectRiskSheet = () => {
         };
     };
 
+    // The raw change-request payload only carries the fields the requester actually
+    // edited (likelihood/impact/weightage) -- it never carries a precomputed score,
+    // so reading `approval.payload.risk_score` was always falling back to the risk's
+    // stale current score even when L/I/W were proposed. Recompute it the same way
+    // the backend's _build_proposed_metrics does: (L * I * W) / 5.
+    const getProposedScore = (approval) => {
+        const payload = approval.payload || {};
+        const current = approval.risk_entry_details || {};
+        const l = payload.likelihood ?? current.likelihood;
+        const i = payload.impact ?? current.impact;
+        const w = payload.weightage ?? current.weightage;
+        if (l == null || i == null || w == null) return null;
+        return (Number(l) * Number(i) * Number(w)) / 5;
+    };
+
     const getScoreBadge = (score) => {
         const s = Number(score);
         if (s >= 3.5) return "bg-rose-600 text-white border-rose-700 shadow-sm shadow-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800";
@@ -1022,16 +988,17 @@ const ProjectRiskSheet = () => {
 
 
     const getTrendIcon = (trend) => {
+        const base = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black border";
         switch (trend) {
             case 'up':
-                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-red-600 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded border border-red-200 dark:border-red-800"><TrendingUp size={11} /> Increasing</span>;
+                return <span className={clsx(base, "text-red-600 bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800")}><TrendingUp size={12} /> Increasing</span>;
             case 'down':
-                return <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800"><TrendingDown size={11} /> Decreasing</span>;
+                return <span className={clsx(base, "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800")}><TrendingDown size={12} /> Decreasing</span>;
             case 'new':
-                return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/20 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">New</span>;
+                return <span className={clsx(base, "text-blue-600 bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800")}>New</span>;
             case 'stable':
             default:
-                return <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 dark:bg-amber-950/20 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800"><Minus size={11} /> No Change</span>;
+                return <span className={clsx(base, "text-amber-600 bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800")}><Minus size={12} /> No Change</span>;
         }
     };
 
@@ -1081,7 +1048,7 @@ const ProjectRiskSheet = () => {
             return {
                 id: risk.id,
                 s_no: idx + 1,
-                category: risk.sub_risk_details?.category_name || '',
+                category: risk.category_name || risk.sub_risk_details?.category_name || '',
                 sub_risk: risk.sub_risk_details?.name || '',
                 description: risk.description || '',
                 owner: risk.owner_name || '',
@@ -1100,259 +1067,22 @@ const ProjectRiskSheet = () => {
                     risk.other_impact || '',
                 ].filter(Boolean).join(' - '),
                 trend: risk.trend || '',
+                aging_days: risk.aging_days ?? null,
+                owner_last_activity: risk.owner_last_acknowledged_at || risk.updated_at || null,
+                score_delta_pct: risk.score_delta_pct ?? null,
+                score_changed_at: risk.score_changed_at || null,
                 risk,
             };
         });
     })();
 
-    const editableCell = (risk) => clsx(canEditRow(risk) && "cursor-pointer hover:bg-blue-100/50 dark:hover:bg-blue-500/20");
-
-    const inlineScoreCell = (field) => (val, row) => {
-        const risk = row.risk;
-        const proposed = risk.proposed_metrics?.[field];
-        const isProposed = proposed !== undefined && proposed !== null;
-        if (editingCell?.riskId === risk.id && editingCell?.field === field) {
-            return (
-                <input
-                    type="number" min="1" max="5" autoFocus
-                    className="w-10 text-center bg-white dark:bg-slate-800 border border-blue-500 rounded-sm font-bold text-slate-900 dark:text-slate-100"
-                    defaultValue={val}
-                    onBlur={(e) => handleInlineSave(risk, field, e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleInlineSave(risk, field, e.target.value)}
-                />
-            );
-        }
-        return (
-            <span
-                onClick={() => canEditRow(risk) && setEditingCell({ riskId: risk.id, field })}
-                className={clsx("block font-bold", editableCell(risk), isProposed ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-slate-900 dark:text-slate-100")}
-            >
-                {val}
-            </span>
-        );
-    };
-
-    // Every non-score cell opens the edit modal, same as the old grid did.
-    const openOnClick = (row, node) => (
-        <div onClick={() => openRiskEditFromCell(row.risk)} className={editableCell(row.risk)}>{node}</div>
-    );
-
-    const matrixColumns = [
-        {
-            key: 's_no', label: '#', width: '48px', filterable: false, className: 'text-center',
-            // The anchor the "highlight" query param scrolls to lives here.
-            render: (val, row) => <span id={`risk-row-${row.id}`} className="font-bold text-[10px] text-slate-400">{val}</span>,
-        },
-        { key: 'category', label: 'Category', render: (val) => <span className="font-bold text-[10px] text-slate-500 dark:text-slate-400">{val}</span> },
-        {
-            key: 'sub_risk', label: 'Sub-risk',
-            render: (val, row) => {
-                const hasPendingApproval = (row.risk.pending_change_count || 0) > 0 || (row.risk.proposed_metrics && Object.keys(row.risk.proposed_metrics).length > 0);
-                return (
-                    <div className="flex flex-col gap-1.5">
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{val}</span>
-                        {hasPendingApproval && (
-                            <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20">
-                                <AlertCircle size={10} className="shrink-0" /> Pending Approval
-                            </span>
-                        )}
-                    </div>
-                );
-            },
-        },
-        { key: 'description', label: 'Risk description', width: '260px', render: (val, row) => openOnClick(row, <span className="text-slate-600 dark:text-slate-400 leading-relaxed">{val}</span>) },
-        {
-            key: 'owner', label: 'Owner', width: '150px',
-            filterType: 'select',
-            filterOptions: departments.map(d => ({ value: String(d.id), label: d.name })),
-            filter: (_val, selected, row) => String(row.risk.owner) === String(selected),
-            render: (val, row) => (
-                <div className="flex items-center gap-2">
-                    <div className="h-6 w-6 rounded-sm bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                        {(val || 'U')[0]}
-                    </div>
-                    <div className="flex flex-col">
-                        <span className="font-bold text-slate-700 dark:text-slate-300 break-words">{val || '-'}</span>
-                        {row.risk.owner_position && <span className="text-[10px] text-slate-400 font-semibold break-words">{row.risk.owner_position}</span>}
-                    </div>
-                </div>
-            ),
-        },
-        {
-            key: 'departments', label: 'Cross-Department', width: '180px',
-            filterType: 'select',
-            filterOptions: departments.map(d => ({ value: String(d.id), label: d.name })),
-            filter: (_val, selected, row) => [row.risk.owner, ...(row.risk.cross_function_departments || [])].map(String).includes(String(selected)),
-            render: (_val, row) => (
-                <div className="flex flex-wrap gap-1.5">
-                    {(row.risk.cross_function_department_names || []).length === 0 ? (
-                        <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-400 dark:bg-slate-800 dark:text-slate-500">NA</span>
-                    ) : row.risk.cross_function_department_names.map((name) => (
-                        <span key={name} className="rounded bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">{name}</span>
-                    ))}
-                </div>
-            ),
-        },
-        { key: 'likelihood', label: 'L', width: '64px', className: 'text-center', filterType: 'select', filterOptions: ['1', '2', '3', '4', '5'], render: inlineScoreCell('likelihood') },
-        { key: 'impact', label: 'I', width: '64px', className: 'text-center', filterType: 'select', filterOptions: ['1', '2', '3', '4', '5'], render: inlineScoreCell('impact') },
-        {
-            key: 'weightage', label: 'W', width: '64px', className: 'text-center',
-            filterType: 'select', filterOptions: ['0.75', '1', '1.25'],
-            render: (val, row) => openOnClick(row, (
-                <span className={clsx(row.risk.proposed_metrics?.weightage != null ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-slate-500 dark:text-slate-400 font-medium")}>{val}</span>
-            )),
-        },
-        {
-            key: 'score', label: 'Score', width: '80px', className: 'text-center',
-            render: (val, row) => (
-                <span className={clsx(
-                    "inline-block px-2 py-0.5 rounded-sm font-bold text-[11px] border",
-                    row.risk.proposed_metrics?.risk_score != null
-                        ? "bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 font-extrabold"
-                        : getScoreBadge(row.risk.risk_score)
-                )}>
-                    {Number(val).toFixed(1)}
-                </span>
-            ),
-        },
-        {
-            // ponytail: Intensity is derived from Score - filtering it filters the label, not the number.
-            key: 'intensity', label: 'Intensity', width: '90px', className: 'text-center',
-            filterType: 'select', filterOptions: ['Critical', 'High', 'Medium', 'Low'],
-            render: (val, row) => {
-                const isProposed = row.risk.proposed_metrics?.risk_score != null;
-                return (
-                    <>
-                        <div className={clsx("h-2 w-full rounded-full mt-1.5", isProposed ? "bg-amber-400 dark:bg-amber-500" : getScoreBadge(row.risk.risk_score).split(' ')[0])} />
-                        <span className={clsx("text-[9px] font-bold mt-1 block", isProposed ? "text-amber-600 dark:text-amber-400" : "text-slate-400")}>
-                            {isProposed ? 'Proposed' : val}
-                        </span>
-                    </>
-                );
-            },
-        },
-        {
-            key: 'justification', label: 'Justification', width: '200px',
-            render: (val, row) => openOnClick(row, (
-                <div className="flex flex-col gap-1 text-[11px] italic text-slate-500 dark:text-slate-400">
-                    {row.risk.proposed_metrics?.justification !== undefined ? (
-                        <div className="flex flex-col gap-1">
-                            <span className="font-bold text-amber-600 dark:text-amber-400">{row.risk.proposed_metrics.justification || '-'}</span>
-                            <span className="line-through text-[9px] opacity-70">{val || '-'}</span>
-                        </div>
-                    ) : <span>{val || '-'}</span>}
-                    {row.risk.previous_justification && (
-                        <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400">
-                            <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
-                            {row.risk.previous_justification}
-                        </div>
-                    )}
-                </div>
-            )),
-        },
-        {
-            key: 'existing_control', label: 'Existing control', width: '200px',
-            render: (val, row) => openOnClick(row, (
-                row.risk.proposed_metrics?.existing_control !== undefined ? (
-                    <div className="flex flex-col gap-1 text-[11px]">
-                        <span className="font-bold text-amber-600 dark:text-amber-400">{row.risk.proposed_metrics.existing_control || '-'}</span>
-                        <span className="line-through text-[9px] opacity-70">{val || '-'}</span>
-                    </div>
-                ) : <span className="text-[11px] text-slate-500 dark:text-slate-400">{val || '-'}</span>
-            )),
-        },
-        {
-            key: 'mitigation_action', label: 'Mitigation action', width: '260px',
-            render: (val, row) => openOnClick(row, (
-                <div className="flex flex-col gap-1">
-                    {row.risk.proposed_metrics?.mitigation_action !== undefined ? (
-                        <>
-                            <span className="text-amber-600 dark:text-amber-400 font-bold leading-relaxed block">{row.risk.proposed_metrics.mitigation_action || '-'}</span>
-                            <span className="text-slate-400/50 dark:text-slate-500/50 line-through text-[10px] leading-relaxed block">{val || '-'}</span>
-                        </>
-                    ) : (
-                        <span className="text-slate-600 dark:text-slate-400 font-bold leading-relaxed block">{val || '-'}</span>
-                    )}
-                    {row.risk.previous_mitigation && (
-                        <div className="mt-1 p-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded text-[9px] text-slate-400 font-normal">
-                            <span className="font-bold text-[8px] block mb-0.5">Prev Month:</span>
-                            {row.risk.previous_mitigation}
-                        </div>
-                    )}
-                </div>
-            )),
-        },
-        {
-            key: 'mitigation_metrics', label: 'Mitigation Metrics', width: '200px',
-            render: (val, row) => openOnClick(row, (
-                <div className="flex flex-col gap-1 text-[10px] leading-relaxed">
-                    <span className="text-slate-600 dark:text-slate-400 font-bold">{val || '-'}</span>
-                    {row.risk.mitigation_linked_to_bplan && (
-                        <span className="inline-flex items-center gap-1 self-start rounded bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                            Linked to B-Plan
-                        </span>
-                    )}
-                </div>
-            )),
-        },
-        {
-            key: 'impact_quantification', label: 'Quantification of Impact', width: '220px',
-            render: (_val, row) => {
-                const risk = row.risk;
-                const proposed = risk.proposed_metrics || {};
-                return openOnClick(row, (
-                    <div className="flex flex-col gap-1 text-[11px] leading-normal">
-                        {proposed.financial_impact !== undefined ? (
-                            <div className="flex flex-col">
-                                {proposed.financial_impact !== null && <span className="font-extrabold text-amber-600 dark:text-amber-400">Proposed: INR {proposed.financial_impact} Cr</span>}
-                                {risk.financial_impact != null && <span className="text-[10px] text-slate-400 line-through">Current: INR {risk.financial_impact} Cr</span>}
-                            </div>
-                        ) : (risk.financial_impact != null ? (
-                            <span className="font-extrabold text-slate-700 dark:text-slate-300">INR {risk.financial_impact} Cr</span>
-                        ) : null)}
-                        {proposed.other_impact !== undefined ? (
-                            <div className="flex flex-col">
-                                <p className="font-bold text-amber-600 dark:text-amber-400 italic">Proposed: {proposed.other_impact || 'Empty'}</p>
-                                {risk.other_impact && <p className="text-[10px] text-slate-400 line-through italic">Current: {risk.other_impact}</p>}
-                            </div>
-                        ) : (risk.other_impact ? <p className="text-slate-500 dark:text-slate-400 italic font-medium">{risk.other_impact}</p> : null)}
-                        {!risk.financial_impact && !risk.other_impact && proposed.financial_impact === undefined && proposed.other_impact === undefined && (
-                            <span className="text-slate-400">-</span>
-                        )}
-                    </div>
-                ));
-            },
-        },
-        {
-            key: 'trend', label: 'Trend', width: '70px', className: 'text-center',
-            filterType: 'select',
-            filterOptions: [
-                { value: 'up', label: 'Increasing' },
-                { value: 'down', label: 'Decreasing' },
-                { value: 'stable', label: 'No Change' },
-                { value: 'new', label: 'New' },
-            ],
-            render: (val) => getTrendIcon(val),
-        },
-        {
-            key: 'actions', label: 'Actions', width: '80px', className: 'text-center',
-            sortable: false, filterable: false, exportable: false,
-            render: (_val, row) => (
-                <div className="flex items-center justify-center gap-1">
-                    {canEditRow(row.risk) && (
-                        <button onClick={() => openEditModal(row.risk)} className="p-1 text-slate-400 hover:text-blue-600 transition">
-                            <Edit2 size={14} />
-                        </button>
-                    )}
-                    {canEditApprovals() && (
-                        <button onClick={() => handleEscalateRisk(row.id)} className="p-1 text-slate-400 hover:text-amber-600 transition" title="Escalate to department head">
-                            <AlertTriangle size={14} />
-                        </button>
-                    )}
-                </div>
-            ),
-        },
-    ];
+    const AGING_STALE_DAYS = 45;
+    const AGING_WARN_DAYS = 30;
+    const agingTheme = (days) => days >= AGING_STALE_DAYS
+        ? 'text-rose-600 bg-rose-50 border-rose-200 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-800'
+        : days >= AGING_WARN_DAYS
+            ? 'text-amber-600 bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800'
+            : 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800';
 
     return (
         <>
@@ -1432,7 +1162,10 @@ const ProjectRiskSheet = () => {
                                                 <div>
                                                     <span className="text-slate-400 font-bold block">Score</span>
                                                     <p className="font-semibold text-slate-700 dark:text-slate-300">
-                                                        {approval.payload?.risk_score ?? approval.risk_entry_details?.risk_score ?? '-'}
+                                                        {(() => {
+                                                            const proposedScore = getProposedScore(approval);
+                                                            return proposedScore !== null ? proposedScore.toFixed(1) : (approval.risk_entry_details?.risk_score ?? '-');
+                                                        })()}
                                                     </p>
                                                 </div>
                                             </div>
@@ -1507,9 +1240,15 @@ const ProjectRiskSheet = () => {
                         <KpiCard
                             label="Assessment Date"
                             value={project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Pending'}
-                            sub={project.is_assessment_acknowledged ? `Acknowledged${project.assessment_acknowledged_by_name ? ' by ' + project.assessment_acknowledged_by_name : ''}` : '5 business days prior'}
+                            sub={
+                                project.is_overdue
+                                    ? 'Overdue -- action needed'
+                                    : project.is_assessment_acknowledged
+                                        ? `Acknowledged${project.assessment_acknowledged_by_name ? ' by ' + project.assessment_acknowledged_by_name : ''}`
+                                        : '5 business days prior'
+                            }
                             icon={AlertCircle}
-                            theme="indigo"
+                            theme={project.is_overdue ? 'rose' : 'indigo'}
                             editable={canSystemApprove()}
                             inputType="date"
                             onSave={async (val) => {
@@ -1544,7 +1283,32 @@ const ProjectRiskSheet = () => {
                     </div>
                 )}
 
-                <SectionCard 
+                {project.department_scores && project.department_scores.length > 0 && (
+                    <SectionCard
+                        title="Department Scores"
+                        subtitle="Average risk score per owning department, for performance tracking"
+                        className="border border-enterprise-line shadow-sm rounded-md"
+                    >
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                            {project.department_scores.map((dept) => (
+                                <div
+                                    key={dept.department_id}
+                                    className="flex items-center justify-between gap-3 rounded-lg border border-enterprise-line dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-3"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-[12px] font-bold text-slate-800 dark:text-slate-200 truncate">{dept.department_name}</p>
+                                        <p className="text-[10px] font-semibold text-slate-400">{dept.risk_count} {dept.risk_count === 1 ? 'risk' : 'risks'}</p>
+                                    </div>
+                                    <span className={clsx("shrink-0 px-2.5 py-1 rounded-full text-[12px] font-black border", getScoreBadge(dept.avg_score))}>
+                                        {dept.avg_score.toFixed(1)}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </SectionCard>
+                )}
+
+                <SectionCard
                     noPadding={true}
                     title={
                         <span className="flex items-center gap-2.5">
@@ -1560,11 +1324,11 @@ const ProjectRiskSheet = () => {
                                 <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
                             </div>
                             <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md shrink-0">
-                                <button 
-                                    onClick={() => setRiskView('table')}
-                                    className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
+                                <button
+                                    onClick={() => setRiskView('cards')}
+                                    className={clsx("p-1 rounded-sm transition-all text-[10px] font-bold px-2", riskView === 'cards' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-400')}
                                 >
-                                    Table
+                                    Cards
                                 </button>
                                 <button 
                                     onClick={() => setRiskView('viz')}
@@ -1582,23 +1346,78 @@ const ProjectRiskSheet = () => {
                         <RiskHeatmap risks={risks} />
                     ) : (
                         <div className="overflow-x-auto">
-                            <DataTable
-                                columns={matrixColumns}
-                                rows={matrixRows}
-                                rowKey="id"
-                                minWidth="1400px"
-                                exportFileName={`Risk_Matrix_${project.code}`}
-                                emptyTitle="No risks match this view"
-                                emptyDescription="Clear the search or column filters to see the full matrix."
-                                rowClassName={(row) => clsx(
-                                    flashIds.has(row.id) && 'animate-row-flash',
-                                    String(row.id) === highlightRiskId
-                                        ? 'ring-2 ring-inset ring-blue-500 bg-blue-50/70 dark:bg-blue-500/10'
-                                        : ((row.risk.pending_change_count || 0) > 0 || (row.risk.proposed_metrics && Object.keys(row.risk.proposed_metrics).length > 0))
-                                            ? 'bg-amber-50/90 dark:bg-amber-950/20 border-l-4 border-l-amber-500'
-                                            : ''
-                                )}
-                            />
+                            {matrixRows.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+                                    <AlertCircle size={28} className="mb-2 opacity-30" />
+                                    <p className="text-sm font-bold">No risks match this view</p>
+                                    <p className="text-xs mt-1">Add a risk entry to get started.</p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 p-4">
+                                    {matrixRows.map((row) => {
+                                        const risk = row.risk;
+                                        const isProposed = risk.proposed_metrics?.risk_score != null;
+                                        const hasPending = (risk.pending_change_count || 0) > 0 || (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
+                                        return (
+                                            <div
+                                                key={row.id}
+                                                id={`risk-row-${row.id}`}
+                                                onClick={() => setDetailRisk(row)}
+                                                className={clsx(
+                                                    "group cursor-pointer rounded-xl border bg-white dark:bg-slate-900 p-4 shadow-sm transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col gap-3",
+                                                    flashIds.has(row.id) && 'animate-row-flash',
+                                                    String(row.id) === highlightRiskId
+                                                        ? 'ring-2 ring-blue-500 border-blue-300 bg-blue-50/60 dark:bg-blue-500/10'
+                                                        : hasPending
+                                                            ? 'border-amber-300/70 dark:border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/10'
+                                                            : 'border-enterprise-line dark:border-slate-800'
+                                                )}
+                                            >
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <span className="text-[10px] font-black uppercase tracking-wide text-slate-400 truncate">{row.category || '—'}</span>
+                                                    <span className={clsx(
+                                                        "shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black border",
+                                                        isProposed ? "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800" : getScoreBadge(risk.risk_score)
+                                                    )}>
+                                                        {Number(row.score).toFixed(1)}
+                                                    </span>
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-[14px] font-bold text-slate-900 dark:text-white leading-snug">{row.sub_risk || 'Risk Entry'}</h4>
+                                                    <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400 line-clamp-2">{row.description || 'No description'}</p>
+                                                </div>
+                                                {hasPending && (
+                                                    <span className="inline-flex items-center gap-1 self-start rounded bg-amber-100/80 dark:bg-amber-950/50 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20">
+                                                        <AlertCircle size={10} className="shrink-0" /> Pending Approval
+                                                    </span>
+                                                )}
+                                                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                                    <span className="truncate">{row.owner || 'Unassigned'}</span>
+                                                    <span className="shrink-0">L{row.likelihood} · I{row.impact} · W{row.weightage}</span>
+                                                </div>
+                                                <div>
+                                                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                                        <div
+                                                            className={clsx("h-full rounded-full", isProposed ? "bg-amber-400 dark:bg-amber-500" : getScoreBadge(risk.risk_score).split(' ')[0])}
+                                                            style={{ width: `${Math.min(100, (row.score / 5) * 100)}%` }}
+                                                        />
+                                                    </div>
+                                                    <div className="mt-1 flex items-center justify-between">
+                                                        <span className={clsx("inline-block text-[10px] font-black", isProposed ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-400")}>
+                                                            {isProposed ? 'Proposed' : row.intensity}
+                                                        </span>
+                                                        {row.aging_days !== null && (
+                                                            <span className={clsx("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-black", agingTheme(row.aging_days))}>
+                                                                <Calendar size={9} /> Aging {row.aging_days}d
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                             <div className="sticky left-0 mt-6 min-w-full max-w-full pb-4">
                                 <SectionCard 
                                     title="Project Attachments"
@@ -1662,6 +1481,142 @@ const ProjectRiskSheet = () => {
                     )}
                 </SectionCard>
             </div>
+
+            {detailRisk && (() => {
+                const row = detailRisk;
+                const risk = row.risk;
+                const isProposed = risk.proposed_metrics?.risk_score != null;
+                return (
+                    <Modal isOpen={true} onClose={() => setDetailRisk(null)} title={row.sub_risk || 'Risk Entry'} widthClass="max-w-2xl" hideCloseButton>
+                        <div className="space-y-5 py-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                {row.category && (
+                                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{row.category}</span>
+                                )}
+                                <span className={clsx(
+                                    "px-2.5 py-1 rounded-full text-[11px] font-black border",
+                                    isProposed ? "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800" : getScoreBadge(risk.risk_score)
+                                )}>
+                                    Score {Number(row.score).toFixed(1)} · {isProposed ? 'Proposed' : row.intensity}
+                                </span>
+                                {getTrendIcon(row.trend)}
+                                {row.score_delta_pct !== null && (
+                                    <span className={clsx(
+                                        "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black border",
+                                        row.score_delta_pct > 0
+                                            ? "text-red-600 bg-red-50 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800"
+                                            : row.score_delta_pct < 0
+                                                ? "text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800"
+                                                : "text-slate-500 bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700"
+                                    )}>
+                                        {row.score_delta_pct > 0 ? <TrendingUp size={12} /> : row.score_delta_pct < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}
+                                        {row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}% Δ
+                                    </span>
+                                )}
+                                {row.aging_days !== null && (
+                                    <span className={clsx("inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black border", agingTheme(row.aging_days))}>
+                                        <Calendar size={12} /> {row.aging_days}d since owner update
+                                    </span>
+                                )}
+                                {(risk.pending_change_count > 0 || (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0)) && (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 dark:bg-amber-950/50 px-2.5 py-1 text-[9px] font-black text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20">
+                                        <AlertCircle size={10} className="shrink-0" /> Pending Approval
+                                    </span>
+                                )}
+                            </div>
+
+                            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">{row.description || 'No description'}</p>
+
+                            <div className="grid grid-cols-2 gap-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-3.5 text-[12px]">
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Owner</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.owner || '-'}{risk.owner_position ? ` (${risk.owner_position})` : ''}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Cross-department</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.departments || 'NA'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Likelihood / Impact / Weightage</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.likelihood} / {row.impact} / {row.weightage}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Quantification of impact</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.impact_quantification || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Risk owner last update</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                        {row.owner_last_activity ? new Date(row.owner_last_activity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}
+                                        {row.aging_days !== null && <span className="text-slate-400 font-medium"> ({row.aging_days}d ago)</span>}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Last score change</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                        {row.score_changed_at ? new Date(row.score_changed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No change yet'}
+                                        {row.score_delta_pct !== null && (
+                                            <span className={clsx("font-medium", row.score_delta_pct > 0 ? "text-red-500" : row.score_delta_pct < 0 ? "text-emerald-500" : "text-slate-400")}>
+                                                {' '}({row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}%)
+                                            </span>
+                                        )}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="space-y-3.5 border-t border-enterprise-line dark:border-slate-800 pt-4">
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Justification</span>
+                                    <p className="text-[12px] italic text-slate-500 dark:text-slate-400">{row.justification || '-'}</p>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Existing control</span>
+                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.existing_control || '-'}</p>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation action</span>
+                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.mitigation_action || '-'}</p>
+                                </div>
+                                {row.mitigation_metrics && (
+                                    <div>
+                                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation metrics</span>
+                                        <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.mitigation_metrics}</p>
+                                        {risk.mitigation_linked_to_bplan && (
+                                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                                                Linked to B-Plan
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 pt-4">
+                            {canEditApprovals() && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setDetailRisk(null); handleEscalateRisk(risk.id); }}
+                                    className="h-10 px-5 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-all duration-200 active:scale-95"
+                                >
+                                    <AlertTriangle size={16} /> Escalate
+                                </button>
+                            )}
+                            {canEditRow(risk) && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setDetailRisk(null); openEditModal(risk); }}
+                                    className="btn-primary"
+                                >
+                                    <Edit2 size={16} /> Edit
+                                </button>
+                            )}
+                            <button type="button" onClick={() => setDetailRisk(null)} className="btn-secondary">
+                                Close
+                            </button>
+                        </div>
+                    </Modal>
+                );
+            })()}
 
             {/* Modals moved outside to prevent transform conflicts */}
             {(editingRisk || isAddModalOpen) && (() => {

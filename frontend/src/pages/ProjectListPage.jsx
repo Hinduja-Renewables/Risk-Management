@@ -613,6 +613,14 @@ const ProjectListPage = () => {
                                         </div>
                                     </div>
                                     <div>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Type</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.taken_type || 'N/A'}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Installation</p>
+                                        <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300 truncate">{project.installation_type || 'N/A'}</p>
+                                    </div>
+                                    <div>
                                         <p className="text-[10px] font-bold text-slate-400 mb-0.5">Assessment date</p>
                                         <p className="text-[12px] font-bold text-slate-700 dark:text-slate-300">
                                             {project.assessment_date ? new Date(project.assessment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Pending'}
@@ -702,6 +710,13 @@ const ProjectListPage = () => {
                                         label: 'Taken type',
                                         filterType: 'select',
                                         filterOptions: ['Utility', 'C&I'],
+                                        render: (val) => val || '-',
+                                    },
+                                    {
+                                        key: 'installation_type',
+                                        label: 'Installation type',
+                                        filterType: 'select',
+                                        filterOptions: ['Ground Mount', 'Roof Top'],
                                         render: (val) => val || '-',
                                     },
                                     {

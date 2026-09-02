@@ -68,11 +68,32 @@ class ProjectSerializer(serializers.ModelSerializer):
     assessment_acknowledged_by_name = serializers.SerializerMethodField()
     has_pending_approvals = serializers.SerializerMethodField()
     risk_score = serializers.SerializerMethodField()
+    department_scores = serializers.SerializerMethodField()
 
     def get_risk_score(self, obj):
         # Match dashboard: only likelihood > 2 entries count toward the score
         scores = [float(r.risk_score) for r in obj.risk_entries.all() if r.likelihood > 2]
         return round(sum(scores) / len(scores), 1) if scores else None
+
+    def get_department_scores(self, obj):
+        # Per-department rollup for department heads: average score of just that
+        # department's own risks on this project, same likelihood > 2 rule as the
+        # overall project score above so the numbers are directly comparable.
+        buckets = {}
+        for r in obj.risk_entries.all():
+            if r.likelihood <= 2 or not r.owner_id:
+                continue
+            bucket = buckets.setdefault(r.owner_id, {'department_id': r.owner_id, 'department_name': r.owner.name, 'scores': []})
+            bucket['scores'].append(float(r.risk_score))
+
+        result = [{
+            'department_id': b['department_id'],
+            'department_name': b['department_name'],
+            'avg_score': round(sum(b['scores']) / len(b['scores']), 1),
+            'risk_count': len(b['scores']),
+        } for b in buckets.values()]
+        result.sort(key=lambda d: d['avg_score'], reverse=True)
+        return result
 
     def get_is_assessment_acknowledged(self, obj):
         return bool(obj.assessment_date) and obj.assessment_ack_for_date == obj.assessment_date
@@ -295,6 +316,7 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     pending_change_count = serializers.SerializerMethodField()
     proposed_metrics = serializers.SerializerMethodField()
     aging_days = serializers.SerializerMethodField()
+    score_delta_pct = serializers.SerializerMethodField()
 
     def get_aging_days(self, obj):
         if isinstance(obj, dict):
@@ -304,6 +326,14 @@ class RiskEntrySerializer(serializers.ModelSerializer):
         if not reference:
             return None
         return (timezone.now() - reference).days
+
+    def get_score_delta_pct(self, obj):
+        if isinstance(obj, dict):
+            return None
+        if obj.previous_risk_score in (None, 0):
+            return None
+        old_score = float(obj.previous_risk_score)
+        return round(((float(obj.risk_score) - old_score) / old_score) * 100, 1)
 
     def get_previous_justification(self, obj):
         # Read from annotation set by RiskEntryViewSet.get_queryset()
@@ -352,7 +382,10 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = RiskEntry
         fields = '__all__'
-        read_only_fields = ['risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at']
+        read_only_fields = [
+            'risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at',
+            'previous_risk_score', 'score_changed_at',
+        ]
 
 
 class DepartmentRiskEntrySerializer(RiskEntrySerializer):
@@ -365,6 +398,7 @@ class DepartmentRiskEntrySerializer(RiskEntrySerializer):
         fields = '__all__'
         read_only_fields = [
             'risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at',
+            'previous_risk_score', 'score_changed_at',
             'project', 'sub_risk', 'description', 'likelihood', 'impact',
             'weightage', 'trend', 'owner',
         ]

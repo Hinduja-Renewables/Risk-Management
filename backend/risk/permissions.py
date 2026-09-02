@@ -261,6 +261,16 @@ def get_regular_users(project=None):
     return qs
 
 
+def get_digest_role_type(user):
+    """Classify a single user into the same super_admin/admin/user tiers the
+    daily/weekly digest commands group users into, for on-demand sends."""
+    if get_super_admins().filter(id=user.id).exists():
+        return 'super_admin'
+    if get_project_admins().filter(id=user.id).exists():
+        return 'admin'
+    return 'user'
+
+
 def get_system_edit_admins():
     """
     Return all active users who have system-level edit access (e.g. system_settings edit permission).

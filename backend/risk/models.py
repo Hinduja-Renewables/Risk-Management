@@ -167,6 +167,14 @@ class RiskEntry(models.Model):
         null=True, blank=True,
         help_text='Last time a user belonging to the owning department updated/acknowledged this risk (distinct from an admin/approver edit).'
     )
+    previous_risk_score = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text='risk_score immediately before the most recent change that actually moved it -- powers the % delta view.'
+    )
+    score_changed_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='When risk_score last actually changed (not just any save -- unrelated field edits do not bump this).'
+    )
 
     def save(self, *args, **kwargs):
         # Coerce to correct types to handle any string inputs from JSON payloads or other overrides
@@ -175,39 +183,41 @@ class RiskEntry(models.Model):
         self.weightage = float(self.weightage) if self.weightage is not None else 1.0
 
         # Calculation: (L * I * W) / 5
-        self.risk_score = (self.likelihood * self.impact * self.weightage) / 5.0
-        
-        # Track justification changes
+        new_score = (self.likelihood * self.impact * self.weightage) / 5.0
+
+        old_entry = None
         if self.pk:
             try:
                 old_entry = RiskEntry.objects.get(pk=self.pk)
-                if old_entry.justification != self.justification:
-                    self.is_justification_acknowledged = False
             except RiskEntry.DoesNotExist:
                 pass
 
-        # Autofill Trend from past and current data (L, I, W)
-        try:
-            # Query last snapshot for the same project and sub-risk
-            last_snapshot = RiskSnapshot.objects.filter(
-                project=self.project,
-                sub_risk=self.sub_risk
-            ).order_by('-snapshot_date').first()
-            
-            if last_snapshot:
-                prev_score = float(last_snapshot.risk_score)
-                curr_score = float(self.risk_score)
-                if curr_score > prev_score:
-                    self.trend = 'up'
-                elif curr_score < prev_score:
-                    self.trend = 'down'
-                else:
-                    self.trend = 'stable'
-            else:
-                self.trend = 'new'
-        except Exception:
+        if old_entry is None:
+            # Brand new risk: no prior score to trend/delta against.
             self.trend = 'new'
-        
+        else:
+            if old_entry.justification != self.justification:
+                self.is_justification_acknowledged = False
+
+            old_score = float(old_entry.risk_score)
+            if new_score > old_score:
+                self.trend = 'up'
+            elif new_score < old_score:
+                self.trend = 'down'
+            else:
+                self.trend = 'stable'
+
+            # Trend/delta are real-time (relative to this risk's own last score), not
+            # tied to the weekly/month-end RiskSnapshot cadence -- that snapshot history
+            # is kept separately for the Historical Repository's month-over-month view.
+            if new_score != old_score:
+                self.previous_risk_score = old_entry.risk_score
+                self.score_changed_at = timezone.now()
+            else:
+                self.previous_risk_score = old_entry.previous_risk_score
+                self.score_changed_at = old_entry.score_changed_at
+
+        self.risk_score = new_score
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -378,12 +388,14 @@ class InAppNotification(models.Model):
 
 
 class EmailLog(models.Model):
-    """Tracks daily-throttled emails so a notification (e.g. overdue assessment)
-    sends at most once per user per day, independent of how many times the
-    triggering check (e.g. login) runs that day."""
+    """Tracks throttled emails: at most once per user per day (independent of how
+    many times the triggering check, e.g. login, runs that day), and skipped
+    entirely on a later day if `content_hash` still matches what was last sent --
+    so an unchanged pending list doesn't get re-emailed every single day."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_logs')
     key = models.CharField(max_length=100)
     sent_date = models.DateField()
+    content_hash = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         unique_together = ('user', 'key', 'sent_date')

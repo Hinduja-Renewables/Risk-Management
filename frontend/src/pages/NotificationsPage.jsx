@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info } from 'lucide-react';
+import { Bell, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import clsx from 'clsx';
@@ -46,6 +46,7 @@ const NotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('unread'); // 'unread' | 'all'
+  const [emailingSummary, setEmailingSummary] = useState(false);
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
@@ -98,6 +99,22 @@ const NotificationsPage = () => {
     }
   };
 
+  const emailMySummary = async () => {
+    setEmailingSummary(true);
+    try {
+      const res = await axios.post('/api/in-app-notifications/email_me_summary/');
+      pushToast({
+        type: res.data.sent ? 'success' : 'info',
+        title: res.data.sent ? 'Summary sent' : 'Nothing to send',
+        message: res.data.detail,
+      });
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to email your summary.' });
+    } finally {
+      setEmailingSummary(false);
+    }
+  };
+
   const markAllAsRead = async () => {
     const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
     setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
@@ -114,6 +131,19 @@ const NotificationsPage = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageTitleBar title="Notifications" subtitle="Project alerts, approvals, and overdue assessments" />
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={emailMySummary}
+            disabled={emailingSummary}
+            className="inline-flex items-center gap-1.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+          >
+            {emailingSummary ? (
+              <div className="h-3.5 w-3.5 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin" />
+            ) : (
+              <Mail size={14} className="text-blue-600 dark:text-blue-400" />
+            )}
+            Email me my summary
+          </button>
           {unreadCount > 0 && (
             <button
               type="button"
