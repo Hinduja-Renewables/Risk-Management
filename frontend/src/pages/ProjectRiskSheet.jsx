@@ -501,6 +501,10 @@ const ProjectRiskSheet = () => {
         }
 
         if (proposed === undefined) return false;
+        // Decimals come back from the API as "1.00" but are posted as "1" -- compare numerically.
+        if (proposed !== '' && current !== '' && current != null && !isNaN(Number(proposed)) && !isNaN(Number(current))) {
+            return Number(proposed) !== Number(current);
+        }
         return String(proposed) !== String(current || '');
     };
 
@@ -1292,7 +1296,7 @@ const ProjectRiskSheet = () => {
                                                             const oldVal = approval.risk_entry_details?.[field];
                                                             const hasProposed = approval.payload && field in approval.payload;
                                                             const newVal = hasProposed ? approval.payload[field] : oldVal;
-                                                            const changed = approval.request_type === 'UPDATE' && hasProposed && oldVal != null && String(oldVal) !== String(newVal);
+                                                            const changed = approval.request_type === 'UPDATE' && hasProposed && oldVal != null && Number(oldVal) !== Number(newVal);
                                                             return (
                                                                 <span key={field}>
                                                                     {idx > 0 && ' / '}
@@ -2884,7 +2888,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Justification comparison */}
-                                        {(
+                                        {(isFieldEdited('justification') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
                                                     Justification
@@ -2912,7 +2916,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Existing Controls comparison */}
-                                        {(
+                                        {(isFieldEdited('existing_control') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
                                                     Existing Controls
@@ -2940,7 +2944,7 @@ const ProjectRiskSheet = () => {
                                         )}
 
                                         {/* Mitigation Action comparison */}
-                                        {(
+                                        {(isFieldEdited('mitigation_action') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
                                                     Mitigation Action

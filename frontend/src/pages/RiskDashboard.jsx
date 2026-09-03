@@ -464,15 +464,16 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
     const enrichedData = data.map(d => ({ ...d, total }));
 
     return (
-        <div className="flex-1 min-h-[400px] w-full px-2 py-6 flex flex-col items-center justify-center">
-            <ResponsiveContainer width="100%" height={280}>
+        <div className="flex-1 min-h-[440px] w-full px-2 py-4 flex flex-col items-center justify-center">
+            <div className="flex-1 min-h-[340px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                     <Pie
                         data={enrichedData}
                         cx="50%"
                         cy="50%"
-                        innerRadius={80}
-                        outerRadius={115}
+                        innerRadius={112}
+                        outerRadius={160}
                         paddingAngle={8}
                         dataKey="value"
                         label={renderCustomizedPieLabel}
@@ -492,7 +493,8 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
                     <Tooltip content={<RiskDonutChartTooltip />} />
                 </PieChart>
             </ResponsiveContainer>
-            <div className="flex flex-wrap justify-center gap-8 mt-6">
+            </div>
+            <div className="flex flex-wrap justify-center gap-8 mt-4">
                 {enrichedData.map((entry, index) => {
                     const pct = total > 0 ? ((entry.value / total) * 100).toFixed(1) : 0;
                     return (
