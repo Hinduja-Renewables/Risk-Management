@@ -28,11 +28,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        from datetime import timedelta
         from risk.permissions import get_super_admins, get_project_admins, get_regular_users
         from risk.email_utils import send_daily_digest_for_user
 
         dry_run = options['dry_run']
         now = timezone.now()
+        since = now - timedelta(days=7)
 
         self.stdout.write(f"\n{'='*60}")
         self.stdout.write(f"  Weekly Risk Digest -- {now.strftime('%A, %d %B %Y %I:%M %p')}")
@@ -55,7 +57,7 @@ class Command(BaseCommand):
                     total_skipped += 1
                     continue
                 try:
-                    result = send_daily_digest_for_user(user, role_type)
+                    result = send_daily_digest_for_user(user, role_type, since=since, digest_kind='weekly')
                     if result:
                         self.stdout.write(self.style.SUCCESS(f"  [OK] Sent to {user.username} ({user.email})"))
                         total_sent += 1

@@ -1,7 +1,7 @@
 import clsx from 'clsx';
-import { Archive, BarChart3, ClipboardPenLine, FolderKanban, LayoutDashboard, Settings, Zap, History } from 'lucide-react';
+import { Archive, BarChart3, Building2, ClipboardPenLine, Database, FolderCog, FolderKanban, LayoutDashboard, Settings, Shield, Zap, History } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import { APP_MENU } from '../../constants/routes';
+import { APP_MENU, ADMIN_MENU, ROUTES } from '../../constants/routes';
 import { useAuth } from '../../contexts/AuthContext';
 
 const iconMap = {
@@ -13,48 +13,45 @@ const iconMap = {
   zap: Zap,
   history: History,
   settings: Settings,
-};
-
-const hasPermissionAccess = (user, permissionName) => {
-  if (!permissionName) return true;
-  if (user?.isCEO) return true;
-  
-  if (!user?.permissions && user) {
-    return ['Dashboard', 'Evaluations', 'Metrics'].includes(permissionName);
-  }
-  
-  return Boolean(user?.permissions?.[permissionName]?.view);
+  shield: Shield,
+  'folder-cog': FolderCog,
+  database: Database,
 };
 
 const MobileNav = () => {
-  const { user } = useAuth();
-  const menu = APP_MENU.filter((item) => hasPermissionAccess(user, item.permission));
+  const { canView, isDepartmentHead } = useAuth();
+  const menu = [
+    ...APP_MENU.filter((item) => canView(item.module)),
+    ...(isDepartmentHead() ? [{ label: 'My Department', path: ROUTES.MY_DEPARTMENT, icon: 'building-2' }] : []),
+    ...ADMIN_MENU.filter((item) => canView(item.module)),
+  ];
 
   return (
-    <nav className="overflow-x-auto border-b border-enterprise-line dark:border-slate-800 bg-white dark:bg-slate-950 px-2 py-2 lg:hidden" aria-label="Mobile navigation">
-      <div className="flex min-w-max gap-1">
-        {menu.map((item) => {
-          const Icon = iconMap[item.icon] || LayoutDashboard;
+    <nav
+      className="shrink-0 z-30 flex overflow-x-auto border-t border-enterprise-line dark:border-slate-800 bg-white dark:bg-slate-950 pb-[env(safe-area-inset-bottom)] lg:hidden"
+      aria-label="Mobile navigation"
+    >
+      {menu.map((item) => {
+        const Icon = item.icon === 'building-2' ? Building2 : (iconMap[item.icon] || LayoutDashboard);
 
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) =>
-                clsx(
-                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-semibold',
-                  isActive 
-                    ? 'bg-brand-100 text-brand-900 dark:bg-emerald-500/10 dark:text-emerald-400' 
-                    : 'bg-slate-100 dark:bg-slate-800 text-enterprise-muted dark:text-slate-400',
-                )
-              }
-            >
-              <Icon size={12} />
-              {item.label}
-            </NavLink>
-          );
-        })}
-      </div>
+        return (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            className={({ isActive }) =>
+              clsx(
+                'flex shrink-0 basis-[76px] flex-col items-center justify-center gap-1 py-1.5 text-[9px] font-bold leading-tight',
+                isActive
+                  ? 'text-brand-900 dark:text-emerald-400'
+                  : 'text-enterprise-muted dark:text-slate-500',
+              )
+            }
+          >
+            <Icon size={20} />
+            <span className="text-center px-0.5 break-words">{item.label}</span>
+          </NavLink>
+        );
+      })}
     </nav>
   );
 };

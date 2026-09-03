@@ -636,8 +636,18 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         """For a Department Head (Department.head == request.user): this
         department's own overall score on every project it has risks on --
         the cross-project view get_department_scores (per-project only) doesn't
-        provide."""
-        headed_depts = Department.objects.filter(head=request.user)
+        provide. A 'Leadership' role sees every department's scores, not just
+        one they head."""
+        role_name = ''
+        try:
+            role_name = (request.user.profile.role.name or '').strip().lower()
+        except Exception:
+            role_name = ''
+
+        if role_name == 'leadership':
+            headed_depts = Department.objects.all()
+        else:
+            headed_depts = Department.objects.filter(head=request.user)
         if not headed_depts.exists():
             return Response([])
 
@@ -1643,6 +1653,7 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
     def email_me_summary(self, request):
         """On-demand version of the scheduled daily/weekly digest: sends the
         requesting user their own summary of undone work right now."""
+        from datetime import timedelta
         from .email_utils import send_daily_digest_for_user
         from .permissions import get_digest_role_type
 
@@ -1651,7 +1662,10 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Your account has no email address on file.'}, status=status.HTTP_400_BAD_REQUEST)
 
         role_type = get_digest_role_type(user)
-        sent = send_daily_digest_for_user(user, role_type)
+        # Same week-long lookback as the weekly digest, so "email me my summary"
+        # covers everything since the last weekly snapshot, not just today.
+        since = timezone.now() - timedelta(days=7)
+        sent = send_daily_digest_for_user(user, role_type, since=since, digest_kind='on_demand')
         if not sent:
             return Response({'sent': False, 'detail': "You're all caught up -- nothing pending to summarize."})
         return Response({'sent': True, 'detail': f'Summary emailed to {user.email}.'})

@@ -460,36 +460,46 @@ def notify_rejection(change_request):
 # 5. Daily Digest (called by management command at 6:00 PM IST Mon-Fri)
 # ---------------------------------------------------------------------------
 
-def send_daily_digest_for_user(user, role_type):
+def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily'):
     """
-    Build and send the detailed tabular daily digest email for a specific user.
-    Scheduled at 6:00 PM IST Monday-Friday.
+    Build and send the detailed tabular digest email for a specific user.
+    Scheduled at 6:00 PM IST Monday-Friday (daily) and Thursday 2:00 PM IST
+    (weekly, covering the full week since the last digest).
 
     role_type: 'super_admin', 'admin', or 'user'
+    since: lower bound for "recent" activity (approved/rejected/direct log).
+        Defaults to the start of today (daily digest behavior). The weekly
+        digest passes `since=now - 7 days` so it isn't limited to just today.
+    digest_kind: distinguishes the throttle fingerprint ('daily' / 'weekly' /
+        'on_demand') so a weekly send doesn't suppress that day's daily send
+        (and vice versa) under the same (user, key, date) dedup.
     """
     now = timezone.now()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    since = since or today_start
+    is_today_only = since >= today_start
+    period_label = 'Today' if is_today_only else f"Since {since.strftime('%d %b %Y')}"
     frontend_url = _get_frontend_url()
 
     # Base querysets
     all_pending = RiskChangeRequest.objects.filter(status='PENDING').select_related(
         'project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by'
     ).order_by('-created_at')
-    
+
     recently_approved = RiskChangeRequest.objects.filter(
         status='APPROVED',
-        reviewed_at__gte=today_start,
-    ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
-    
-    recently_rejected = RiskChangeRequest.objects.filter(
-        status='REJECTED',
-        reviewed_at__gte=today_start,
+        reviewed_at__gte=since,
     ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
 
-    # Direct changes logged in AuditLog today
+    recently_rejected = RiskChangeRequest.objects.filter(
+        status='REJECTED',
+        reviewed_at__gte=since,
+    ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
+
+    # Direct changes logged in AuditLog since the digest's lookback window
     from .models import AuditLog
     direct_activity_qs = AuditLog.objects.filter(
-        timestamp__gte=today_start,
+        timestamp__gte=since,
         module__in=['Risk', 'Project'],
         action__in=['CREATE', 'UPDATE', 'DELETE'],
     ).select_related('user', 'risk_entry__project', 'risk_entry__sub_risk__category').order_by('-timestamp')
@@ -584,7 +594,9 @@ def send_daily_digest_for_user(user, role_type):
     pending_list = [_format_request(r) for r in pending]
     approved_list = [_format_request(r) for r in approved]
     rejected_list = [_format_request(r) for r in rejected]
-    direct_activity_list = list(direct_activity_qs[:20])
+    # Weekly/on-demand digests span a week of activity, not one evening -- give
+    # them room to list more than the daily digest's 20-row cap.
+    direct_activity_list = list(direct_activity_qs[:20 if is_today_only else 100])
     direct_list = [_format_direct_log(l) for l in direct_activity_list]
 
     # Don't send empty digests
@@ -593,13 +605,16 @@ def send_daily_digest_for_user(user, role_type):
 
     # Nor a digest that would say the exact same thing as the last one actually
     # sent -- e.g. the same stale pending items sitting untouched day after day.
+    # Keyed by digest_kind too: a weekly send and a daily send can legitimately
+    # both go out to the same user on the same day (e.g. Thursday) and must not
+    # suppress each other under the (user, key, date) dedup.
     fingerprint = (
         sorted(r.id for r in pending),
         sorted(r.id for r in approved),
         sorted(r.id for r in rejected),
         sorted(l.id for l in direct_activity_list),
     )
-    if content_unchanged_since_last_send(user, f'digest_{role_type}', fingerprint):
+    if content_unchanged_since_last_send(user, f'digest_{role_type}_{digest_kind}', fingerprint):
         return False
 
     context = {
@@ -607,6 +622,8 @@ def send_daily_digest_for_user(user, role_type):
         'report_date': now.strftime('%A, %d %B %Y'),
         'report_time': '6:00 PM IST',
         'role_label': role_label,
+        'period_label': period_label,
+        'is_weekly': digest_kind != 'daily',
         'pending_requests': pending_list,
         'approved_requests': approved_list,
         'rejected_requests': rejected_list,
@@ -618,8 +635,9 @@ def send_daily_digest_for_user(user, role_type):
         'portal_url': frontend_url,
     }
 
-    title = f"Daily Risk Summary: {now.strftime('%d %b %Y')} ({role_label})"
-    message = f"Detailed daily risk summary for {now.strftime('%d %b %Y')} at 6:00 PM IST."
+    digest_noun = 'Weekly' if digest_kind == 'weekly' else ('Summary' if digest_kind == 'on_demand' else 'Daily')
+    title = f"{digest_noun} Risk Summary: {now.strftime('%d %b %Y')} ({role_label})"
+    message = f"Risk summary ({period_label.lower()}) for {now.strftime('%d %b %Y')}."
 
     try:
         html_message = render_to_string('email/daily_digest.html', context)

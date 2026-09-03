@@ -16,6 +16,7 @@ const scoreBadgeClass = (score) => {
 const DepartmentHeadPage = () => {
     const [loading, setLoading] = useState(true);
     const [rows, setRows] = useState([]);
+    const [selectedDepts, setSelectedDepts] = useState([]); // empty = all
 
     useEffect(() => {
         axios.get('/api/departments/my_head_scores/')
@@ -27,6 +28,16 @@ const DepartmentHeadPage = () => {
         (acc[r.department_name] ||= []).push(r);
         return acc;
     }, {});
+
+    const allDeptNames = Object.keys(byDepartment).sort();
+    const visibleDeptEntries = Object.entries(byDepartment).filter(
+        ([deptName]) => selectedDepts.length === 0 || selectedDepts.includes(deptName)
+    );
+    const toggleDept = (deptName) => {
+        setSelectedDepts((prev) => (
+            prev.includes(deptName) ? prev.filter((d) => d !== deptName) : [...prev, deptName]
+        ));
+    };
 
     const columns = [
         { key: 'project_code', label: 'Code' },
@@ -46,7 +57,37 @@ const DepartmentHeadPage = () => {
 
     return (
         <div className="space-y-8">
-            <PageTitleBar title="My Department" sticky />
+            <PageTitleBar
+                title="My Department"
+                sticky
+                rightNode={allDeptNames.length > 1 && (
+                    <details className="relative">
+                        <summary className="list-none cursor-pointer select-none rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                            Departments {selectedDepts.length > 0 ? `(${selectedDepts.length})` : '(All)'}
+                        </summary>
+                        <div className="absolute right-0 z-20 mt-2 w-64 max-h-80 overflow-auto rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg p-2 space-y-1">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedDepts([])}
+                                className="w-full text-left text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
+                            >
+                                Show all
+                            </button>
+                            {allDeptNames.map((deptName) => (
+                                <label key={deptName} className="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedDepts.includes(deptName)}
+                                        onChange={() => toggleDept(deptName)}
+                                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    <span className="truncate text-slate-700 dark:text-slate-300">{deptName}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </details>
+                )}
+            />
 
             {loading ? (
                 <Skeleton className="h-64 rounded-2xl" />
@@ -56,7 +97,7 @@ const DepartmentHeadPage = () => {
                     <p className="text-sm text-slate-500 mt-1 max-w-sm">You aren't currently set as the head of a department.</p>
                 </div>
             ) : (
-                Object.entries(byDepartment).map(([deptName, deptRows]) => (
+                visibleDeptEntries.map(([deptName, deptRows]) => (
                     <SectionCard key={deptName} title={`${deptName} -- Score by Project`} className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden">
                         <DataTable columns={columns} rows={deptRows} rowKey="project_id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
                     </SectionCard>

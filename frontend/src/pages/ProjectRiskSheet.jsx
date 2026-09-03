@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
+import DetailPageHeader from '../components/common/DetailPageHeader';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { isRemote, useLiveRefresh, useRealtime } from '../contexts/RealtimeContext';
@@ -10,6 +11,7 @@ import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, A
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
+import useIsDesktop from '../hooks/useIsDesktop';
 import { loadXlsx } from '../utils/lazyXlsx';
 import { loadDocxPreview } from '../utils/lazyDocxPreview';
 
@@ -123,22 +125,22 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
   
     return (
       <div className={clsx(
-        "bg-white dark:bg-slate-900 rounded-2xl px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-enterprise-line flex flex-col min-h-[130px] relative group/kpi",
+        "bg-white dark:bg-slate-900 rounded-2xl px-3 py-3 sm:px-5 sm:py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-enterprise-line flex flex-col min-h-[110px] sm:min-h-[130px] relative group/kpi",
         // Lifts and picks up its icon's colour on hover.
         "transition-all duration-300 hover:shadow-lg hover:scale-[1.02]",
         style.hover
       )}>
-        <div className="flex justify-between items-start mb-1">
-          <h4 className="text-[14px] font-normal text-[#64748b] leading-[1.3] max-w-[140px] pt-1">
+        <div className="flex justify-between items-start mb-1 gap-1.5">
+          <h4 className="text-[12px] sm:text-[14px] font-normal text-[#64748b] leading-[1.3] max-w-[140px] pt-1">
             {label}
           </h4>
           {Icon && (
-            <div className={clsx("p-2.5 rounded-[12px] shrink-0", style.bg, style.icon)}>
-              <Icon size={18} strokeWidth={2.5} />
+            <div className={clsx("p-1.5 sm:p-2.5 rounded-[10px] sm:rounded-[12px] shrink-0", style.bg, style.icon)}>
+              <Icon size={16} strokeWidth={2.5} />
             </div>
           )}
         </div>
-        
+
         <div className="mt-auto">
           {editing ? (
             <input
@@ -147,13 +149,13 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
               value={inputVal}
               onChange={handleChange}
               onBlur={() => setEditing(false)}
-              className="text-[18px] font-bold text-[#1e293b] dark:text-white bg-transparent border-b-2 border-blue-500 outline-none w-full mb-2 leading-tight"
+              className="text-[16px] sm:text-[18px] font-bold text-[#1e293b] dark:text-white bg-transparent border-b-2 border-blue-500 outline-none w-full mb-2 leading-tight"
             />
           ) : (
             <p
               onClick={handleClick}
               className={clsx(
-                "text-[28px] font-bold text-[#1e293b] dark:text-white leading-tight mb-2",
+                "text-[20px] sm:text-[28px] font-bold text-[#1e293b] dark:text-white leading-tight mb-2",
                 editable && "cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               )}
             >
@@ -424,9 +426,16 @@ const MonthPicker = ({ value, onChange, liveLabel = 'Current Live Risks' }) => {
 };
 
 const ProjectRiskSheet = () => {
-    const { id } = useParams();
+    const { id, riskId: routeRiskId } = useParams();
     const [searchParams] = useSearchParams();
     const highlightRiskId = searchParams.get('highlight');
+    const navigate = useNavigate();
+    const location = useLocation();
+    const isEditRoute = location.pathname.endsWith('/edit');
+    const isDesktop = useIsDesktop();
+    // Desktop-only: view opens as a modal over the matrix instead of navigating
+    // to the mobile subpage route.
+    const [detailRisk, setDetailRisk] = useState(null);
     const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
@@ -451,7 +460,6 @@ const ProjectRiskSheet = () => {
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [riskView, setRiskView] = useState('cards');
-    const [detailRisk, setDetailRisk] = useState(null);
     const [viewerUrl, setViewerUrl] = useState(null);
     const [showDetails, setShowDetails] = useState(false);
     const [showAssessment, setShowAssessment] = useState(false);
@@ -603,6 +611,39 @@ const ProjectRiskSheet = () => {
         fetchData();
     }, [id, selectedMonth]);
 
+    // Keeps `editingRisk` (and the form it drives) in sync with the /edit route,
+    // so the edit subpage works whether reached via the Edit button or a direct
+    // link/refresh, and clears it once the user navigates away from /edit.
+    useEffect(() => {
+        if (isEditRoute && routeRiskId) {
+            const risk = risks.find((r) => String(r.id) === routeRiskId);
+            if (risk && editingRisk?.id !== risk.id) {
+                openEditModal(risk);
+            }
+        } else if (!isEditRoute && editingRisk) {
+            setEditingRisk(null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isEditRoute, routeRiskId, risks]);
+
+    // Desktop: open as a modal over the matrix. Mobile: navigate to the subpage.
+    const openRisk = (row) => {
+        if (isDesktop) {
+            setDetailRisk(row);
+        } else {
+            navigate(`/projects/${id}/risks/${row.id}`);
+        }
+    };
+
+    const openEditForRisk = (risk) => {
+        if (isDesktop) {
+            setDetailRisk(null);
+            openEditModal(risk);
+        } else {
+            navigate(`/projects/${id}/risks/${risk.id}/edit`);
+        }
+    };
+
     // Live updates replace the old 30s poll: refetch only when something actually
     // changed, then flash the rows that moved so the change isn't missed.
     useLiveRefresh(['risks', 'approvals', 'projects', 'snapshots'], async (events) => {
@@ -714,6 +755,9 @@ const ProjectRiskSheet = () => {
             });
             setEditingRisk(null);
             fetchData(true);
+            if (isEditRoute) {
+                navigate(`/projects/${id}/risks/${riskId}`);
+            }
         } catch (err) {
             console.error('Failed to update risk:', err.response?.data || err.message);
             pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to update risk.' });
@@ -1143,14 +1187,21 @@ const ProjectRiskSheet = () => {
         blue: { fill: 'bg-slate-200 dark:bg-slate-700', pill: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
     }[riskScoreTheme];
 
+    // A risk with a pending change request or proposed metrics needs review --
+    // surface it first within its category so it isn't buried in the list.
+    const isPendingApproval = (risk) => (risk.pending_change_count || 0) > 0
+        || Boolean(risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
+
     // One flat row per risk, built in taxonomy-category order so the default
-    // (unsorted) view still reads grouped by category the way the old table did.
+    // (unsorted) view still reads grouped by category the way the old table did,
+    // with pending-approval risks sorted first within each category.
     // Not memoised: this block sits after the loading / not-found early returns,
     // and a hook there changes hook order between renders.
     const matrixRows = (() => {
-        const ordered = categories.flatMap(cat => risks.filter(r => r.sub_risk_details?.category === cat.id));
+        const byPendingFirst = (list) => [...list].sort((a, b) => Number(isPendingApproval(b)) - Number(isPendingApproval(a)));
+        const ordered = categories.flatMap(cat => byPendingFirst(risks.filter(r => r.sub_risk_details?.category === cat.id)));
         const seen = new Set(ordered.map(r => r.id));
-        const all = [...ordered, ...risks.filter(r => !seen.has(r.id))];
+        const all = [...ordered, ...byPendingFirst(risks.filter(r => !seen.has(r.id)))];
         return all.map((risk, idx) => {
             const proposed = risk.proposed_metrics || {};
             const score = Number(proposed.risk_score ?? risk.risk_score);
@@ -1190,6 +1241,23 @@ const ProjectRiskSheet = () => {
         });
     })();
 
+    // Cards view groups consecutive rows by category (matrixRows is already
+    // ordered by taxonomy category) so each category reads as its own section.
+    const matrixRowsByCategory = (() => {
+        const groups = [];
+        const byName = new Map();
+        matrixRows.forEach((row) => {
+            const key = row.category || 'Uncategorized';
+            if (!byName.has(key)) {
+                const group = { category: key, rows: [] };
+                byName.set(key, group);
+                groups.push(group);
+            }
+            byName.get(key).rows.push(row);
+        });
+        return groups;
+    })();
+
     const AGING_STALE_DAYS = 45;
     const AGING_WARN_DAYS = 30;
     const agingTheme = (days) => days >= AGING_STALE_DAYS
@@ -1198,10 +1266,122 @@ const ProjectRiskSheet = () => {
             ? 'text-amber-600 bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-800'
             : 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800';
 
+    // Shared read-only content for a risk, reused by both the mobile detail
+    // subpage and the desktop detail modal.
+    const renderRiskDetailBody = (row) => {
+        const risk = row.risk;
+        const isProposed = risk.proposed_metrics?.risk_score != null;
+        return (
+            <div className="space-y-6">
+                <div className="flex flex-wrap items-center gap-2">
+                    {row.category && (
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[10px] font-normal uppercase tracking-wide text-slate-500 dark:text-slate-400">{row.category}</span>
+                    )}
+                    <span className={clsx(
+                        "px-2.5 py-1 rounded-full text-[11px] font-normal border",
+                        isProposed ? "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800" : getScoreBadge(risk.risk_score)
+                    )}>
+                        Score {Number(row.score).toFixed(1)} · {isProposed ? 'Proposed' : row.intensity}
+                    </span>
+                    {getTrendIcon(row.trend)}
+                    {row.score_delta_pct !== null && (
+                        <span className={clsx(
+                            "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-normal border",
+                            row.score_delta_pct > 0
+                                ? "text-red-600 bg-red-50 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800"
+                                : row.score_delta_pct < 0
+                                    ? "text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800"
+                                    : "text-slate-500 bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700"
+                        )}>
+                            {row.score_delta_pct > 0 ? <TrendingUp size={12} /> : row.score_delta_pct < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}
+                            {row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}% Δ
+                        </span>
+                    )}
+                    {row.aging_days !== null && (
+                        <span className={clsx("inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-normal border", agingTheme(row.aging_days))}>
+                            <Calendar size={12} /> {row.aging_days}d since owner update
+                        </span>
+                    )}
+                    {(risk.pending_change_count > 0 || (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0)) && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 dark:bg-amber-950/50 px-2.5 py-1 text-[9px] font-normal text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20">
+                            <AlertCircle size={10} className="shrink-0" /> Pending Approval
+                        </span>
+                    )}
+                </div>
+
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">{row.description || 'No description'}</p>
+
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-5 text-[12px]">
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Owner</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{row.owner || '-'}{risk.owner_position ? ` (${risk.owner_position})` : ''}</span>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Cross-department</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{row.departments || 'NA'}</span>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Likelihood / Impact / Weightage</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{row.likelihood} / {row.impact} / {row.weightage}</span>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Quantification of impact</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{row.impact_quantification || '-'}</span>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Risk owner last update</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            {row.owner_last_activity ? new Date(row.owner_last_activity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}
+                            {row.aging_days !== null && <span className="text-slate-400 font-medium"> ({row.aging_days}d ago)</span>}
+                        </span>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Last score change</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            {row.score_changed_at ? new Date(row.score_changed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No change yet'}
+                            {row.score_delta_pct !== null && (
+                                <span className={clsx("font-medium", row.score_delta_pct > 0 ? "text-red-500" : row.score_delta_pct < 0 ? "text-emerald-500" : "text-slate-400")}>
+                                    {' '}({row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}%)
+                                </span>
+                            )}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="space-y-4 border-t border-enterprise-line dark:border-slate-800 pt-5">
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Justification</span>
+                        <p className="text-[12px] italic text-slate-500 dark:text-slate-400">{row.justification || '-'}</p>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Existing control</span>
+                        <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.existing_control || '-'}</p>
+                    </div>
+                    <div>
+                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation action</span>
+                        <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.mitigation_action || '-'}</p>
+                    </div>
+                    {row.mitigation_metrics && (
+                        <div>
+                            <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation metrics</span>
+                            <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.mitigation_metrics}</p>
+                            {risk.mitigation_linked_to_bplan && (
+                                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                                    Linked to B-Plan
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
     return (
         <>
+            {!routeRiskId && (
             <div className="space-y-4 animate-slide-in">
-                <PageTitleBar 
+                <PageTitleBar
                     title={project.name}
                     subtitle={`Project Risk Matrix • ${project.code} • ${project.stage}`}
                     rightNode={
@@ -1359,7 +1539,7 @@ const ProjectRiskSheet = () => {
 
                 {/* Project Stats Banner */}
                 {riskAccess === 'all' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         <KpiCard
                             label="Current Stage"
                             value={project.stage || 'Pipeline'}
@@ -1507,8 +1687,19 @@ const ProjectRiskSheet = () => {
                                     <p className="text-xs mt-1">Add a risk entry to get started.</p>
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 p-4">
-                                    {matrixRows.map((row) => {
+                                <div className="p-4 space-y-6">
+                                {matrixRowsByCategory.map((group) => (
+                                    <div key={group.category}>
+                                        <div className="mb-3 flex items-center gap-2.5">
+                                            <span className="h-2.5 w-2.5 rounded-full bg-blue-500 dark:bg-blue-400 shrink-0" />
+                                            <h3 className="text-[12px] font-black uppercase tracking-wide text-slate-600 dark:text-slate-300">{group.category}</h3>
+                                            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                                {group.rows.length}
+                                            </span>
+                                            <span className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                                        </div>
+                                        <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+                                    {group.rows.map((row) => {
                                         const risk = row.risk;
                                         const isProposed = risk.proposed_metrics?.risk_score != null;
                                         const hasPending = (risk.pending_change_count || 0) > 0 || (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0);
@@ -1516,7 +1707,7 @@ const ProjectRiskSheet = () => {
                                             <div
                                                 key={row.id}
                                                 id={`risk-row-${row.id}`}
-                                                onClick={() => setDetailRisk(row)}
+                                                onClick={() => openRisk(row)}
                                                 className={clsx(
                                                     "group cursor-pointer rounded-xl border bg-white dark:bg-slate-900 p-4 shadow-sm transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col gap-3",
                                                     flashIds.has(row.id) && 'animate-row-flash',
@@ -1570,6 +1761,9 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         );
                                     })}
+                                        </div>
+                                    </div>
+                                ))}
                                 </div>
                             )}
                             <div className="sticky left-0 mt-6 min-w-full max-w-full pb-4">
@@ -1641,121 +1835,35 @@ const ProjectRiskSheet = () => {
                     )}
                 </SectionCard>
             </div>
+            )}
 
-            {detailRisk && (() => {
-                const row = detailRisk;
-                const risk = row.risk;
-                const isProposed = risk.proposed_metrics?.risk_score != null;
-                return (
-                    <Modal isOpen={true} onClose={() => setDetailRisk(null)} title={row.sub_risk || 'Risk Entry'} widthClass="max-w-2xl" hideCloseButton>
-                        <div className="space-y-6">
-                            <div className="flex flex-wrap items-center gap-2">
-                                {row.category && (
-                                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[10px] font-normal uppercase tracking-wide text-slate-500 dark:text-slate-400">{row.category}</span>
-                                )}
-                                <span className={clsx(
-                                    "px-2.5 py-1 rounded-full text-[11px] font-normal border",
-                                    isProposed ? "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800" : getScoreBadge(risk.risk_score)
-                                )}>
-                                    Score {Number(row.score).toFixed(1)} · {isProposed ? 'Proposed' : row.intensity}
-                                </span>
-                                {getTrendIcon(row.trend)}
-                                {row.score_delta_pct !== null && (
-                                    <span className={clsx(
-                                        "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-normal border",
-                                        row.score_delta_pct > 0
-                                            ? "text-red-600 bg-red-50 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800"
-                                            : row.score_delta_pct < 0
-                                                ? "text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800"
-                                                : "text-slate-500 bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700"
-                                    )}>
-                                        {row.score_delta_pct > 0 ? <TrendingUp size={12} /> : row.score_delta_pct < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}
-                                        {row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}% Δ
-                                    </span>
-                                )}
-                                {row.aging_days !== null && (
-                                    <span className={clsx("inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-normal border", agingTheme(row.aging_days))}>
-                                        <Calendar size={12} /> {row.aging_days}d since owner update
-                                    </span>
-                                )}
-                                {(risk.pending_change_count > 0 || (risk.proposed_metrics && Object.keys(risk.proposed_metrics).length > 0)) && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 dark:bg-amber-950/50 px-2.5 py-1 text-[9px] font-normal text-amber-800 dark:text-amber-400 border border-amber-300/40 dark:border-amber-500/20">
-                                        <AlertCircle size={10} className="shrink-0" /> Pending Approval
-                                    </span>
-                                )}
-                            </div>
-
-                            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">{row.description || 'No description'}</p>
-
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-5 text-[12px]">
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Owner</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.owner || '-'}{risk.owner_position ? ` (${risk.owner_position})` : ''}</span>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Cross-department</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.departments || 'NA'}</span>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Likelihood / Impact / Weightage</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.likelihood} / {row.impact} / {row.weightage}</span>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Quantification of impact</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{row.impact_quantification || '-'}</span>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Risk owner last update</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                        {row.owner_last_activity ? new Date(row.owner_last_activity).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'}
-                                        {row.aging_days !== null && <span className="text-slate-400 font-medium"> ({row.aging_days}d ago)</span>}
-                                    </span>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Last score change</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                        {row.score_changed_at ? new Date(row.score_changed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No change yet'}
-                                        {row.score_delta_pct !== null && (
-                                            <span className={clsx("font-medium", row.score_delta_pct > 0 ? "text-red-500" : row.score_delta_pct < 0 ? "text-emerald-500" : "text-slate-400")}>
-                                                {' '}({row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}%)
-                                            </span>
-                                        )}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="space-y-4 border-t border-enterprise-line dark:border-slate-800 pt-5">
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Justification</span>
-                                    <p className="text-[12px] italic text-slate-500 dark:text-slate-400">{row.justification || '-'}</p>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Existing control</span>
-                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.existing_control || '-'}</p>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation action</span>
-                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.mitigation_action || '-'}</p>
-                                </div>
-                                {row.mitigation_metrics && (
-                                    <div>
-                                        <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation metrics</span>
-                                        <p className="text-[12px] text-slate-500 dark:text-slate-400">{row.mitigation_metrics}</p>
-                                        {risk.mitigation_linked_to_bplan && (
-                                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                                                Linked to B-Plan
-                                            </span>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
+            {routeRiskId && !isEditRoute && (() => {
+                const row = matrixRows.find((r) => String(r.id) === routeRiskId);
+                if (!row) {
+                    return (
+                        <div className="space-y-4 animate-slide-in pb-4">
+                            <DetailPageHeader title="Risk not found" backTo={`/projects/${id}/risks`} />
+                            <p className="text-sm text-slate-400 px-1">This risk couldn't be found. It may have been removed.</p>
                         </div>
-
-                        <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 pt-5">
+                    );
+                }
+                const risk = row.risk;
+                return (
+                    <div className="flex flex-col gap-4 min-h-full animate-fade-in">
+                        {/* fade-in, not slide-in: slideIn leaves a persistent transform
+                            (animation-fill-mode: forwards), which makes the wrapper a containing
+                            block for positioned descendants. The action bar below is sticky (not
+                            fixed) so it survives the root `zoom` too: mt-auto parks it at the
+                            bottom when content is short, sticky keeps it in view when it isn't. */}
+                        <DetailPageHeader title={row.sub_risk || 'Risk Entry'} backTo={`/projects/${id}/risks`} />
+                        <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md">
+                            {renderRiskDetailBody(row)}
+                        </SectionCard>
+                        <div className="mt-auto sticky bottom-0 z-20 -mx-4 lg:-mx-8 px-4 lg:px-8 flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 bg-white dark:bg-slate-900 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
                             {canEditApprovals() && (
                                 <button
                                     type="button"
-                                    onClick={() => { setDetailRisk(null); handleEscalateRisk(risk.id); }}
+                                    onClick={() => { navigate(`/projects/${id}/risks`); handleEscalateRisk(risk.id); }}
                                     className="h-10 px-5 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-all duration-200 active:scale-95"
                                 >
                                     <AlertTriangle size={16} /> Escalate
@@ -1764,43 +1872,72 @@ const ProjectRiskSheet = () => {
                             {canEditRow(risk) && (
                                 <button
                                     type="button"
-                                    onClick={() => { setDetailRisk(null); openEditModal(risk); }}
+                                    onClick={() => navigate(`/projects/${id}/risks/${risk.id}/edit`)}
                                     className="btn-primary"
                                 >
                                     <Edit2 size={16} /> Edit
                                 </button>
                             )}
-                            <button type="button" onClick={() => setDetailRisk(null)} className="btn-secondary">
+                            <button type="button" onClick={() => navigate(`/projects/${id}/risks`)} className="btn-secondary">
                                 Close
                             </button>
                         </div>
-                    </Modal>
+                    </div>
                 );
             })()}
 
+            {/* Desktop only: view opens as a modal over the matrix instead of the mobile subpage. */}
+            {isDesktop && detailRisk && (
+                <Modal isOpen={true} onClose={() => setDetailRisk(null)} title={detailRisk.sub_risk || 'Risk Entry'} widthClass="max-w-2xl" hideCloseButton>
+                    {renderRiskDetailBody(detailRisk)}
+                    <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 pt-5">
+                        {canEditApprovals() && (
+                            <button
+                                type="button"
+                                onClick={() => { const riskId = detailRisk.risk.id; setDetailRisk(null); handleEscalateRisk(riskId); }}
+                                className="h-10 px-5 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-all duration-200 active:scale-95"
+                            >
+                                <AlertTriangle size={16} /> Escalate
+                            </button>
+                        )}
+                        {canEditRow(detailRisk.risk) && (
+                            <button
+                                type="button"
+                                onClick={() => openEditForRisk(detailRisk.risk)}
+                                className="btn-primary"
+                            >
+                                <Edit2 size={16} /> Edit
+                            </button>
+                        )}
+                        <button type="button" onClick={() => setDetailRisk(null)} className="btn-secondary">
+                            Close
+                        </button>
+                    </div>
+                </Modal>
+            )}
+
+            {/* Edit route lands here for one render before the sync effect populates
+                editingRisk from `risks` -- show a skeleton, or a not-found message
+                if the id genuinely doesn't match any risk. */}
+            {routeRiskId && isEditRoute && (!editingRisk || String(editingRisk.id) !== routeRiskId) && (
+                <div className="space-y-4 animate-slide-in pb-4">
+                    <DetailPageHeader title="Update Risk Entry" backTo={`/projects/${id}/risks/${routeRiskId}`} />
+                    {risks.find((r) => String(r.id) === routeRiskId) ? (
+                        <Skeleton className="h-96 rounded-2xl" />
+                    ) : (
+                        <p className="text-sm text-slate-400 px-1">This risk couldn't be found. It may have been removed.</p>
+                    )}
+                </div>
+            )}
+
             {/* Modals moved outside to prevent transform conflicts */}
-            {(editingRisk || isAddModalOpen) && (() => {
+            {((editingRisk && (!isEditRoute || String(editingRisk.id) === routeRiskId)) || isAddModalOpen) && (() => {
                 const isRowEditable = editingRisk ? canEditRow(editingRisk) : canEditRisks;
                 const canEditField = (fieldName) => isRowEditable && canEditColumn(fieldName);
                 const canEditOwnerField = canEditRiskDetails && isRowEditable && canEditColumn('owner');
                 const canEditWeightageField = canEditRiskDetails && isRowEditable && canEditColumn('weightage');
 
-                return (
-                    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                        <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
-                            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50 min-h-[58px]">
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight my-0">
-                                    {editingRisk ? 'Update Risk Entry' : 'New Risk Entry'}
-                                </h2>
-                                <button 
-                                    type="button"
-                                    onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} 
-                                    className="p-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-700/80 rounded-md transition text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center"
-                                    aria-label="Close modal"
-                                >
-                                    <X size={18} />
-                                </button>
-                            </div>
+                const formEl = (
                             <form onSubmit={editingRisk ? handleRiskSave : handleAddRisk} className="flex flex-col flex-1 overflow-hidden">
                                 <div className="px-8 py-6 overflow-y-auto space-y-6 flex-1">
                                     {/* Read-only notification banner when user cannot edit this risk */}
@@ -2263,15 +2400,72 @@ const ProjectRiskSheet = () => {
                                     </div>
                                     </div>
 
-                                {/* Sticky Footer */}
-                                <div className="flex gap-4 p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 shrink-0">
-                                    <button type="button" onClick={() => { setEditingRisk(null); setIsAddModalOpen(false); }} className="btn-secondary flex-1 py-3">Cancel</button>
+                                {/* Footer: sticky inside the modal body for the desktop edit modal;
+                                    in-flow at the bottom of the height-bounded form otherwise (the
+                                    edit subpage and the Add modal both bound the form's height). */}
+                                <div className={clsx(
+                                    "flex gap-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900",
+                                    editingRisk && !isEditRoute
+                                        ? "sticky bottom-[-13px] pt-4 pb-3 -mx-4 px-6 z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"
+                                        : "p-6 bg-slate-50/30 dark:bg-slate-800/20 shrink-0"
+                                )}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (isEditRoute) {
+                                                navigate(`/projects/${id}/risks/${editingRisk.id}`);
+                                            } else if (editingRisk) {
+                                                setEditingRisk(null);
+                                            } else {
+                                                setIsAddModalOpen(false);
+                                            }
+                                        }}
+                                        className="btn-secondary flex-1 py-3"
+                                    >
+                                        Cancel
+                                    </button>
                                     <button type="submit" disabled={saving || !isRowEditable} className="btn-primary flex-1 py-3 shadow-blue-600/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                                         {saving ? <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : (editingRisk ? <Save size={18} /> : <Plus size={18} />)}
                                         {saving ? 'Processing...' : (editingRisk ? 'Update Entry' : 'Create Entry')}
                                     </button>
                                 </div>
                             </form>
+                );
+
+                if (isEditRoute && editingRisk) {
+                    return (
+                        <div className="flex flex-col gap-4 h-full min-h-0 animate-fade-in">
+                            <DetailPageHeader title="Update Risk Entry" backTo={`/projects/${id}/risks/${editingRisk.id}`} />
+                            <SectionCard noPadding className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md overflow-hidden flex flex-col flex-1 min-h-0">
+                                {formEl}
+                            </SectionCard>
+                        </div>
+                    );
+                }
+
+                if (editingRisk) {
+                    return (
+                        <Modal isOpen={true} onClose={() => setEditingRisk(null)} title={`Update Risk Entry: ${editingRisk.sub_risk || ''}`} widthClass="max-w-2xl" hideCloseButton>
+                            {formEl}
+                        </Modal>
+                    );
+                }
+
+                return (
+                    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
+                        <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
+                            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50 min-h-[58px]">
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight my-0">New Risk Entry</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsAddModalOpen(false)}
+                                    className="p-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-700/80 rounded-md transition text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center"
+                                    aria-label="Close modal"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            {formEl}
                         </div>
                     </div>
                 );

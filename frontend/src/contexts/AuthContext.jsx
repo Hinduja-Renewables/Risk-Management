@@ -123,7 +123,8 @@ const AuthProvider = ({ children }) => {
     };
 
     const getHeadedDepartments = () => user?.departments_headed || [];
-    const isDepartmentHead = () => getHeadedDepartments().length > 0;
+    const isLeadership = () => (user?.role_details?.name || '').trim().toLowerCase() === 'leadership';
+    const isDepartmentHead = () => getHeadedDepartments().length > 0 || isLeadership();
 
     const value = useMemo(() => ({
         user,
@@ -145,7 +146,8 @@ const AuthProvider = ({ children }) => {
         getUserDepartmentId,
         getUserDepartmentIds,
         getHeadedDepartments,
-        isDepartmentHead
+        isDepartmentHead,
+        isLeadership
     }), [user, loading, logout, refreshUser, loginWithTokens]);
 
     return (

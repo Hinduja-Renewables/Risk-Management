@@ -87,10 +87,22 @@
     height: 100%;
   }
 
-  html {
-    zoom: 80%;
+  /* The whole app renders at 80% scale. Anything sized against the viewport
+     (100dvh, position:fixed) resolves in unzoomed CSS px and is THEN scaled by
+     this factor, so it under-covers the screen by exactly --app-zoom. Divide by
+     the variable to compensate -- see #app-main-layout's height. */
+  :root {
+    --app-zoom: 0.8;
   }
-  
+
+  html {
+    zoom: var(--app-zoom);
+  }
+
+  /* Deliberately no overflow-x here: with height:100% it would compute
+     overflow-y to auto, turning body into a fixed-height scroll container and
+     breaking position:fixed against the visual viewport on mobile. Contain
+     wide content at the component that overflows instead. */
   body {
     @apply bg-slate-50 dark:bg-slate-950 text-black dark:text-white antialiased;
     font-family: 'Poppins', sans-serif;

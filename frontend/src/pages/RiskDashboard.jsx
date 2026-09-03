@@ -139,48 +139,28 @@ const DownloadButton = ({ onClick, title = 'Download Excel' }) => (
     </button>
 );
 
-const ViewToggle = ({ view, onChange, showTrend = false }) => {
+const ViewToggle = ({ view, onChange, showTrend = false, mobile = false }) => {
+    const btnClass = (active) => clsx(
+        "rounded-md transition-all duration-200 flex items-center gap-1.5",
+        mobile ? "px-3 py-1.5 text-[11px] font-bold" : "p-1.5",
+        active
+            ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
+            : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+    );
     return (
         <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200/50 dark:border-slate-700/50 shrink-0">
-            <button
-                type="button"
-                onClick={() => onChange('graph')}
-                className={clsx(
-                    "p-1.5 rounded-md transition-all duration-200",
-                    view === 'graph'
-                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
-                        : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                )}
-                title="Graph View"
-            >
+            <button type="button" onClick={() => onChange('graph')} className={btnClass(view === 'graph')} title="Graph View">
                 <PieChartIcon size={14} strokeWidth={2.5} />
+                {mobile && <span>Graph</span>}
             </button>
-            <button
-                type="button"
-                onClick={() => onChange('table')}
-                className={clsx(
-                    "p-1.5 rounded-md transition-all duration-200",
-                    view === 'table'
-                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
-                        : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                )}
-                title="Table View"
-            >
+            <button type="button" onClick={() => onChange('table')} className={btnClass(view === 'table')} title="Table View">
                 <LayoutGrid size={14} strokeWidth={2.5} />
+                {mobile && <span>Table</span>}
             </button>
             {showTrend && (
-                <button
-                    type="button"
-                    onClick={() => onChange('trend')}
-                    className={clsx(
-                        "p-1.5 rounded-md transition-all duration-200",
-                        view === 'trend'
-                            ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white"
-                            : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                    )}
-                    title="Trend View"
-                >
+                <button type="button" onClick={() => onChange('trend')} className={btnClass(view === 'trend')} title="Trend View">
                     <TrendingUp size={14} strokeWidth={2.5} />
+                    {mobile && <span>Trend</span>}
                 </button>
             )}
         </div>
@@ -1255,11 +1235,11 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
     };
 
     return (
-        <div className="w-full max-w-4xl mx-auto py-4">
-            <div className="grid grid-cols-[60px_1fr] gap-4">
-                <div className="flex items-center justify-center font-bold text-xs text-slate-400">L \ I</div>
+        <div className="w-full max-w-4xl mx-auto py-4 overflow-x-auto">
+            <div className="grid grid-cols-[28px_1fr] sm:grid-cols-[60px_1fr] gap-1.5 sm:gap-4 min-w-[300px]">
+                <div className="flex items-center justify-center font-bold text-[10px] sm:text-xs text-slate-400">L \ I</div>
 
-                <div className="grid grid-cols-5 gap-3 text-center font-bold text-xs text-slate-500 dark:text-slate-400">
+                <div className="grid grid-cols-5 gap-1 sm:gap-3 text-center font-bold text-[9px] sm:text-xs text-slate-500 dark:text-slate-400">
                     {cols.map(c => (
                         <div key={c}>I-{c}</div>
                     ))}
@@ -1268,11 +1248,11 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
                 {rows.map(r => {
                     return (
                         <React.Fragment key={r}>
-                            <div className="flex items-center justify-center font-bold text-xs text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center justify-center font-bold text-[10px] sm:text-xs text-slate-500 dark:text-slate-400">
                                 L-{r}
                             </div>
 
-                            <div className="grid grid-cols-5 gap-3">
+                            <div className="grid grid-cols-5 gap-1 sm:gap-3">
                                 {cols.map(c => {
                                     const cell = heatmapData.find(d => d.likelihood === r && d.impact === c) || {
                                         likelihood: r,
@@ -1286,15 +1266,15 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
                                     return (
                                         <div
                                             key={c}
-                                            className={`rounded-xl p-3 border flex flex-col items-center justify-center min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
+                                            className={`rounded-md sm:rounded-xl p-1 sm:p-3 border flex flex-col items-center justify-center min-h-[50px] sm:min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
                                         >
-                                            <span className="text-2xl font-black">
+                                            <span className="text-xs sm:text-2xl font-black">
                                                 {cell.count === 0 ? ((r * c * 1.0) / 5).toFixed(1) : cell.avg_score.toFixed(1)}
                                             </span>
-                                            <span className={`text-[10px] font-bold mt-1 ${textOpacity}`}>
+                                            <span className={`text-[7px] sm:text-[10px] font-bold mt-0.5 sm:mt-1 whitespace-nowrap ${textOpacity}`}>
                                                 {cell.count === 0 ? '0 risks' : `${cell.count} ${cell.count === 1 ? 'risk' : 'risks'}`}
                                             </span>
-                                            <span className={`text-[9px] font-semibold opacity-75 mt-0.5 ${textOpacity}`}>
+                                            <span className={`hidden sm:block text-[9px] font-semibold opacity-75 mt-0.5 ${textOpacity}`}>
                                                 {cell.count === 0 ? 'W^ 1.00' : `W^ ${cell.avg_weight.toFixed(2)}`}
                                             </span>
                                         </div>
@@ -1342,42 +1322,42 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', dataSource }) 
     return (
         <div
             className={clsx(
-                "bg-white dark:bg-slate-900 rounded-[20px] px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-enterprise-line flex flex-col min-h-[120px] relative overflow-hidden",
+                "bg-white dark:bg-slate-900 rounded-[20px] px-3 py-3 sm:px-5 sm:py-4 shadow-[0_1px_3px_rgba(0,0,0,0.1)] border border-enterprise-line flex flex-col min-h-[104px] sm:min-h-[120px] relative overflow-hidden",
                 // Lifts and picks up its icon's colour on hover.
                 "transition-all duration-300 hover:shadow-lg hover:scale-[1.02]",
                 style.hover
             )}
         >
-            <div className="flex justify-between items-start mb-1">
-                <div className="flex items-center gap-1.5 pt-1">
-                    <h4 className="text-[13px] font-bold text-enterprise-muted">
+            <div className="flex justify-between items-start mb-1 gap-1.5">
+                <div className="flex items-center gap-1 sm:gap-1.5 pt-1 min-w-0">
+                    <h4 className="text-[11px] sm:text-[13px] font-bold text-enterprise-muted leading-tight">
                         {label}
                     </h4>
                     <span
                         onMouseEnter={() => setShowTooltip(true)}
                         onMouseLeave={() => setShowTooltip(false)}
-                        className="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-help"
+                        className="shrink-0 text-[8px] sm:text-[9px] font-black px-1 sm:px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-help"
                         title="Hover for source provenance details"
                     >
                         i
                     </span>
                 </div>
                 {Icon && (
-                    <div className={clsx("p-2.5 rounded-[12px]", style.bg, style.icon)}>
-                        <Icon size={18} strokeWidth={2.5} />
+                    <div className={clsx("shrink-0 p-1.5 sm:p-2.5 rounded-[10px] sm:rounded-[12px]", style.bg, style.icon)}>
+                        <Icon size={16} strokeWidth={2.5} />
                     </div>
                 )}
             </div>
 
             <div className="mt-auto">
                 <p className={clsx(
-                    "font-bold text-enterprise-text leading-none mb-1",
-                    typeof value === 'string' && value.length > 8 ? "text-[22px]" : "text-[32px]"
+                    "font-bold text-enterprise-text leading-tight mb-1",
+                    typeof value === 'string' && value.length > 8 ? "text-[15px] sm:text-[22px]" : "text-[24px] sm:text-[32px]"
                 )}>
                     {value}
                 </p>
                 {sub && (
-                    <p className="text-[11px] font-bold text-slate-400">
+                    <p className="text-[10px] sm:text-[11px] font-bold text-slate-400">
                         {sub}
                     </p>
                 )}
@@ -1589,14 +1569,16 @@ const RiskDashboard = () => {
         )}>
             <PageTitleBar
                 title="Dashboard"
+                forceRow
                 rightNode={
                     <div className={clsx(
-                        "flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border shadow-sm shrink-0 transition-all duration-300",
+                        "flex items-center gap-1.5 sm:gap-2 bg-white dark:bg-slate-900 px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl border shadow-sm shrink-0 transition-all duration-300",
                         isFetching ? "border-emerald-500 ring-2 ring-emerald-500/25 scale-[1.02]" : "border-slate-200 dark:border-slate-850"
                     )}>
-                        <span className="text-[12px] font-black text-slate-500 dark:text-slate-400 whitespace-nowrap flex items-center gap-1.5">
+                        <span className="text-[10px] sm:text-[12px] font-black text-slate-500 dark:text-slate-400 whitespace-nowrap flex items-center gap-1 sm:gap-1.5">
                             {isFetching && <Loader2 size={12} className="animate-spin text-emerald-500" />}
-                            Filter Score ≥
+                            <span className="sm:hidden">Score ≥</span>
+                            <span className="hidden sm:inline">Filter Score ≥</span>
                         </span>
                         <input
                             type="number"
@@ -1606,14 +1588,14 @@ const RiskDashboard = () => {
                             placeholder="0.0"
                             value={minScore}
                             onChange={(e) => setMinScore(e.target.value)}
-                            className="w-16 px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded-lg text-xs font-black text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-12 sm:w-16 px-1.5 py-1 sm:px-2 bg-slate-50 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded-lg text-xs font-black text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                     </div>
                 }
             />
 
             {/* Compact KPI Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
                     label="Critical Assets"
                     value={data.portfolio_summary.filter(p => p.avg_score >= 3.5).length}
@@ -1649,7 +1631,7 @@ const RiskDashboard = () => {
             </div>
 
             {/* Projects & Capacity KPI Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
                     label="Total Projects"
                     value={`${data.portfolio_summary.length} | ${Math.round(data.project_capacities.reduce((acc, p) => acc + p.capacity, 0)).toLocaleString()} MWp | ${getWeightedAverageScore()}`}
@@ -1694,7 +1676,9 @@ const RiskDashboard = () => {
                         </div>
                     }
                     rightNode={
-                        <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
+                        <span className="hidden lg:inline-flex">
+                            <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
+                        </span>
                     }
                 >
                     <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
@@ -1708,21 +1692,23 @@ const RiskDashboard = () => {
                         </div>
                     }
                     rightNode={
-                        <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
-                            data.all_risks.map(r => ({
-                                'Risk Name': r.risk_name,
-                                'Project Name': r.project_name,
-                                'Project Code': r.project_code,
-                                'Criticality': r.rating,
-                                'Score': r.score,
-                                'Department': r.department_name,
-                                'Justification': r.justification || '-',
-                                'Existing Controls': r.existing_control || '-',
-                                'Mitigation Action': r.mitigation_action || '-'
-                            })),
-                            'System_Wide_Risk_Profile',
-                            { sheetName: 'Risk Profile', headerColor: 'f59e0b', wrapColumns: ['Justification', 'Existing Controls', 'Mitigation Action'] }
-                        )} />
+                        <span className="hidden lg:inline-flex">
+                            <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
+                                data.all_risks.map(r => ({
+                                    'Risk Name': r.risk_name,
+                                    'Project Name': r.project_name,
+                                    'Project Code': r.project_code,
+                                    'Criticality': r.rating,
+                                    'Score': r.score,
+                                    'Department': r.department_name,
+                                    'Justification': r.justification || '-',
+                                    'Existing Controls': r.existing_control || '-',
+                                    'Mitigation Action': r.mitigation_action || '-'
+                                })),
+                                'System_Wide_Risk_Profile',
+                                { sheetName: 'Risk Profile', headerColor: 'f59e0b', wrapColumns: ['Justification', 'Existing Controls', 'Mitigation Action'] }
+                            )} />
+                        </span>
                     }
                 >
                     <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
@@ -1743,22 +1729,24 @@ const RiskDashboard = () => {
                             <Link to="/projects" className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:gap-2 transition-all mr-1 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-full shadow-sm border border-slate-200/40 dark:border-slate-700/50">
                                 View all <ArrowRight size={14} />
                             </Link>
-                            <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} />
-                            <DownloadButton title="Download Portfolio Risk Concentration (Excel)" onClick={() => downloadExcel(
-                                data.portfolio_summary.map(p => ({
-                                    'Project Name': p.name,
-                                    'Code': p.code,
-                                    'Stage': p.stage,
-                                    'Technology': p.technology,
-                                    'Critical': p.critical_count,
-                                    'High': p.high_count,
-                                    'Medium': p.med_count,
-                                    'Avg Score': p.avg_score,
-                                    'Trend': p.trend
-                                })),
-                                'Portfolio_Risk_Concentration',
-                                { sheetName: 'Portfolio', headerColor: '10b981' }
-                            )} />
+                            <div className="hidden lg:flex items-center gap-3">
+                                <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} />
+                                <DownloadButton title="Download Portfolio Risk Concentration (Excel)" onClick={() => downloadExcel(
+                                    data.portfolio_summary.map(p => ({
+                                        'Project Name': p.name,
+                                        'Code': p.code,
+                                        'Stage': p.stage,
+                                        'Technology': p.technology,
+                                        'Critical': p.critical_count,
+                                        'High': p.high_count,
+                                        'Medium': p.med_count,
+                                        'Avg Score': p.avg_score,
+                                        'Trend': p.trend
+                                    })),
+                                    'Portfolio_Risk_Concentration',
+                                    { sheetName: 'Portfolio', headerColor: '10b981' }
+                                )} />
+                            </div>
                         </div>
                     }
                 >
@@ -1772,6 +1760,9 @@ const RiskDashboard = () => {
                     ) : (
                         <PortfolioTable data={data.portfolio_summary} />
                     )}
+                    <div className="flex lg:hidden justify-center pt-4">
+                        <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} mobile />
+                    </div>
                 </SectionCard>
             </div>
 
@@ -1786,7 +1777,7 @@ const RiskDashboard = () => {
                         </div>
                     }
                     rightNode={
-                        <div className="flex items-center gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />
                             <DownloadButton title="Download Category Intensity Map (Excel)" onClick={() => downloadExcel(
                                 data.category_intensity.map(c => ({
@@ -1811,6 +1802,9 @@ const RiskDashboard = () => {
                     ) : (
                         <CategoryIntensityTable data={data.category_intensity} />
                     )}
+                    <div className="flex lg:hidden justify-center pt-4">
+                        <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} mobile />
+                    </div>
                 </SectionCard>
 
                 {/* Category exposure by project stage, e.g. "3 of 10 Under Construction
@@ -1865,7 +1859,7 @@ const RiskDashboard = () => {
                         </div>
                     }
                     rightNode={
-                        <div className="flex items-center gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />
                             <DownloadButton title="Download Department Historical Performance (Excel)" onClick={() => {
                                 const months = data.department_historical.map(p => p.month);
@@ -1902,6 +1896,9 @@ const RiskDashboard = () => {
                             onDeptClick={setActiveModalDept}
                         />
                     )}
+                    <div className="flex lg:hidden justify-center pt-4">
+                        <ViewToggle view={deptView} onChange={setDeptView} showTrend={true} mobile />
+                    </div>
                 </SectionCard>
             </div>
 
@@ -1911,7 +1908,7 @@ const RiskDashboard = () => {
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
                     title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Aging Risks</h3></div>}
                     rightNode={
-                        <div className="flex items-center gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={agingView} onChange={setAgingView} />
                             <DownloadButton title="Download Highest Aging Risks (Excel)" onClick={() => downloadExcel(
                                 (data.top_aging_risks || []).map(r => ({
@@ -1945,13 +1942,16 @@ const RiskDashboard = () => {
                             ))}
                         </div>
                     )}
+                    <div className="flex lg:hidden justify-center pt-4">
+                        <ViewToggle view={agingView} onChange={setAgingView} mobile />
+                    </div>
                 </SectionCard>
 
                 <SectionCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-rose min-h-[500px]"
                     title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Score Delta</h3></div>}
                     rightNode={
-                        <div className="flex items-center gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={deltaView} onChange={setDeltaView} />
                             <DownloadButton title="Download Highest Score Delta (Excel)" onClick={() => downloadExcel(
                                 (data.top_score_deltas || []).map(r => ({
@@ -1990,13 +1990,16 @@ const RiskDashboard = () => {
                             ))}
                         </div>
                     )}
+                    <div className="flex lg:hidden justify-center pt-4">
+                        <ViewToggle view={deltaView} onChange={setDeltaView} mobile />
+                    </div>
                 </SectionCard>
 
                 <SectionCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
                     title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Scores To Date</h3></div>}
                     rightNode={
-                        <div className="flex items-center gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={highestEverView} onChange={setHighestEverView} />
                             <DownloadButton title="Download Highest Scores To Date (Excel)" onClick={() => downloadExcel(
                                 (data.top_highest_ever_risks || []).map(r => ({
@@ -2030,6 +2033,9 @@ const RiskDashboard = () => {
                             ))}
                         </div>
                     )}
+                    <div className="flex lg:hidden justify-center pt-4">
+                        <ViewToggle view={highestEverView} onChange={setHighestEverView} mobile />
+                    </div>
                 </SectionCard>
             </div>
 

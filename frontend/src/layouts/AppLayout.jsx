@@ -4,16 +4,27 @@ import MobileNav from '../components/layout/MobileNav';
 import AppSidebar from '../components/layout/AppSidebar';
 import LegalFooterSection from '../components/layout/LegalFooterSection';
 
+// App-shell layout: the shell is exactly one viewport tall and only the middle
+// section scrolls. Header and mobile nav are normal flow items, so they stay
+// on screen without `position: fixed` -- which is unreliable here because the
+// root element carries `zoom: 80%`, and zoom breaks fixed positioning against
+// the visual viewport on mobile browsers.
 const AppLayout = () => (
-  <div id="app-main-layout" className="min-h-screen bg-transparent text-enterprise-text flex flex-col">
+  <div
+    id="app-main-layout"
+    // Height compensates for the root `zoom` (see --app-zoom in index.css):
+    // 100dvh would only cover --app-zoom of the screen once scaled.
+    style={{ height: 'calc(100dvh / var(--app-zoom, 1))' }}
+    className="overflow-hidden bg-transparent text-enterprise-text flex flex-col"
+  >
     <AppHeader />
     <AppSidebar />
-    <div className="flex min-w-0 flex-1 flex-col lg:pl-20 pb-12">
-      <MobileNav />
+    <div className="flex-1 min-h-0 overflow-y-auto flex min-w-0 flex-col lg:pl-20 lg:pb-12">
       <main className="mx-auto w-full flex-1 flex flex-col px-4 lg:px-8 pt-0 pb-4">
         <Outlet />
       </main>
     </div>
+    <MobileNav />
     <LegalFooterSection />
   </div>
 );

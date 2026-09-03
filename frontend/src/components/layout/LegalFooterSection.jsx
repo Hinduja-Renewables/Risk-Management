@@ -8,7 +8,7 @@ const LegalFooterSection = () => {
   return (
     <>
       {/* Persistent Fixed Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 w-full h-10 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-6 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-4 select-none shadow-[0_-2px_10px_rgba(0,0,0,0.03)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.2)]">
+      <footer className="hidden lg:flex fixed bottom-0 left-0 right-0 z-30 w-full h-10 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-6 text-xs text-slate-500 dark:text-slate-400 items-center justify-between gap-4 select-none shadow-[0_-2px_10px_rgba(0,0,0,0.03)] dark:shadow-[0_-2px_10px_rgba(0,0,0,0.2)]">
         <div className="font-medium truncate">
           © 2026 Hinduja Renewables. All rights reserved.
         </div>

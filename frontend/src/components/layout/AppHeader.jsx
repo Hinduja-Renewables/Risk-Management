@@ -1,5 +1,6 @@
 import { Bell, X, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info, Menu as MenuIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import Tooltip from '../common/Tooltip';
@@ -81,6 +82,7 @@ const AppHeader = () => {
   const [notifications, setNotifications] = useState([]);
   const panelRef = useRef(null);
   const notifRef = useRef(null);
+  const notifPanelRef = useRef(null);
   const navigate = useNavigate();
   // The mount fetch and the "socket just connected" resync fetch (useLiveRefresh
   // fires one on first connect too, not just reconnects) land within
@@ -191,7 +193,10 @@ const AppHeader = () => {
       if (panelRef.current && !panelRef.current.contains(event.target)) {
         setProfileOpen(false);
       }
-      if (notifRef.current && !notifRef.current.contains(event.target)) {
+      if (
+        notifRef.current && !notifRef.current.contains(event.target) &&
+        !(notifPanelRef.current && notifPanelRef.current.contains(event.target))
+      ) {
         setNotifOpen(false);
       }
     };
@@ -249,8 +254,11 @@ const AppHeader = () => {
               </button>
             </Tooltip>
 
-            {notifOpen && (
-              <div className="absolute right-0 mt-2 w-[420px] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in z-50">
+            {notifOpen && createPortal(
+              <div
+                ref={notifPanelRef}
+                className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 animate-fade-in lg:inset-auto lg:top-16 lg:right-5 lg:w-[420px] lg:rounded-xl lg:shadow-2xl lg:border lg:border-slate-100 lg:dark:border-slate-800 lg:overflow-hidden"
+              >
                 <div className="py-2.5 px-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                   <div className="flex items-center gap-2 flex-nowrap whitespace-nowrap overflow-hidden">
                     <h3 className="font-bold text-slate-900 dark:text-white text-sm tracking-tight leading-none">Notifications</h3>
@@ -260,17 +268,27 @@ const AppHeader = () => {
                       </span>
                     )}
                   </div>
-                  {unreadCount > 0 && (
-                    <button onClick={markAllAsRead} className="text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors leading-none">
-                      Mark all read
+                  <div className="flex items-center gap-3 shrink-0">
+                    {unreadCount > 0 && (
+                      <button onClick={markAllAsRead} className="text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors leading-none">
+                        Mark all read
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setNotifOpen(false)}
+                      className="lg:hidden p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                      aria-label="Close notifications"
+                    >
+                      <X size={18} />
                     </button>
-                  )}
+                  </div>
                 </div>
-                <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+                <div className="flex-1 flex flex-col lg:max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
                   {previewGroups.length === 0 ? (
-                    <div className="p-10 text-center text-slate-400 flex flex-col items-center">
-                      <CheckCircle2 size={32} className="mb-3 opacity-20" />
-                      <p className="text-[11px] font-bold">You're all caught up!</p>
+                    <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-8 py-16">
+                      <CheckCircle2 size={64} className="text-emerald-500 opacity-25" />
+                      <p className="text-base font-black text-slate-500 dark:text-slate-300">You're all caught up!</p>
+                      <p className="text-xs font-medium text-slate-400">No new notifications right now.</p>
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
@@ -349,7 +367,8 @@ const AppHeader = () => {
                     View all notifications
                   </button>
                 </div>
-              </div>
+              </div>,
+              document.body
             )}
           </div>
           {user ? (

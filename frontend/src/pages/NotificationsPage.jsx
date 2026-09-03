@@ -18,6 +18,16 @@ const getNotificationIcon = (title, message) => {
   return { icon: Info, color: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
 };
 
+// Approval/rejection emails append " Comment: <text>" / " Reason: <text>" to the
+// message (see email_utils.py notify_approval_to_requester / notify_rejection) --
+// pull that out so it can be rendered as its own highlighted block instead of
+// blending into the paragraph.
+const splitReviewComment = (message) => {
+  const match = /^(.*?)\s+(Comment|Reason):\s*(.+)$/s.exec(message || '');
+  if (!match) return { base: message, label: null, comment: null };
+  return { base: match[1], label: match[2], comment: match[3] };
+};
+
 const groupNotifications = (notifications) => {
   const groups = new Map();
   notifications.forEach((notification) => {
@@ -274,6 +284,7 @@ const NotificationsPage = () => {
                         notification.message
                       );
                       const itemLink = notification.link || group.link;
+                      const { base: messageBase, label: commentLabel, comment: reviewComment } = splitReviewComment(notification.message);
 
                       return (
                         <div
@@ -314,8 +325,21 @@ const NotificationsPage = () => {
                                 )}
                               </div>
                               <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
-                                {notification.message}
+                                {messageBase}
                               </p>
+                              {reviewComment && (
+                                <div
+                                  className={clsx(
+                                    'mt-2 rounded-md border-l-4 px-3 py-2 text-[12px] leading-relaxed',
+                                    commentLabel === 'Reason'
+                                      ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/60 dark:bg-rose-500/10 dark:text-rose-300'
+                                      : 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/60 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                  )}
+                                >
+                                  <span className="font-black uppercase tracking-wide text-[10px]">{commentLabel}: </span>
+                                  {reviewComment}
+                                </div>
+                              )}
                               <p className="mt-2 text-[10px] font-bold text-slate-400">
                                 {new Date(notification.created_at).toLocaleString()}
                               </p>

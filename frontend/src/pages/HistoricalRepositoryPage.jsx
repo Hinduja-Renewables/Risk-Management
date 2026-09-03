@@ -1,14 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Filter, GitCompare } from 'lucide-react';
+import { Filter, GitCompare, ChevronRight, Archive } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import PageTitleBar from '../components/common/PageTitleBar';
 import SectionCard from '../components/common/SectionCard';
 import SnapshotDatePicker from '../components/common/SnapshotDatePicker';
 import CompareSnapshotsModal from '../components/risk/CompareSnapshotsModal';
+import EmptyState from '../components/common/EmptyState';
 import DataTable from '../components/common/DataTable';
+import Modal from '../components/common/Modal';
+import useIsDesktop from '../hooks/useIsDesktop';
 import { useToast } from '../contexts/ToastContext';
 
+const SnapshotField = ({ label, children }) => (
+  <div>
+    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">{label}</span>
+    <span className="font-semibold text-slate-700 dark:text-slate-300">{children || '-'}</span>
+  </div>
+);
+
 const HistoricalRepositoryPage = () => {
+  const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
+  const [viewingSnapshot, setViewingSnapshot] = useState(null);
   const [snapshots, setSnapshots] = useState([]);
   const [projects, setProjects] = useState([]);
   const [availableDates, setAvailableDates] = useState([]);
@@ -72,6 +86,7 @@ const HistoricalRepositoryPage = () => {
     fetchData();
   }, [selectedDate, project]);
 
+
   // DataTable filters/sorts on flat row[key] values, so flatten the nested
   // project/sub-risk details once here rather than in every column render.
   const rows = useMemo(() => snapshots.map((snapshot) => ({
@@ -99,6 +114,14 @@ const HistoricalRepositoryPage = () => {
     { key: 'justification', label: 'Justification', render: (val) => <div className="max-w-xs text-slate-500 dark:text-slate-400">{val}</div> },
     { key: 'mitigation_action', label: 'Mitigation', render: (val) => <div className="max-w-xs text-slate-500 dark:text-slate-400">{val}</div> },
   ], []);
+
+  const openSnapshot = (snapshot) => {
+    if (isDesktop) {
+      setViewingSnapshot(snapshot);
+    } else {
+      navigate(`/historical-repository/${snapshot.id}`, { state: { snapshot } });
+    }
+  };
 
   const summary = useMemo(() => {
     const projectsSeen = new Set(snapshots.map((item) => item.project));
@@ -161,17 +184,91 @@ const HistoricalRepositoryPage = () => {
           </button>
         </div>
 
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey="id"
-          loading={loading}
-          minWidth="1000px"
-          exportFileName={`Snapshots_${selectedDate || 'all'}`}
-          emptyTitle="No snapshots for this filter"
-          emptyDescription="Pick another snapshot date or project."
-        />
+        {/* Mobile: minimal date/project/sub-risk list + subpage */}
+        <div className="sm:hidden flex-1 overflow-y-auto min-h-0">
+          {loading ? (
+            <div className="space-y-2">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="h-16 rounded-md bg-slate-100 dark:bg-slate-800 animate-pulse" />
+              ))}
+            </div>
+          ) : snapshots.length === 0 ? (
+            <EmptyState title="No snapshots for this filter" description="Pick another snapshot date or project." />
+          ) : (
+            <div className="flex flex-col gap-2">
+              {snapshots.map((snapshot) => (
+                <button
+                  key={snapshot.id}
+                  type="button"
+                  onClick={() => openSnapshot(snapshot)}
+                  className="flex items-center gap-3 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-left hover:border-blue-300 dark:hover:border-blue-800 hover:shadow-sm transition-all"
+                >
+                  <div className="shrink-0 p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400">
+                    <Archive size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-0.5">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{snapshot.snapshot_date}</span>
+                    <span className="text-[13px] font-black text-slate-800 dark:text-slate-100 truncate">{snapshot.project_details?.code || '-'}</span>
+                    <span className="text-[13px] text-slate-600 dark:text-slate-300 truncate">{snapshot.sub_risk_details?.name || '-'}</span>
+                  </div>
+                  <ChevronRight size={16} className="shrink-0 text-slate-300" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop: original full DataTable, unchanged, row click opens the subpage */}
+        <div className="hidden sm:flex flex-1 flex-col min-h-0">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey="id"
+            loading={loading}
+            onRowClick={(row) => {
+              const snapshot = snapshots.find((s) => s.id === row.id);
+              if (snapshot) openSnapshot(snapshot);
+            }}
+            minWidth="1000px"
+            exportFileName={`Snapshots_${selectedDate || 'all'}`}
+            emptyTitle="No snapshots for this filter"
+            emptyDescription="Pick another snapshot date or project."
+          />
+        </div>
       </SectionCard>
+
+      <Modal
+        isOpen={!!viewingSnapshot}
+        onClose={() => setViewingSnapshot(null)}
+        title={viewingSnapshot?.sub_risk_details?.name || 'Snapshot'}
+        widthClass="max-w-2xl"
+      >
+        {viewingSnapshot && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-5 text-[12px]">
+              <SnapshotField label="Snapshot Date">{viewingSnapshot.snapshot_date}</SnapshotField>
+              <SnapshotField label="Project">{viewingSnapshot.project_details?.code} — {viewingSnapshot.project_details?.name}</SnapshotField>
+              <SnapshotField label="Category">{viewingSnapshot.category_name}</SnapshotField>
+              <SnapshotField label="Risk Score">{Number(viewingSnapshot.risk_score || 0).toFixed(1)}</SnapshotField>
+            </div>
+            <div className="space-y-4 border-t border-enterprise-line dark:border-slate-800 pt-5">
+              <div>
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Justification</span>
+                <p className="text-[12px] italic text-slate-500 dark:text-slate-400">{viewingSnapshot.justification || '-'}</p>
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation action</span>
+                <p className="text-[12px] text-slate-500 dark:text-slate-400">{viewingSnapshot.mitigation_action || '-'}</p>
+              </div>
+            </div>
+            <div className="flex justify-end border-t border-enterprise-line dark:border-slate-800 pt-5">
+              <button type="button" onClick={() => setViewingSnapshot(null)} className="btn-secondary">
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <CompareSnapshotsModal
         isOpen={compareOpen}
