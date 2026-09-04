@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.utils.html import strip_tags, escape
 import logging
 
-from .models import InAppNotification, RiskChangeRequest
+from .models import InAppNotification, RiskChangeRequest, Department
 
 logger = logging.getLogger(__name__)
 
@@ -535,6 +535,22 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
         direct_activity_qs = direct_activity_qs.exclude(user=user)
         role_label = 'Portfolio Executive Risk Summary'
 
+    _dept_names = {}
+
+    def _dept_name(v):
+        # 'owner' is a Department FK: payload stores the raw id (needed to apply
+        # the change on approval), while old_payload stores the resolved name
+        # -- display both as names, or the digest shows e.g. "Business
+        # Development -> 2" instead of "-> Operations".
+        if v in _dept_names:
+            return _dept_names[v]
+        try:
+            resolved = Department.objects.get(pk=v).name
+        except (Department.DoesNotExist, ValueError, TypeError):
+            resolved = v
+        _dept_names[v] = resolved
+        return resolved
+
     def _format_changes(payload, old_payload=None):
         changes = []
         if not payload:
@@ -545,10 +561,11 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
                 continue
             name = escape(k.replace('_', ' ').title())
             old_val = (old_payload or {}).get(k)
+            display_v = _dept_name(v) if k == 'owner' else v
             if old_val is not None and str(old_val) != str(v):
-                changes.append(f"<strong>{name}</strong>: {escape(old_val)} → <b>{escape(v)}</b>")
+                changes.append(f"<strong>{name}</strong>: {escape(old_val)} → <b>{escape(display_v)}</b>")
             else:
-                changes.append(f"<strong>{name}</strong>: {escape(v)}")
+                changes.append(f"<strong>{name}</strong>: {escape(display_v)}")
         return '<br>'.join(changes) if changes else 'Standard updates'
 
     def _format_request(req):
