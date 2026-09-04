@@ -599,8 +599,25 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
     direct_activity_list = list(direct_activity_qs[:20 if is_today_only else 100])
     direct_list = [_format_direct_log(l) for l in direct_activity_list]
 
+    # Risk escalations, overdue/reminder alerts: these are created as in-app
+    # notifications by the escalation sweep and reminder commands (email=False,
+    # "consolidated into 6:00 PM IST daily digest"), so pick them up here rather
+    # than each firing its own separate email.
+    from django.db.models import Q
+    alert_titles = Q(title__startswith='Risk Escalation:') | Q(title='Assessment overdue') \
+        | Q(title__startswith='Assessment Reminder:') | Q(title__startswith='Pending Action Reminder:') \
+        | Q(title__startswith='Review Date Approaching:')
+    alert_qs = InAppNotification.objects.filter(alert_titles, user=user, created_at__gte=since).order_by('-created_at')
+    alert_list_objs = list(alert_qs[:20 if is_today_only else 100])
+    alerts_list = [{
+        'title': n.title,
+        'message': n.message,
+        'link': f"{frontend_url}{n.link}" if n.link else frontend_url,
+        'time': n.created_at.strftime('%d %b %Y, %I:%M %p'),
+    } for n in alert_list_objs]
+
     # Don't send empty digests
-    if not pending_list and not approved_list and not rejected_list and not direct_list:
+    if not pending_list and not approved_list and not rejected_list and not direct_list and not alerts_list:
         return False
 
     # Nor a digest that would say the exact same thing as the last one actually
@@ -613,6 +630,7 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
         sorted(r.id for r in approved),
         sorted(r.id for r in rejected),
         sorted(l.id for l in direct_activity_list),
+        sorted(n.id for n in alert_list_objs),
     )
     if content_unchanged_since_last_send(user, f'digest_{role_type}_{digest_kind}', fingerprint):
         return False
@@ -628,10 +646,12 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
         'approved_requests': approved_list,
         'rejected_requests': rejected_list,
         'direct_activities': direct_list,
+        'alerts': alerts_list,
         'total_pending': len(pending_list),
         'total_approved': len(approved_list),
         'total_rejected': len(rejected_list),
         'total_direct': len(direct_list),
+        'total_alerts': len(alerts_list),
         'portal_url': frontend_url,
     }
 
@@ -722,6 +742,7 @@ def send_assessment_reminders():
             link='/projects',
             template_name='email/reminder_assessment.html',
             context=context,
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
         sent_count += 1
 
@@ -801,6 +822,7 @@ def send_pending_action_reminders():
             link='/projects',
             template_name='email/reminder_pending_action.html',
             context=context,
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
         sent_count += 1
 
@@ -873,6 +895,7 @@ def send_confirmatory_review_emails():
             link='/projects',
             template_name='email/confirmatory_review.html',
             context=context,
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
         sent_count += 1
 
@@ -916,21 +939,23 @@ def resolve_escalation_extra_recipients(project):
 
 def notify_risk_escalation(risk_entries, project, dept_head, extra_recipients=None, cc_recipients=None, manual=False):
     """
-    Send a single escalation email covering one or more risk entries in the same
+    Record a risk escalation covering one or more risk entries in the same
     project (grouped by the risks' shared owning department head), listing each
     risk to highlight rather than sending one email per risk.
+
+    manual=True (an admin explicitly escalating one risk via the UI) sends an
+    immediate email -- it's a deliberate, infrequent action. manual=False (the
+    daily automated stale-risk sweep) is in-app only, consolidated into the
+    6:00 PM IST daily digest, so a project with several stale risk groups
+    doesn't produce a burst of separate escalation emails.
     """
-    to_emails = []
-    if dept_head and dept_head.email:
-        to_emails.append(dept_head.email)
-    for user in (extra_recipients or []):
-        if user.email:
-            to_emails.append(user.email)
-    to_emails = list(set(to_emails))
+    recipients = []
+    if dept_head:
+        recipients.append(dept_head)
+    recipients.extend(extra_recipients or [])
+    recipients = list({u.id: u for u in recipients}.values())
 
-    cc_emails = list(set(user.email for user in (cc_recipients or []) if user.email))
-
-    if not to_emails:
+    if not recipients:
         logger.error(f"No escalation recipients resolved for project {project.code}; skipping escalation email.")
         return False
 
@@ -956,7 +981,20 @@ def notify_risk_escalation(risk_entries, project, dept_head, extra_recipients=No
             f"  Mitigation: {risk.mitigation_action or '-'}"
         )
     message = "\n".join(lines)
+    link = f"/projects/{project.id}/risks"
 
+    for user in recipients:
+        InAppNotification.objects.create(
+            user=user, project=project, title=subject, message=message, link=link,
+        )
+
+    if not manual:
+        return True
+
+    to_emails = list({u.email for u in recipients if u.email})
+    cc_emails = list({u.email for u in (cc_recipients or []) if u.email})
+    if not to_emails:
+        return False
     return send_auto_email(subject, message, to_emails, cc_list=cc_emails or None)
 
 

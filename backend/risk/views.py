@@ -54,8 +54,6 @@ from .email_utils import (
 
 
 def notify_overdue_assessments(user):
-    from django.template.loader import render_to_string
-
     today = timezone.now().date()
     now = timezone.now()
     # assessment_date is auto-computed on every Project.save() (from next_review_date,
@@ -91,12 +89,6 @@ def notify_overdue_assessments(user):
     if not projects:
         return
 
-    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
-
-    # Fan out project -> matching users, then invert to user -> [projects] so each
-    # person gets one consolidated email listing every overdue project they're
-    # relevant to, instead of a separate email per (project, person) pair.
-    projects_by_user = {}
     for project in projects:
         risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
         assigned_user_depts = list(project.assigned_users.values_list('departments__id', flat=True))
@@ -125,48 +117,9 @@ def notify_overdue_assessments(user):
                     link=f"/projects/{project.id}/risks",
                 )
 
-            projects_by_user.setdefault(u.id, {'user': u, 'projects': []})
-            projects_by_user[u.id]['projects'].append(project)
-
-    from .email_utils import send_auto_email, content_unchanged_since_last_send
-
-    for entry in projects_by_user.values():
-        u = entry['user']
-        if not u.email:
-            continue
-
-        user_projects = entry['projects']
-
-        # At most once per user per day, and skipped entirely on later days if the
-        # same set of projects is still overdue (no need to repeat an unchanged list).
-        if content_unchanged_since_last_send(u, 'assessment_overdue', sorted(p.id for p in user_projects)):
-            continue
-
-        display_name = f"{u.first_name} {u.last_name}".strip() or u.username
-
-        context = {
-            'recipient_name': display_name,
-            'projects': [{
-                'code': p.code,
-                'name': p.name,
-                'assessment_date': p.assessment_date.strftime('%d %b %Y') if p.assessment_date else '—',
-            } for p in user_projects],
-            'portal_url': frontend_url,
-            'year': today.year,
-        }
-        try:
-            html_message = render_to_string('email/assessment_overdue.html', context)
-        except Exception as e:
-            logger.error(f"Failed to render assessment_overdue template: {e}")
-            html_message = None
-
-        project_codes = ', '.join(p.code for p in user_projects)
-        send_auto_email(
-            "Assessment overdue",
-            f"Assessment date has been crossed for: {project_codes}.\n\nPlease review in the Risk Management Portal.",
-            [u.email],
-            html_message=html_message,
-        )
+    # Individual "Assessment overdue" emails disabled here; the in-app
+    # notifications created above are picked up by the 6:00 PM IST daily
+    # digest instead of firing a separate email per user, per day.
 
 
 def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None, comment=''):
