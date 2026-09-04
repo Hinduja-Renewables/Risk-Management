@@ -2445,7 +2445,7 @@ const ProjectRiskSheet = () => {
 
                 if (editingRisk) {
                     return (
-                        <Modal isOpen={true} onClose={() => setEditingRisk(null)} title={`Update Risk Entry: ${editingRisk.sub_risk || ''}`} widthClass="max-w-2xl" hideCloseButton>
+                        <Modal isOpen={true} onClose={() => setEditingRisk(null)} title={`Update Risk Entry: ${editingRisk.sub_risk_details?.name || ''}`} widthClass="max-w-2xl" hideCloseButton noPadding>
                             {formEl}
                         </Modal>
                     );

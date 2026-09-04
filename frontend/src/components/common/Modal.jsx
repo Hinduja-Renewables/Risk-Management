@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
-const Modal = ({ isOpen, onClose, title, children, widthClass = 'max-w-2xl', hideCloseButton = false }) => {
+const Modal = ({ isOpen, onClose, title, children, widthClass = 'max-w-2xl', hideCloseButton = false, noPadding = false }) => {
   if (!isOpen) {
     return null;
   }
@@ -30,7 +30,7 @@ const Modal = ({ isOpen, onClose, title, children, widthClass = 'max-w-2xl', hid
             </button>
           )}
         </div>
-        <div className="max-h-[85vh] overflow-auto px-6 py-5 text-slate-700 dark:text-slate-300">{children}</div>
+        <div className={`max-h-[85vh] overflow-auto text-slate-700 dark:text-slate-300 ${noPadding ? '' : 'px-6 py-5'}`}>{children}</div>
       </div>
     </div>
   );
