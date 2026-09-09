@@ -352,6 +352,138 @@ class ChangeRequestApprovalTest(APITestCase):
         self.assertEqual(risk.owner_id, self.dept.id)  # untouched
 
 
+class MitigationTimelineReasonTest(APITestCase):
+    """A mitigation timeline is a commitment -- re-dating an existing risk's
+    timeline must come with a reason, whether it saves directly (admin) or
+    goes through the change-request queue (department user)."""
+
+    def setUp(self):
+        self.dept = Department.objects.create(name="MitDept")
+        self.admin = User.objects.create_user(username="mit_admin", password="password", is_superuser=True)
+
+        self.dept_role = Role.objects.create(
+            name="DeptEditor", department=self.dept,
+            module_permissions={"projects": "view", "risks": "department"},
+        )
+        self.dept_user = User.objects.create_user(username="mit_dept_user", password="password")
+        self.dept_user.profile.role = self.dept_role
+        self.dept_user.profile.departments.set([self.dept])
+        self.dept_user.profile.save()
+
+        self.project = Project.objects.create(name="P1", code="MITP1", stage="Pipeline")
+        self.category = RiskCategory.objects.create(name="C1")
+        self.sub_risk = SubRisk.objects.create(category=self.category, name="S1")
+        self.risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk, owner=self.dept,
+            likelihood=3, impact=3, weightage=1.0, description="R1",
+            mitigation_timeline=date.today() + timedelta(days=30),
+        )
+
+    def test_direct_save_rejects_timeline_change_without_reason(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(f'/api/risks/{self.risk.id}/', {
+            'mitigation_timeline': str(date.today() + timedelta(days=60)),
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('mitigation_timeline_reason', response.data)
+        self.risk.refresh_from_db()
+        self.assertEqual(self.risk.mitigation_timeline, date.today() + timedelta(days=30))
+
+    def test_direct_save_accepts_timeline_change_with_reason_and_logs_it(self):
+        self.client.force_authenticate(user=self.admin)
+        new_date = date.today() + timedelta(days=60)
+        response = self.client.patch(f'/api/risks/{self.risk.id}/', {
+            'mitigation_timeline': str(new_date),
+            'mitigation_timeline_reason': 'Vendor delay pushed the fix out.',
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.risk.refresh_from_db()
+        self.assertEqual(self.risk.mitigation_timeline, new_date)
+
+        from risk.models import AuditLog
+        log = AuditLog.objects.filter(risk_entry=self.risk, action="UPDATE").latest('timestamp')
+        self.assertEqual(log.comment, 'Vendor delay pushed the fix out.')
+
+    def test_unrelated_field_change_does_not_require_reason(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(f'/api/risks/{self.risk.id}/', {'description': 'Updated text'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_department_user_change_request_requires_reason(self):
+        self.client.force_authenticate(user=self.dept_user)
+        response = self.client.patch(f'/api/risks/{self.risk.id}/', {
+            'mitigation_timeline': str(date.today() + timedelta(days=60)),
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(RiskChangeRequest.objects.filter(risk_entry=self.risk).exists())
+
+    def test_department_user_change_request_with_reason_is_queued_for_approval(self):
+        self.client.force_authenticate(user=self.dept_user)
+        new_date = str(date.today() + timedelta(days=60))
+        response = self.client.patch(f'/api/risks/{self.risk.id}/', {
+            'mitigation_timeline': new_date,
+            'mitigation_timeline_reason': 'Awaiting regulator sign-off.',
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        change = RiskChangeRequest.objects.get(risk_entry=self.risk, status='PENDING')
+        self.assertEqual(change.payload['mitigation_timeline_reason'], 'Awaiting regulator sign-off.')
+        self.risk.refresh_from_db()
+        self.assertEqual(self.risk.mitigation_timeline, date.today() + timedelta(days=30))  # unchanged until approved
+
+
+class MitigationBreachNotificationTest(APITestCase):
+    """A risk whose mitigation_timeline has passed without any owner update
+    since should alert stakeholders, same as Assessment Overdue -- and stop
+    alerting once it's no longer breached."""
+
+    def setUp(self):
+        self.dept = Department.objects.create(name="BreachDept")
+        self.admin = User.objects.create_user(username="breach_admin", password="password", is_superuser=True)
+        self.project = Project.objects.create(name="P1", code="BRP1", stage="Pipeline")
+        self.category = RiskCategory.objects.create(name="C1")
+        self.sub_risk = SubRisk.objects.create(category=self.category, name="S1")
+
+    def _create_breached_risk(self):
+        risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk, owner=self.dept,
+            likelihood=3, impact=3, weightage=1.0, description="R1",
+            mitigation_timeline=date.today() - timedelta(days=5),
+        )
+        # Backdate updated_at to before the timeline passed -- untouched since.
+        RiskEntry.objects.filter(id=risk.id).update(updated_at=timezone.now() - timedelta(days=10))
+        return risk
+
+    def test_breached_untouched_risk_notifies_stakeholders(self):
+        from risk.models import InAppNotification
+        from risk.views import notify_mitigation_breaches
+
+        self._create_breached_risk()
+        notify_mitigation_breaches(self.admin)
+
+        self.assertTrue(
+            InAppNotification.objects.filter(user=self.admin, title='Mitigation timeline breached', is_read=False).exists()
+        )
+
+    def test_resolved_breach_auto_clears_notification(self):
+        from risk.models import InAppNotification
+        from risk.views import notify_mitigation_breaches
+
+        risk = self._create_breached_risk()
+        notify_mitigation_breaches(self.admin)
+        self.assertTrue(
+            InAppNotification.objects.filter(user=self.admin, title='Mitigation timeline breached', is_read=False).exists()
+        )
+
+        # Owner pushes the timeline out and touches the risk -- no longer breached.
+        risk.mitigation_timeline = date.today() + timedelta(days=30)
+        risk.save()
+        notify_mitigation_breaches(self.admin)
+
+        self.assertFalse(
+            InAppNotification.objects.filter(user=self.admin, title='Mitigation timeline breached', is_read=False).exists()
+        )
+
+
 class ChangePasswordTest(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="pwuser", password="OldPass123")

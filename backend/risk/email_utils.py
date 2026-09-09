@@ -631,6 +631,7 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
     # than each firing its own separate email.
     from django.db.models import Q
     alert_titles = Q(title__startswith='Risk Escalation:') | Q(title='Assessment overdue') \
+        | Q(title='Mitigation timeline breached') \
         | Q(title__startswith='Assessment Reminder:') | Q(title__startswith='Pending Action Reminder:') \
         | Q(title__startswith='Review Date Approaching:')
     alert_qs = InAppNotification.objects.filter(alert_titles, user=user, created_at__gte=since).order_by('-created_at')

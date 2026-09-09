@@ -122,6 +122,71 @@ def notify_overdue_assessments(user):
     # digest instead of firing a separate email per user, per day.
 
 
+def notify_mitigation_breaches(user):
+    """A risk's mitigation is "breached" once its own target timeline has
+    passed without the owner coming back to update it -- same staleness
+    signal escalate_stale_risks uses, but keyed off this risk's own
+    mitigation_timeline instead of a fixed 45-day window. Recipients and
+    dedup/auto-resolve follow the same pattern as Assessment Overdue above,
+    so this alert reaches the same stakeholders alongside it."""
+    from collections import defaultdict
+    today = timezone.now().date()
+
+    candidates = RiskEntry.objects.annotate(
+        last_owner_activity=Coalesce('owner_last_acknowledged_at', 'updated_at')
+    ).filter(
+        mitigation_timeline__isnull=False,
+        mitigation_timeline__lt=today,
+    ).select_related('project', 'sub_risk', 'owner')
+
+    breached_by_project = defaultdict(list)
+    for risk in candidates:
+        if risk.last_owner_activity.date() <= risk.mitigation_timeline:
+            breached_by_project[risk.project_id].append(risk)
+
+    breached_project_ids = set(breached_by_project.keys())
+
+    # Auto-resolve: a project with no more breached risks (timeline pushed out
+    # and approved, or owner updated it) shouldn't keep a stale alert around.
+    InAppNotification.objects.filter(
+        title='Mitigation timeline breached', is_read=False,
+    ).exclude(project_id__in=breached_project_ids).update(is_read=True)
+
+    if not breached_by_project:
+        return
+
+    for project_id, risks in breached_by_project.items():
+        project = risks[0].project
+        risk_owner_depts = [r.owner_id for r in risks]
+        assigned_user_depts = list(project.assigned_users.values_list('departments__id', flat=True))
+        dept_ids = set([d for d in (risk_owner_depts + assigned_user_depts) if d is not None])
+
+        matching_users = User.objects.filter(
+            Q(profile__departments__id__in=dept_ids) |
+            Q(is_superuser=True) |
+            Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])
+        ).distinct()
+
+        names = ', '.join(r.sub_risk.name for r in risks)
+        message = f"Mitigation timeline has passed without an update for: {names} ({project.code})."
+
+        for u in matching_users:
+            already_alerted = InAppNotification.objects.filter(
+                user=u, project=project, title='Mitigation timeline breached', is_read=False,
+            ).exists()
+            if not already_alerted:
+                InAppNotification.objects.create(
+                    user=u,
+                    project=project,
+                    title='Mitigation timeline breached',
+                    message=message,
+                    link=f"/projects/{project.id}/risks",
+                )
+
+    # Individual emails disabled here too; picked up by the 6:00 PM IST daily
+    # digest, same as Assessment Overdue.
+
+
 def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None, comment=''):
     ip = None
     if request:
@@ -1308,6 +1373,18 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
 
     def perform_update(self, serializer):
+        # A mitigation timeline is a commitment -- re-dating it (whether it goes
+        # through the approval queue below or saves directly for an admin) needs
+        # a reason on record, same as any other re-update to a promised date.
+        if 'mitigation_timeline' in self.request.data:
+            current = self.get_object()
+            incoming = self.request.data.get('mitigation_timeline') or None
+            current_val = current.mitigation_timeline.isoformat() if current.mitigation_timeline else None
+            if incoming != current_val and not str(self.request.data.get('mitigation_timeline_reason') or '').strip():
+                raise drf_serializers.ValidationError({
+                    'mitigation_timeline_reason': 'A reason is required when changing the mitigation timeline.'
+                })
+
         if is_project_approver_only(self.request.user):
             # Project approvers already have authority to approve change requests for
             # this project, so Likelihood/Impact/Weightage save immediately instead of
@@ -1445,6 +1522,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             'owner': old_instance.owner.name if old_instance.owner else 'None',
         }
 
+        timeline_reason = str(self.request.data.get('mitigation_timeline_reason') or '').strip()
+
         previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
@@ -1461,9 +1540,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     f"Updated risk across all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
                     self.request,
                     risk_entry=risk,
+                    comment=timeline_reason,
                 )
             else:
-                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk)
+                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk, comment=timeline_reason)
             try:
                 notify_risk_creation(risk)  # Send notification on update as well
             except Exception as e:
@@ -1580,6 +1660,15 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         ).exists()
         if not already_checked:
             notify_overdue_assessments(self.request.user)
+
+        breach_already_checked = InAppNotification.objects.filter(
+            user=self.request.user,
+            title='Mitigation timeline breached',
+            created_at__date=today,
+        ).exists()
+        if not breach_already_checked:
+            notify_mitigation_breaches(self.request.user)
+
         return InAppNotification.objects.select_related('project').filter(user=self.request.user)
 
     @action(detail=True, methods=['post'])
@@ -2324,13 +2413,19 @@ class DashboardViewSet(viewsets.ViewSet):
         # Category Intensity
         categories = RiskCategory.objects.all()
         category_intensity = []
+        highest_category = None
         for cat in categories:
             entries = category_risks[cat.id]
+            if not entries:
+                continue
             scores = [float(e.risk_score) for e in entries]
             avg_score = sum(scores) / len(scores) if scores else 0
             avg_score = min(5.0, avg_score)
             exposed_projects = len(set(e.project_id for e in entries if float(e.risk_score) > 3.2))
-            
+
+            if highest_category is None or avg_score > highest_category['avg_score']:
+                highest_category = {'name': cat.name, 'avg_score': round(float(avg_score), 1)}
+
             intensity = 'Low'
             if avg_score >= 3.5: intensity = 'Critical'
             elif avg_score >= 2.8: intensity = 'High'
@@ -2711,7 +2806,17 @@ class DashboardViewSet(viewsets.ViewSet):
                     'avg_weight': round(avg_weight, 2)
                 })
 
+        highest_department = max(dept_stats, key=lambda d: d['avg_score']) if dept_stats else None
+        total_financial_exposure = round(
+            sum(float(e.financial_impact) for e in filtered_entries if e.financial_impact is not None), 2
+        )
+
         return Response({
+            'reporting_summary': {
+                'highest_category': highest_category,
+                'highest_department': {'name': highest_department['department'], 'avg_score': highest_department['avg_score']} if highest_department else None,
+                'total_financial_exposure_cr': total_financial_exposure,
+            },
             'portfolio_summary': portfolio_summary,
             'portfolio_trend': portfolio_trend,
             'category_intensity': category_intensity,

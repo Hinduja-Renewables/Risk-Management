@@ -733,11 +733,16 @@ const ProjectRiskSheet = () => {
 
     const handleRiskSave = async (e) => {
         if (e) e.preventDefault();
+        const riskId = editingRisk?.id;
+        if (!riskId) return;
+
+        if (riskFormData.mitigation_timeline !== (editingRisk.mitigation_timeline || '') && !riskFormData.mitigation_timeline_reason?.trim()) {
+            pushToast({ type: 'error', title: 'Reason required', message: 'Please explain why the mitigation timeline is being re-dated.' });
+            return;
+        }
+
         setSaving(true);
         try {
-            const riskId = editingRisk?.id;
-            if (!riskId) return;
-            
             const payload = sanitizeRiskPayload({ ...riskFormData });
             delete payload.category_id;
             delete payload.sub_risk_name;
@@ -821,6 +826,7 @@ const ProjectRiskSheet = () => {
             mitigation_threshold: '',
             mitigation_target: '',
             mitigation_timeline: '',
+            mitigation_timeline_reason: '',
             mitigation_delta_measure: '',
             mitigation_linked_to_bplan: false
         });
@@ -889,6 +895,7 @@ const ProjectRiskSheet = () => {
             mitigation_threshold: effectiveMitigationThreshold !== null && effectiveMitigationThreshold !== undefined ? effectiveMitigationThreshold : '',
             mitigation_target: effectiveMitigationTarget !== null && effectiveMitigationTarget !== undefined ? effectiveMitigationTarget : '',
             mitigation_timeline: effectiveMitigationTimeline || '',
+            mitigation_timeline_reason: '',
             mitigation_delta_measure: effectiveMitigationDelta !== null && effectiveMitigationDelta !== undefined ? effectiveMitigationDelta : '',
             mitigation_linked_to_bplan: effectiveLinkedToBplan ?? false
         });
@@ -2384,6 +2391,18 @@ const ProjectRiskSheet = () => {
                                                         onChange={e => setRiskFormData({...riskFormData, mitigation_timeline: e.target.value})}
                                                     />
                                                 </div>
+                                                {editingRisk && riskFormData.mitigation_timeline !== (editingRisk.mitigation_timeline || '') && (
+                                                    <div className="md:col-span-2">
+                                                        <label className="field-label">Reason for timeline change *</label>
+                                                        <textarea
+                                                            className="field-input"
+                                                            rows={2}
+                                                            value={riskFormData.mitigation_timeline_reason || ''}
+                                                            onChange={e => setRiskFormData({...riskFormData, mitigation_timeline_reason: e.target.value})}
+                                                            placeholder="Why is this timeline being re-dated? Required for admin approval."
+                                                        />
+                                                    </div>
+                                                )}
                                                 <div>
                                                     <label className="field-label">% Delta (expected/achieved change)</label>
                                                     <input
@@ -3312,6 +3331,13 @@ const ProjectRiskSheet = () => {
                                                 </div>
                                             </div>
                                         ))}
+
+                                        {isFieldEdited('mitigation_timeline') && selectedApproval.payload.mitigation_timeline_reason && (
+                                            <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/10 p-4">
+                                                <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1 uppercase tracking-wide">Reason for timeline change</span>
+                                                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{selectedApproval.payload.mitigation_timeline_reason}</p>
+                                            </div>
+                                        )}
 
                                         {(isFieldEdited('mitigation_linked_to_bplan') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
