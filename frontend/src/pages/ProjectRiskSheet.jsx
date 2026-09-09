@@ -1169,6 +1169,14 @@ const ProjectRiskSheet = () => {
         ? scoredRisks.reduce((acc, r) => acc + Number(r.risk_score), 0) / scoredRisks.length
         : null;
 
+    // Concentration = risk score / count of medium+high+critical risks -- a high
+    // score spread across few risks (concentrated) reads differently from the
+    // same score spread across many (diluted).
+    const significantRiskCount = scoredRisks.filter(r => Number(r.risk_score) >= 2.0).length;
+    const concentrationScore = avgRiskScore !== null && significantRiskCount > 0
+        ? avgRiskScore / significantRiskCount
+        : null;
+
     const riskScoreTheme = avgRiskScore === null ? 'blue'
         : avgRiskScore >= 3.5 ? 'rose'
         : avgRiskScore >= 2.0 ? 'amber'
@@ -1539,7 +1547,7 @@ const ProjectRiskSheet = () => {
 
                 {/* Project Stats Banner */}
                 {riskAccess === 'all' && (
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                         <KpiCard
                             label="Current Stage"
                             value={project.stage || 'Pipeline'}
@@ -1570,6 +1578,13 @@ const ProjectRiskSheet = () => {
                                     </span>
                                 </div>
                             }
+                        />
+                        <KpiCard
+                            label="Risk Concentration"
+                            value={concentrationScore !== null ? concentrationScore.toFixed(2) : '—'}
+                            sub={significantRiskCount > 0 ? `Across ${significantRiskCount} medium+ risk${significantRiskCount === 1 ? '' : 's'}` : 'No medium+ risks'}
+                            icon={Filter}
+                            theme="indigo"
                         />
                         <KpiCard
                             label="Assessment Date"

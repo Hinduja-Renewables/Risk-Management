@@ -268,6 +268,15 @@ def notify_field_change_request(change_request):
         if risk_entry:
             current_value = getattr(risk_entry, field_name, '')
         display_name = field_name.replace('_', ' ').title()
+        # 'owner' is a Department FK: proposed_value is the raw id (as submitted),
+        # current_value is already the Department instance (str()'s to its name)
+        # -- resolve the id too so this doesn't show e.g. current "Operations",
+        # proposed "2".
+        if field_name == 'owner' and proposed_value not in ('', None):
+            try:
+                proposed_value = Department.objects.get(pk=proposed_value).name
+            except (Department.DoesNotExist, ValueError, TypeError):
+                pass
         field_changes.append({
             'field': display_name,
             'current': str(current_value) if current_value else '—',

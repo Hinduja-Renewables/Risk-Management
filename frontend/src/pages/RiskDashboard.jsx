@@ -244,6 +244,11 @@ const scoreBadgeClass = (score) => clsx(
 const PortfolioTable = ({ data }) => {
     if (!data || data.length === 0) return null;
 
+    const rows = data.map((p) => {
+        const significantCount = p.critical_count + p.high_count + p.med_count;
+        return { ...p, concentration_score: significantCount > 0 ? p.avg_score / significantCount : null };
+    });
+
     const columns = [
         {
             key: 'name',
@@ -291,11 +296,19 @@ const PortfolioTable = ({ data }) => {
             className: 'text-center',
             render: (val) => <span className={scoreBadgeClass(val)}>{val.toFixed(1)}</span>,
         },
+        {
+            key: 'concentration_score',
+            label: 'Concentration',
+            className: 'text-center',
+            // Risk score / count of medium+high+critical risks -- how concentrated
+            // the score is across a few risks vs. diluted across many.
+            render: (val) => val !== null ? <span className="font-semibold text-slate-600 dark:text-slate-400">{val.toFixed(2)}</span> : <span className="text-slate-300 dark:text-slate-700">—</span>,
+        },
     ];
 
     return (
         <div className="w-full flex flex-col" style={{ height: '450px' }}>
-            <DataTable columns={columns} rows={data} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
+            <DataTable columns={columns} rows={rows} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
 };
