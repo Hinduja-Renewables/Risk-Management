@@ -285,8 +285,10 @@
     </a>
 </div>
 
+{% if is_weekly %}
 <hr class="separator" style="border: none; border-top: 1px solid #e2e8f0; margin: 28px 0 16px 0;">
 <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">
-    {% if is_weekly %}This summary covers activity {{ period_label|lower }}.{% else %}This automated summary is dispatched every weekday (Monday – Friday) at 6:00 PM IST.{% endif %}
+    This summary covers activity {{ period_label|lower }}.
 </p>
+{% endif %}
 {% endblock %}
