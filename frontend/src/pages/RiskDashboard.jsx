@@ -302,7 +302,7 @@ const PortfolioTable = ({ data }) => {
             className: 'text-center',
             // Risk score / count of medium+high+critical risks -- how concentrated
             // the score is across a few risks vs. diluted across many.
-            render: (val) => val !== null ? <span className="font-semibold text-slate-600 dark:text-slate-400">{val.toFixed(2)}</span> : <span className="text-slate-300 dark:text-slate-700">—</span>,
+            render: (val) => val !== null ? <span className="italic font-semibold text-slate-600 dark:text-slate-400">{val.toFixed(2)}</span> : <span className="text-slate-300 dark:text-slate-700">—</span>,
         },
     ];
 
@@ -1281,10 +1281,10 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
                                             key={c}
                                             className={`rounded-md sm:rounded-xl p-1 sm:p-3 border flex flex-col items-center justify-center min-h-[50px] sm:min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
                                         >
-                                            <span className="text-xs sm:text-2xl font-black">
+                                            <span className="text-[11px] sm:text-lg font-black">
                                                 {cell.count === 0 ? ((r * c * 1.0) / 5).toFixed(1) : cell.avg_score.toFixed(1)}
                                             </span>
-                                            <span className={`text-[7px] sm:text-[10px] font-bold mt-0.5 sm:mt-1 whitespace-nowrap ${textOpacity}`}>
+                                            <span className={`text-[9px] sm:text-sm font-bold mt-0.5 sm:mt-1 whitespace-nowrap ${textOpacity}`}>
                                                 {cell.count === 0 ? '0 risks' : `${cell.count} ${cell.count === 1 ? 'risk' : 'risks'}`}
                                             </span>
                                             <span className={`hidden sm:block text-[9px] font-semibold opacity-75 mt-0.5 ${textOpacity}`}>

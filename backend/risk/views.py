@@ -43,7 +43,7 @@ from .serializers import (
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
 from .realtime import broadcast
-from .permissions import HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver
+from .permissions import HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver, is_leadership
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
@@ -656,13 +656,7 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         the cross-project view get_department_scores (per-project only) doesn't
         provide. A 'Leadership' role sees every department's scores, not just
         one they head."""
-        role_name = ''
-        try:
-            role_name = (request.user.profile.role.name or '').strip().lower()
-        except Exception:
-            role_name = ''
-
-        if role_name == 'leadership':
+        if is_leadership(request.user):
             headed_depts = Department.objects.all()
         else:
             headed_depts = Department.objects.filter(head=request.user)
@@ -795,7 +789,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status='PENDING'
             )
         )
-        if user.is_superuser:
+        if user.is_superuser or is_leadership(user):
             return Project.objects.all().annotate(
                 _has_pending_approvals=pending_exists
             ).prefetch_related('attachments', 'risk_entries')
@@ -1197,6 +1191,27 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk.save()
         return Response({'status': 'justification acknowledged'})
 
+    @action(detail=True, methods=['get'])
+    def escalate_preview(self, request, pk=None):
+        """Who a manual escalation would email by default, so the UI can show
+        (and let an admin edit) the recipient list before actually sending."""
+        risk = self.get_object()
+        if not is_admin_or_approver(request.user):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        dept_head = risk.owner.head if risk.owner else None
+        extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
+        to_users = ([dept_head] if dept_head else []) + list(extra_recipients)
+        to_users = list({u.id: u for u in to_users}.values())
+
+        return Response({
+            'to': UserSerializer(to_users, many=True).data,
+            'cc': UserSerializer(cc_recipients, many=True).data,
+        })
+
     @action(detail=True, methods=['post'])
     def escalate(self, request, pk=None):
         risk = self.get_object()
@@ -1208,8 +1223,17 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        dept_head = risk.owner.head if risk.owner else None
-        extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
+        # An admin previewing/editing the recipient list sends explicit id lists;
+        # otherwise fall back to the department head + configured escalation rules.
+        override_to = request.data.get('recipients')
+        override_cc = request.data.get('cc_recipients')
+        if override_to is not None or override_cc is not None:
+            dept_head = None
+            extra_recipients = list(User.objects.filter(id__in=override_to or []))
+            cc_recipients = list(User.objects.filter(id__in=override_cc or []))
+        else:
+            dept_head = risk.owner.head if risk.owner else None
+            extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
 
         if not dept_head and not extra_recipients:
             return Response(

@@ -172,18 +172,36 @@ def is_admin_or_approver(user):
 def get_effective_risk_access_level(user):
     """
     Like get_risk_access_level, but caps 'all'/'all_view' down to 'department'/'department_view'
-    for regular users (i.e. anyone who is not an admin/approver per is_admin_or_approver).
-    This ensures a regular user can only ever view/edit risks belonging to their own
-    department(s) -- "their own assigned work" -- regardless of how their role's 'risks'
-    permission happens to be configured. 'department', 'department_view', and 'all_edit_own'
-    are already department-scoped for editing, so they pass through unchanged.
+    for regular users (i.e. anyone who is not an admin/approver per is_admin_or_approver, and
+    not Leadership -- a portfolio-wide role that by design sees every department, same as it
+    already does for department scores; see is_leadership). This ensures a regular user can
+    only ever view/edit risks belonging to their own department(s) -- "their own assigned work"
+    -- regardless of how their role's 'risks' permission happens to be configured. 'department',
+    'department_view', and 'all_edit_own' are already department-scoped for editing, so they
+    pass through unchanged.
     """
     level = get_risk_access_level(user)
-    if level == 'all' and not is_admin_or_approver(user):
+    exempt = is_admin_or_approver(user) or is_leadership(user)
+    if level == 'all' and not exempt:
         return 'department'
-    if level == 'all_view' and not is_admin_or_approver(user):
+    if level == 'all_view' and not exempt:
         return 'department_view'
     return level
+
+
+def is_leadership(user):
+    """
+    Returns True if the user's role is named 'Leadership' (case-insensitive).
+    Leadership is a portfolio-wide role: it sees every project and every
+    department's data by design, regardless of explicit project assignment
+    or department membership -- see DepartmentViewSet.my_head_scores.
+    """
+    if user.is_superuser:
+        return False
+    try:
+        return (user.profile.role.name or '').strip().lower() == 'leadership'
+    except Exception:
+        return False
 
 
 def get_super_admins():

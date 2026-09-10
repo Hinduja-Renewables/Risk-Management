@@ -454,7 +454,7 @@ class NotificationSettingSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class EscalationSettingSerializer(serializers.ModelSerializer):
-    project_details = ProjectSerializer(source='project', read_only=True)
+    project_details = ProjectSerializer(source='projects', many=True, read_only=True)
     recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
     cc_recipient_details = UserSerializer(source='cc_recipients', many=True, read_only=True)
 

@@ -951,8 +951,8 @@ def resolve_escalation_extra_recipients(project):
     from django.db.models import Q
 
     settings_qs = EscalationSetting.objects.filter(is_active=True).filter(
-        Q(project__isnull=True) | Q(project=project)
-    )
+        Q(projects__isnull=True) | Q(projects=project)
+    ).distinct()
     extra_recipients = []
     cc_recipients = []
     for setting in settings_qs:

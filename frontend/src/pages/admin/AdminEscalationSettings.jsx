@@ -14,7 +14,7 @@ const AdminEscalationSettings = () => {
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingSetting, setEditingSetting] = useState(null);
-    const [formData, setFormData] = useState({ recipients: [], cc_recipients: [], project: '', is_active: true });
+    const [formData, setFormData] = useState({ recipients: [], cc_recipients: [], projects: [], is_active: true });
 
     const { pushToast } = useToast();
 
@@ -22,7 +22,7 @@ const AdminEscalationSettings = () => {
         fetchData();
         const openModal = () => {
             setEditingSetting(null);
-            setFormData({ recipients: [], cc_recipients: [], project: '', is_active: true });
+            setFormData({ recipients: [], cc_recipients: [], projects: [], is_active: true });
             setIsModalOpen(true);
         };
         window.addEventListener('open-escalation-modal', openModal);
@@ -56,7 +56,7 @@ const AdminEscalationSettings = () => {
         }
 
         try {
-            const payload = { ...formData, project: formData.project || null };
+            const payload = { ...formData };
             if (editingSetting) {
                 await axios.patch(`/api/escalation-settings/${editingSetting.id}/`, payload);
                 pushToast({ type: 'success', title: 'Updated', message: 'Escalation rule updated.' });
@@ -135,7 +135,7 @@ const AdminEscalationSettings = () => {
         id: setting.id,
         recipients: setting.recipient_details?.map((r) => (r.first_name ? `${r.first_name} ${r.last_name}` : r.username)).join(', ') || '',
         cc: setting.cc_recipient_details?.map((r) => (r.first_name ? `${r.first_name} ${r.last_name}` : r.username)).join(', ') || '',
-        scope: setting.project_details ? setting.project_details.code : 'Global',
+        scope: setting.project_details?.length ? setting.project_details.map(p => p.code).join(', ') : 'Global',
         setting,
     }));
 
@@ -161,7 +161,7 @@ const AdminEscalationSettings = () => {
             key: 'scope',
             label: 'Scope',
             filterType: 'select',
-            filterOptions: [...new Set(settings.map(x => (x.project_details ? x.project_details.code : 'Global')))],
+            filterOptions: [...new Set(settings.map(x => (x.project_details?.length ? x.project_details.map(p => p.code).join(', ') : 'Global')))],
             render: (val) => (val === 'Global' ? (
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 italic"><Globe size={12} /> Global</div>
             ) : (
@@ -184,7 +184,7 @@ const AdminEscalationSettings = () => {
                             setFormData({
                                 recipients: setting.recipients,
                                 cc_recipients: setting.cc_recipients,
-                                project: setting.project || '',
+                                projects: setting.projects || [],
                                 is_active: setting.is_active
                             });
                             setIsModalOpen(true);
@@ -246,21 +246,23 @@ const AdminEscalationSettings = () => {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-end">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <div className="space-y-2">
                                     <label className="field-label flex items-center gap-2">
                                         <Briefcase size={14} /> Project Scope
                                     </label>
                                     <select
-                                        className="field-input h-9 text-[12px]"
-                                        value={formData.project}
-                                        onChange={e => setFormData({...formData, project: e.target.value})}
+                                        multiple
+                                        className="field-input text-[12px]"
+                                        size={Math.min(6, Math.max(3, projects.length))}
+                                        value={formData.projects.map(String)}
+                                        onChange={e => setFormData({...formData, projects: Array.from(e.target.selectedOptions, o => o.value)})}
                                     >
-                                        <option value="">Global (all projects)</option>
                                         {projects.map(p => (
                                             <option key={p.id} value={p.id}>{p.code}</option>
                                         ))}
                                     </select>
+                                    <p className="text-[10px] font-medium text-slate-400">Ctrl/Cmd-click to select multiple. Leave none selected for Global (all projects).</p>
                                 </div>
 
                                 <div className="flex items-center gap-3 pt-1">

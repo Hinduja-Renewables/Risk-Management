@@ -353,14 +353,16 @@ class NotificationSetting(models.Model):
         return f"{first_recipient}{count_str}{project_str}"
 
 class EscalationSetting(models.Model):
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='escalation_settings')
+    # Empty (no projects attached) means Global -- applies to every project.
+    projects = models.ManyToManyField(Project, blank=True, related_name='escalation_settings')
     recipients = models.ManyToManyField(User, related_name='escalation_settings', blank=True)
     cc_recipients = models.ManyToManyField(User, related_name='escalation_cc_settings', blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        project_str = f" (Project {self.project.code})" if self.project else " (Global)"
+        codes = ", ".join(self.projects.values_list('code', flat=True))
+        project_str = f" ({codes})" if codes else " (Global)"
         return f"Escalation setting{project_str}"
 
 class ProjectAttachment(models.Model):

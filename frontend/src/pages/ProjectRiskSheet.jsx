@@ -461,6 +461,8 @@ const ProjectRiskSheet = () => {
     const [uploading, setUploading] = useState(false);
     const [riskView, setRiskView] = useState('cards');
     const [viewerUrl, setViewerUrl] = useState(null);
+    const [escalateModal, setEscalateModal] = useState(null);
+    const [escalateSending, setEscalateSending] = useState(false);
     const [showDetails, setShowDetails] = useState(false);
     const [showAssessment, setShowAssessment] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState('');
@@ -677,12 +679,50 @@ const ProjectRiskSheet = () => {
     }, [loading, highlightRiskId, risks]);
 
     const handleEscalateRisk = async (riskId) => {
-        if (!window.confirm("Escalate this risk to the department head now?")) return;
         try {
-            await axios.post(`/api/risks/${riskId}/escalate/`);
+            const [previewRes, usersRes] = await Promise.all([
+                axios.get(`/api/risks/${riskId}/escalate_preview/`),
+                axios.get('/api/users/')
+            ]);
+            setEscalateModal({
+                riskId,
+                to: previewRes.data.to.map(u => u.id),
+                cc: previewRes.data.cc.map(u => u.id),
+                allUsers: usersRes.data,
+            });
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to load escalation recipients.' });
+        }
+    };
+
+    const toggleEscalateUser = (listName, userId) => {
+        setEscalateModal(prev => {
+            const current = prev[listName];
+            return {
+                ...prev,
+                [listName]: current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId]
+            };
+        });
+    };
+
+    const sendEscalation = async () => {
+        if (!escalateModal) return;
+        if (escalateModal.to.length === 0) {
+            pushToast({ type: 'warning', title: 'Recipient required', message: 'Select at least one "To" recipient.' });
+            return;
+        }
+        setEscalateSending(true);
+        try {
+            await axios.post(`/api/risks/${escalateModal.riskId}/escalate/`, {
+                recipients: escalateModal.to,
+                cc_recipients: escalateModal.cc,
+            });
             pushToast({ type: 'success', title: 'Escalated', message: 'Escalation email sent.' });
+            setEscalateModal(null);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to escalate risk.' });
+        } finally {
+            setEscalateSending(false);
         }
     };
 
@@ -1553,7 +1593,7 @@ const ProjectRiskSheet = () => {
                 )}
 
                 {/* Project Stats Banner */}
-                {riskAccess === 'all' && (
+                {(riskAccess === 'all' || riskAccess === 'all_view') && (
                     <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                         <KpiCard
                             label="Current Stage"
@@ -1773,11 +1813,26 @@ const ProjectRiskSheet = () => {
                                                         <span className={clsx("inline-block text-[10px] font-black", isProposed ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-400")}>
                                                             {isProposed ? 'Proposed' : row.intensity}
                                                         </span>
-                                                        {row.aging_days !== null && (
-                                                            <span className={clsx("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-black", agingTheme(row.aging_days))}>
-                                                                <Calendar size={9} /> Aging {row.aging_days}d
-                                                            </span>
-                                                        )}
+                                                        <div className="flex items-center gap-1.5">
+                                                            {row.score_delta_pct !== null && (
+                                                                <span className={clsx(
+                                                                    "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-black",
+                                                                    row.score_delta_pct > 0
+                                                                        ? "text-red-600 bg-red-50 border-red-200 dark:bg-red-950/20 dark:text-red-400 dark:border-red-800"
+                                                                        : row.score_delta_pct < 0
+                                                                            ? "text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-800"
+                                                                            : "text-slate-500 bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:text-slate-400 dark:border-slate-700"
+                                                                )}>
+                                                                    {row.score_delta_pct > 0 ? <TrendingUp size={9} /> : row.score_delta_pct < 0 ? <TrendingDown size={9} /> : <Minus size={9} />}
+                                                                    {row.score_delta_pct > 0 ? '+' : ''}{row.score_delta_pct}%
+                                                                </span>
+                                                            )}
+                                                            {row.aging_days !== null && (
+                                                                <span className={clsx("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-black", agingTheme(row.aging_days))}>
+                                                                    <Calendar size={9} /> Aging {row.aging_days}d
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -2196,7 +2251,7 @@ const ProjectRiskSheet = () => {
                                                 </div>
                                             </div>
 
-                                            {!(isDeptLevel && !editingRisk) && (
+                                            {editingRisk && (
                                                 <div className="col-span-1 md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
                                                     <div>
                                                         <label className="field-label">Likelihood (1-5)</label>
@@ -2248,6 +2303,7 @@ const ProjectRiskSheet = () => {
                                             )}
                                         </div>
 
+                                    {editingRisk && (
                                     <div className="space-y-4">
                                         <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
                                             <button
@@ -2312,7 +2368,9 @@ const ProjectRiskSheet = () => {
                                             )}
                                         </div>
                                     </div>
+                                    )}
 
+                                    {editingRisk && (
                                     <div>
                                         <h4 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 mb-3">Quantification of Impact</h4>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
@@ -2346,7 +2404,9 @@ const ProjectRiskSheet = () => {
                                                 </div>
                                             </div>
                                         </div>
+                                    )}
 
+                                    {editingRisk && (
                                         <div>
                                             <h4 className="text-[11px] font-extrabold text-slate-400 dark:text-slate-500 mb-3">Mitigation Measurability (apply whichever approach fits)</h4>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-4 border border-slate-100 dark:border-slate-800 rounded-lg">
@@ -2431,6 +2491,7 @@ const ProjectRiskSheet = () => {
                                                 </div>
                                             </div>
                                         </div>
+                                    )}
                                     </div>
                                     </div>
 
@@ -2504,6 +2565,72 @@ const ProjectRiskSheet = () => {
                     </div>
                 );
             })()}
+
+            {escalateModal && (
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
+                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
+                        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50">
+                            <div>
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight my-0">Escalate Risk</h2>
+                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Review and edit who receives the escalation email before sending.</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEscalateModal(null)}
+                                className="p-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-700/80 rounded-md transition text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center"
+                                aria-label="Close modal"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {['to', 'cc'].map((listName) => (
+                                <div key={listName} className="space-y-2">
+                                    <label className="field-label">{listName === 'to' ? 'To' : 'CC'}</label>
+                                    <div className="bg-slate-50/50 dark:bg-slate-800/50 rounded-xl p-2 border border-slate-100 dark:border-slate-800 max-h-[280px] overflow-y-auto space-y-1">
+                                        {escalateModal.allUsers.map(u => {
+                                            const isSelected = escalateModal[listName].includes(u.id);
+                                            return (
+                                                <div
+                                                    key={u.id}
+                                                    onClick={() => toggleEscalateUser(listName, u.id)}
+                                                    className={clsx(
+                                                        "flex items-center justify-between gap-2 p-2 rounded-lg transition-all cursor-pointer",
+                                                        isSelected ? "bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-500/30 shadow-sm" : "hover:bg-white/50 dark:hover:bg-slate-800/50 border border-transparent"
+                                                    )}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="text-[12px] font-bold text-slate-900 dark:text-white truncate">{u.first_name ? `${u.first_name} ${u.last_name}` : u.username}</div>
+                                                        <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">{u.email}</div>
+                                                    </div>
+                                                    <div className={clsx(
+                                                        "h-4 w-4 shrink-0 rounded flex items-center justify-center transition-all",
+                                                        isSelected ? "bg-amber-600 text-white shadow-sm" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                                                    )}>
+                                                        {isSelected && <Check size={10} strokeWidth={4} />}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex gap-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 p-6 shrink-0">
+                            <button type="button" onClick={() => setEscalateModal(null)} className="btn-secondary flex-1 py-3">Cancel</button>
+                            <button
+                                type="button"
+                                disabled={escalateSending}
+                                onClick={sendEscalation}
+                                className="btn-primary flex-1 py-3 shadow-blue-600/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {escalateSending ? <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <AlertTriangle size={16} />}
+                                {escalateSending ? 'Sending...' : 'Send Escalation Email'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {viewerUrl && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in">
