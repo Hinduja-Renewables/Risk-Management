@@ -209,6 +209,7 @@ const PortfolioStackedBar = ({ data }) => {
                                 fontSize: '12px',
                                 fontWeight: 700
                             }}
+                            cursor={{ fill: 'var(--border-light)', opacity: 0.3 }}
                         />
                         <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
                         <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24}>
@@ -347,6 +348,7 @@ const PortfolioTrendChart = ({ data }) => {
                             fontSize: '12px',
                             fontWeight: 700
                         }}
+                        cursor={{ fill: 'var(--border-light)', opacity: 0.3 }}
                     />
                     <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
 
@@ -537,6 +539,7 @@ const CategoryIntensityChart = ({ data }) => {
                             fontSize: '12px',
                             fontWeight: 700
                         }}
+                        cursor={{ fill: 'var(--border-light)', opacity: 0.3 }}
                     />
                     <Bar dataKey="Score" radius={[0, 6, 6, 0]} maxBarSize={28}>
                         <LabelList dataKey="Score" position="right" offset={8} formatter={(v) => v.toFixed(1)} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
@@ -576,6 +579,7 @@ const AgingRisksChart = ({ data }) => {
                     <Tooltip
                         formatter={(v, n, p) => [`${v} days`, p.payload.code]}
                         contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                        cursor={{ fill: 'var(--border-light)', opacity: 0.3 }}
                     />
                     <Bar dataKey="Days" fill="#f59e0b" radius={[0, 6, 6, 0]} maxBarSize={22}>
                         <LabelList dataKey="Days" position="right" offset={8} formatter={(v) => `${v}d`} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
@@ -607,6 +611,7 @@ const ScoreDeltaChart = ({ data }) => {
                     <Tooltip
                         formatter={(v, n, p) => [(v > 0 ? '+' : '') + v.toFixed(1), p.payload.code]}
                         contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '12px', fontSize: '12px', fontWeight: 700 }}
+                        cursor={{ fill: 'var(--border-light)', opacity: 0.3 }}
                     />
                     <ReferenceLine x={0} stroke="var(--border-light)" />
                     <Bar dataKey="Delta" radius={[0, 6, 6, 0]} maxBarSize={22}>
@@ -799,14 +804,15 @@ const DeptHistoricalChart = ({ data }) => {
                     />
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.98)',
-                            border: 'none',
+                            backgroundColor: 'var(--bg-card)',
+                            border: '1px solid var(--border-light)',
                             borderRadius: '16px',
                             boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
                             fontSize: '12px',
                             fontWeight: 800,
                             padding: '12px 16px',
                         }}
+                        labelStyle={{ color: 'var(--text-main)' }}
                         cursor={{ fill: 'rgba(99, 102, 241, 0.03)' }}
                     />
                     <Legend
@@ -921,14 +927,15 @@ const CategoryHistoricalChart = ({ data }) => {
                     />
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.98)',
-                            border: 'none',
+                            backgroundColor: 'var(--bg-card)',
+                            border: '1px solid var(--border-light)',
                             borderRadius: '16px',
                             boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
                             fontSize: '12px',
                             fontWeight: 800,
                             padding: '12px 16px',
                         }}
+                        labelStyle={{ color: 'var(--text-main)' }}
                         cursor={{ fill: 'rgba(99, 102, 241, 0.03)' }}
                     />
                     <Legend
@@ -1214,6 +1221,7 @@ const ProjectCapacityChart = ({ data }) => {
                             fontSize: '12px',
                             fontWeight: 700
                         }}
+                        cursor={{ fill: 'var(--border-light)', opacity: 0.3 }}
                     />
                     <Bar dataKey="capacity" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={25}>
                         <LabelList dataKey="capacity" position="top" offset={6} formatter={(v) => v > 0 ? v : ''} style={{ fill: 'var(--graph-text)', fontSize: 9, fontWeight: 700 }} />

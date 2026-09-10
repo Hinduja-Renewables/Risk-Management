@@ -251,18 +251,30 @@ const AdminEscalationSettings = () => {
                                     <label className="field-label flex items-center gap-2">
                                         <Briefcase size={14} /> Project Scope
                                     </label>
-                                    <select
-                                        multiple
-                                        className="field-input text-[12px]"
-                                        size={Math.min(6, Math.max(3, projects.length))}
-                                        value={formData.projects.map(String)}
-                                        onChange={e => setFormData({...formData, projects: Array.from(e.target.selectedOptions, o => o.value)})}
-                                    >
-                                        {projects.map(p => (
-                                            <option key={p.id} value={p.id}>{p.code}</option>
-                                        ))}
-                                    </select>
-                                    <p className="text-[10px] font-medium text-slate-400">Ctrl/Cmd-click to select multiple. Leave none selected for Global (all projects).</p>
+                                    <div className="bg-slate-50/50 dark:bg-slate-800/50 rounded-xl p-2 border border-slate-100 dark:border-slate-800 max-h-[180px] overflow-y-auto space-y-1">
+                                        {projects.map(p => {
+                                            const isSelected = formData.projects.map(String).includes(String(p.id));
+                                            return (
+                                                <div
+                                                    key={p.id}
+                                                    onClick={() => toggleItem('projects', p.id)}
+                                                    className={clsx(
+                                                        "flex items-center justify-between gap-2 p-2 rounded-lg transition-all cursor-pointer",
+                                                        isSelected ? "bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-500/30 shadow-sm" : "hover:bg-white/50 dark:hover:bg-slate-800/50 border border-transparent"
+                                                    )}
+                                                >
+                                                    <span className="text-[12px] font-bold text-slate-900 dark:text-white truncate">{p.code}</span>
+                                                    <div className={clsx(
+                                                        "h-4 w-4 shrink-0 rounded flex items-center justify-center transition-all",
+                                                        isSelected ? "bg-emerald-600 text-white shadow-sm" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                                                    )}>
+                                                        {isSelected && <Check size={10} strokeWidth={4} />}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    <p className="text-[10px] font-medium text-slate-400">Leave none selected for Global (all projects).</p>
                                 </div>
 
                                 <div className="flex items-center gap-3 pt-1">
