@@ -43,7 +43,10 @@ from .serializers import (
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
 from .realtime import broadcast
-from .permissions import HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver, is_leadership
+from .permissions import (
+    HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver,
+    is_leadership, leadership_assigned_project_ids, leadership_assigned_department_ids,
+)
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
@@ -657,7 +660,8 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         provide. A 'Leadership' role sees every department's scores, not just
         one they head."""
         if is_leadership(request.user):
-            headed_depts = Department.objects.all()
+            dept_ids = leadership_assigned_department_ids(request.user)
+            headed_depts = Department.objects.filter(id__in=dept_ids) if dept_ids else Department.objects.all()
         else:
             headed_depts = Department.objects.filter(head=request.user)
         if not headed_depts.exists():
@@ -789,7 +793,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status='PENDING'
             )
         )
-        if user.is_superuser or is_leadership(user):
+        if user.is_superuser or (is_leadership(user) and leadership_assigned_project_ids(user) is None):
             return Project.objects.all().annotate(
                 _has_pending_approvals=pending_exists
             ).prefetch_related('attachments', 'risk_entries')
@@ -1288,6 +1292,13 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(Q(owner__in=depts) | Q(cross_function_departments__in=depts)).distinct()
             else:
                 return qs.none()
+
+        # Leadership defaults to portfolio-wide, but caps down to an explicit
+        # project subset once an admin assigns one (see ProjectViewSet.get_queryset).
+        if is_leadership(self.request.user):
+            leadership_project_ids = leadership_assigned_project_ids(self.request.user)
+            if leadership_project_ids is not None:
+                qs = qs.filter(project_id__in=leadership_project_ids)
 
         # Optional filtering by project
         project_id = self.request.query_params.get('project', None)

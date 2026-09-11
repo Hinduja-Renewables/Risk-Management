@@ -48,3 +48,40 @@ class RBACIntegrationTest(TestCase):
         response = self.client.get('/api/projects/')
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]['code'], "SEC-01")
+
+
+class LeadershipScopingTest(TestCase):
+    """Leadership defaults to portfolio-wide access, but an admin can cap a
+    Leadership user down to an explicit project/department subset via their
+    UserProfile assignments -- see leadership_assigned_project_ids in
+    permissions.py."""
+
+    def setUp(self):
+        self.dept_a = Department.objects.create(name="Legal")
+        self.dept_b = Department.objects.create(name="Finance")
+        self.leadership_role = Role.objects.create(
+            name="Leadership",
+            department=self.dept_a,
+            module_permissions={"dashboard": "view", "projects": {"view": True}, "risks": "all"},
+        )
+        self.user = User.objects.create_user(username="leader", password="password")
+        self.profile = self.user.profile
+        self.profile.role = self.leadership_role
+        self.profile.save()
+
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+
+        self.project_a = Project.objects.create(name="Project A", code="PRJ-A", stage="Pipeline")
+        self.project_b = Project.objects.create(name="Project B", code="PRJ-B", stage="Pipeline")
+
+    def test_no_assignment_sees_full_portfolio(self):
+        response = self.client.get('/api/projects/')
+        codes = {p['code'] for p in response.data}
+        self.assertEqual(codes, {"PRJ-A", "PRJ-B"})
+
+    def test_assigned_subset_caps_visibility(self):
+        self.profile.assigned_projects.add(self.project_a)
+        response = self.client.get('/api/projects/')
+        codes = {p['code'] for p in response.data}
+        self.assertEqual(codes, {"PRJ-A"})

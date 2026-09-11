@@ -1289,14 +1289,11 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
                                             key={c}
                                             className={`rounded-md sm:rounded-xl p-1 sm:p-3 border flex flex-col items-center justify-center min-h-[50px] sm:min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
                                         >
-                                            <span className="text-[11px] sm:text-lg font-black">
+                                            <span className="text-[11px] sm:text-lg font-black italic">
                                                 {cell.count === 0 ? ((r * c * 1.0) / 5).toFixed(1) : cell.avg_score.toFixed(1)}
                                             </span>
                                             <span className={`text-[9px] sm:text-sm font-bold mt-0.5 sm:mt-1 whitespace-nowrap ${textOpacity}`}>
                                                 {cell.count === 0 ? '0 risks' : `${cell.count} ${cell.count === 1 ? 'risk' : 'risks'}`}
-                                            </span>
-                                            <span className={`hidden sm:block text-[9px] font-semibold opacity-75 mt-0.5 ${textOpacity}`}>
-                                                {cell.count === 0 ? 'W^ 1.00' : `W^ ${cell.avg_weight.toFixed(2)}`}
                                             </span>
                                         </div>
                                     );

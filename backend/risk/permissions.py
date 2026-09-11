@@ -204,6 +204,29 @@ def is_leadership(user):
         return False
 
 
+def leadership_assigned_project_ids(user):
+    """A Leadership user's explicit project subset, set via UserProfile.assigned_projects
+    in the user admin. None means no subset was configured, so Leadership keeps its
+    default portfolio-wide access (see is_leadership); a non-None list means the portfolio
+    view should be capped to just those projects."""
+    try:
+        ids = list(user.profile.assigned_projects.values_list('id', flat=True))
+        return ids or None
+    except Exception:
+        return None
+
+
+def leadership_assigned_department_ids(user):
+    """Same as leadership_assigned_project_ids, but for UserProfile.departments --
+    caps department-scoped views (e.g. DepartmentViewSet.my_head_scores) to the
+    subset an admin explicitly assigned, if any."""
+    try:
+        ids = list(user.profile.departments.values_list('id', flat=True))
+        return ids or None
+    except Exception:
+        return None
+
+
 def get_super_admins():
     """
     Return all users who have system-level approval permissions.

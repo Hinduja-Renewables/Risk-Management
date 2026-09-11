@@ -7,13 +7,19 @@ import DetailPageHeader from '../components/common/DetailPageHeader';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { isRemote, useLiveRefresh, useRealtime } from '../contexts/RealtimeContext';
-import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, AlertTriangle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
+import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, AlertTriangle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar, Search, Crown } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
 import useIsDesktop from '../hooks/useIsDesktop';
 import { loadXlsx } from '../utils/lazyXlsx';
 import { loadDocxPreview } from '../utils/lazyDocxPreview';
+
+const CXO_EMAILS = new Set([
+    'deepak.thakur@hindujarenewables.com',
+    'shashikant.ranjan@hindujarenewables.com',
+    'milan.kumar@hindujarenewables.com',
+]);
 
 const SpreadsheetPreview = ({ url }) => {
     const [html, setHtml] = useState(null);
@@ -463,6 +469,8 @@ const ProjectRiskSheet = () => {
     const [viewerUrl, setViewerUrl] = useState(null);
     const [escalateModal, setEscalateModal] = useState(null);
     const [escalateSending, setEscalateSending] = useState(false);
+    const [escalateSearch, setEscalateSearch] = useState({ to: '', cc: '' });
+    const [escalateDeptHeadsOnly, setEscalateDeptHeadsOnly] = useState(false);
     const [showDetails, setShowDetails] = useState(false);
     const [showAssessment, setShowAssessment] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState('');
@@ -680,15 +688,19 @@ const ProjectRiskSheet = () => {
 
     const handleEscalateRisk = async (riskId) => {
         try {
-            const [previewRes, usersRes] = await Promise.all([
+            const [previewRes, usersRes, deptsRes] = await Promise.all([
                 axios.get(`/api/risks/${riskId}/escalate_preview/`),
-                axios.get('/api/users/')
+                axios.get('/api/users/'),
+                axios.get('/api/departments/')
             ]);
+            setEscalateSearch({ to: '', cc: '' });
+            setEscalateDeptHeadsOnly(false);
             setEscalateModal({
                 riskId,
                 to: previewRes.data.to.map(u => u.id),
                 cc: previewRes.data.cc.map(u => u.id),
                 allUsers: usersRes.data,
+                deptHeadIds: new Set(deptsRes.data.map(d => d.head).filter(Boolean)),
             });
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to load escalation recipients.' });
@@ -1242,6 +1254,34 @@ const ProjectRiskSheet = () => {
         blue: { fill: 'bg-slate-200 dark:bg-slate-700', pill: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
     }[riskScoreTheme];
 
+    // Same reporting-summary sentence as the portfolio dashboard, scoped to this
+    // project's own scoredRisks -- highest category/department by avg score plus
+    // total financial exposure. Hidden from Risk Analyst (a data-entry role with
+    // no reporting need for this).
+    const reportingSummary = (() => {
+        const byCategory = {};
+        const byDept = {};
+        let totalFinancialExposure = 0;
+        scoredRisks.forEach(r => {
+            const catName = r.category_name || r.sub_risk_details?.category_name;
+            if (catName) (byCategory[catName] = byCategory[catName] || []).push(Number(r.risk_score));
+            const deptName = r.owner_name;
+            if (deptName && deptName !== '-') (byDept[deptName] = byDept[deptName] || []).push(Number(r.risk_score));
+            if (r.financial_impact !== null && r.financial_impact !== undefined && r.financial_impact !== '') {
+                totalFinancialExposure += Number(r.financial_impact);
+            }
+        });
+        const topOf = (map) => Object.entries(map)
+            .map(([name, scores]) => ({ name, avg: scores.reduce((a, b) => a + b, 0) / scores.length }))
+            .sort((a, b) => b.avg - a.avg)[0] || null;
+        return {
+            highestCategory: topOf(byCategory),
+            highestDepartment: topOf(byDept),
+            totalFinancialExposure: Math.round(totalFinancialExposure * 100) / 100,
+        };
+    })();
+    const showReportingSummary = (user?.role_details?.name || '').trim().toLowerCase() !== 'risk analyst';
+
     // A risk with a pending change request or proposed metrics needs review --
     // surface it first within its category so it isn't buried in the list.
     const isPendingApproval = (risk) => (risk.pending_change_count || 0) > 0
@@ -1590,6 +1630,18 @@ const ProjectRiskSheet = () => {
                             ))}
                         </div>
                     </SectionCard>
+                )}
+
+                {showReportingSummary && (reportingSummary.highestCategory || reportingSummary.highestDepartment || reportingSummary.totalFinancialExposure > 0) && (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
+                        {reportingSummary.highestCategory && (
+                            <>Highest risk category: <strong className="text-slate-900 dark:text-slate-100">{reportingSummary.highestCategory.name}</strong> ({reportingSummary.highestCategory.avg.toFixed(1)}). </>
+                        )}
+                        {reportingSummary.highestDepartment && (
+                            <>Highest risk department: <strong className="text-slate-900 dark:text-slate-100">{reportingSummary.highestDepartment.name}</strong> ({reportingSummary.highestDepartment.avg.toFixed(1)}). </>
+                        )}
+                        Total financial exposure: <strong className="text-slate-900 dark:text-slate-100">₹{reportingSummary.totalFinancialExposure.toLocaleString()} Cr</strong>.
+                    </div>
                 )}
 
                 {/* Project Stats Banner */}
@@ -2583,12 +2635,47 @@ const ProjectRiskSheet = () => {
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {['to', 'cc'].map((listName) => (
+                        <div className="px-6 pt-4">
+                            <button
+                                type="button"
+                                onClick={() => setEscalateDeptHeadsOnly(v => !v)}
+                                className={clsx(
+                                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all",
+                                    escalateDeptHeadsOnly
+                                        ? "bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300"
+                                        : "bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                )}
+                            >
+                                <Crown size={12} /> Department Heads &amp; CXOs
+                            </button>
+                        </div>
+                        <div className="p-6 pt-3 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {['to', 'cc'].map((listName) => {
+                                const search = escalateSearch[listName].trim().toLowerCase();
+                                const visibleUsers = escalateModal.allUsers.filter(u => {
+                                    const name = u.first_name ? `${u.first_name} ${u.last_name}` : u.username;
+                                    if (search && !name.toLowerCase().includes(search) && !u.email.toLowerCase().includes(search)) return false;
+                                    if (escalateDeptHeadsOnly && !escalateModal.deptHeadIds.has(u.id) && !CXO_EMAILS.has(u.email.toLowerCase())) return false;
+                                    return true;
+                                });
+                                return (
                                 <div key={listName} className="space-y-2">
                                     <label className="field-label">{listName === 'to' ? 'To' : 'CC'}</label>
+                                    <div className="relative">
+                                        <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                                        <input
+                                            type="text"
+                                            value={escalateSearch[listName]}
+                                            onChange={(e) => setEscalateSearch(prev => ({ ...prev, [listName]: e.target.value }))}
+                                            placeholder="Search name or email..."
+                                            className="w-full text-[12px] font-medium pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400"
+                                        />
+                                    </div>
                                     <div className="bg-slate-50/50 dark:bg-slate-800/50 rounded-xl p-2 border border-slate-100 dark:border-slate-800 max-h-[280px] overflow-y-auto space-y-1">
-                                        {escalateModal.allUsers.map(u => {
+                                        {visibleUsers.length === 0 && (
+                                            <div className="text-[11px] font-medium text-slate-400 text-center py-4">No matching recipients.</div>
+                                        )}
+                                        {visibleUsers.map(u => {
                                             const isSelected = escalateModal[listName].includes(u.id);
                                             return (
                                                 <div
@@ -2614,7 +2701,8 @@ const ProjectRiskSheet = () => {
                                         })}
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                         <div className="flex gap-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 p-6 shrink-0">
                             <button type="button" onClick={() => setEscalateModal(null)} className="btn-secondary flex-1 py-3">Cancel</button>
