@@ -51,9 +51,13 @@ class RBACIntegrationTest(TestCase):
 
 
 class LeadershipScopingTest(TestCase):
-    """Leadership defaults to portfolio-wide access, but an admin can cap a
-    Leadership user down to an explicit project/department subset via their
-    UserProfile assignments -- see leadership_assigned_project_ids in
+    """Leadership defaults to portfolio-wide access. Departmental association is
+    the on/off switch for scoping it down to assigned_projects -- the "Assigned
+    projects" field can't itself signal "no subset" since the user admin form
+    requires at least one project for every account. So: no department attached
+    -> full portfolio (assigned_projects checkboxes notwithstanding); a
+    department attached -> capped to assigned_projects. See
+    leadership_assigned_project_ids / leadership_assigned_department_ids in
     permissions.py."""
 
     def setUp(self):
@@ -80,7 +84,16 @@ class LeadershipScopingTest(TestCase):
         codes = {p['code'] for p in response.data}
         self.assertEqual(codes, {"PRJ-A", "PRJ-B"})
 
-    def test_assigned_subset_caps_visibility(self):
+    def test_project_only_without_department_still_sees_full_portfolio(self):
+        """A project checkbox is always ticked (form requires >=1), so on its
+        own it must NOT cap Leadership -- only an attached department does."""
+        self.profile.assigned_projects.add(self.project_a)
+        response = self.client.get('/api/projects/')
+        codes = {p['code'] for p in response.data}
+        self.assertEqual(codes, {"PRJ-A", "PRJ-B"})
+
+    def test_department_attached_caps_visibility_to_assigned_projects(self):
+        self.profile.departments.add(self.dept_a)
         self.profile.assigned_projects.add(self.project_a)
         response = self.client.get('/api/projects/')
         codes = {p['code'] for p in response.data}

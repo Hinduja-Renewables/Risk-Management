@@ -2098,7 +2098,7 @@ const RiskDashboard = () => {
                                     .map((risk, idx) => (
                                         <Link
                                             key={idx}
-                                            to={`/projects/${risk.project_id}/risks`}
+                                            to={`/projects/${risk.project_id}/risks${risk.id ? `?highlight=${risk.id}` : ''}`}
                                             onClick={() => setActiveModalRating(null)}
                                             className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
                                         >
@@ -2147,7 +2147,7 @@ const RiskDashboard = () => {
                                     .map((risk, idx) => (
                                         <Link
                                             key={idx}
-                                            to={`/projects/${risk.project_id}/risks`}
+                                            to={`/projects/${risk.project_id}/risks${risk.id ? `?highlight=${risk.id}` : ''}`}
                                             onClick={() => setActiveModalDept(null)}
                                             className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
                                         >

@@ -793,7 +793,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status='PENDING'
             )
         )
-        if user.is_superuser or (is_leadership(user) and leadership_assigned_project_ids(user) is None):
+        # Leadership's "Assigned projects" field can't itself signal "no subset" --
+        # the user admin form requires picking at least one project for every
+        # account, Leadership included. Departmental association has no such
+        # requirement, so that's the real on/off switch for scoping Leadership
+        # down to their assigned_projects vs. the whole portfolio.
+        if user.is_superuser or (is_leadership(user) and leadership_assigned_department_ids(user) is None):
             return Project.objects.all().annotate(
                 _has_pending_approvals=pending_exists
             ).prefetch_related('attachments', 'risk_entries')
@@ -1293,9 +1298,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             else:
                 return qs.none()
 
-        # Leadership defaults to portfolio-wide, but caps down to an explicit
-        # project subset once an admin assigns one (see ProjectViewSet.get_queryset).
-        if is_leadership(self.request.user):
+        # Leadership defaults to portfolio-wide, but caps down to their assigned
+        # projects once a department is attached (see ProjectViewSet.get_queryset
+        # for why departmental association, not the project list, is the signal).
+        if is_leadership(self.request.user) and leadership_assigned_department_ids(self.request.user) is not None:
             leadership_project_ids = leadership_assigned_project_ids(self.request.user)
             if leadership_project_ids is not None:
                 qs = qs.filter(project_id__in=leadership_project_ids)
@@ -2637,6 +2643,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 continue
 
             all_risks.append({
+                'id': entry.id,
                 'project_id': entry.project.id,
                 'project_name': entry.project.name,
                 'project_code': entry.project.code,

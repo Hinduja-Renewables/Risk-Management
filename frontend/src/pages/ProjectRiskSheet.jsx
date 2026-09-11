@@ -654,6 +654,49 @@ const ProjectRiskSheet = () => {
         }
     };
 
+    // Row shape the desktop detail modal (renderRiskDetailBody) and matrixRows
+    // both need -- factored out so the ?highlight= auto-open effect below can
+    // build the same shape for a single risk without waiting on matrixRows,
+    // which is computed after this component's early loading/not-found returns
+    // and so can't be touched from a hook.
+    const toDetailRow = (risk, idx = 0) => {
+        const proposed = risk.proposed_metrics || {};
+        const score = Number(proposed.risk_score ?? risk.risk_score);
+        const metrics = [];
+        if (risk.mitigation_threshold !== null && risk.mitigation_threshold !== undefined) metrics.push(`Threshold: ${risk.mitigation_threshold}`);
+        if (risk.mitigation_target !== null && risk.mitigation_target !== undefined) metrics.push(`Target: ${risk.mitigation_target}`);
+        if (risk.mitigation_timeline) metrics.push(`By: ${new Date(risk.mitigation_timeline).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`);
+        if (risk.mitigation_delta_measure !== null && risk.mitigation_delta_measure !== undefined) metrics.push(`Delta: ${risk.mitigation_delta_measure}%`);
+        return {
+            id: risk.id,
+            s_no: idx + 1,
+            category: risk.category_name || risk.sub_risk_details?.category_name || '',
+            sub_risk: risk.sub_risk_details?.name || '',
+            description: risk.description || '',
+            owner: risk.owner_name || '',
+            departments: (risk.cross_function_department_names || []).join(', ') || 'NA',
+            likelihood: Number(proposed.likelihood ?? risk.likelihood),
+            impact: Number(proposed.impact ?? risk.impact),
+            weightage: Number(proposed.weightage ?? risk.weightage),
+            score,
+            intensity: score >= 3.5 ? 'Critical' : score >= 2.8 ? 'High' : score >= 2.0 ? 'Medium' : 'Low',
+            justification: risk.justification || '',
+            existing_control: risk.existing_control || '',
+            mitigation_action: risk.mitigation_action || '',
+            mitigation_metrics: metrics.join(' - '),
+            impact_quantification: [
+                risk.financial_impact !== null && risk.financial_impact !== undefined ? `INR ${risk.financial_impact} Cr` : '',
+                risk.other_impact || '',
+            ].filter(Boolean).join(' - '),
+            trend: risk.trend || '',
+            aging_days: risk.aging_days ?? null,
+            owner_last_activity: risk.owner_last_acknowledged_at || risk.updated_at || null,
+            score_delta_pct: risk.score_delta_pct ?? null,
+            score_changed_at: risk.score_changed_at || null,
+            risk,
+        };
+    };
+
     // Live updates replace the old 30s poll: refetch only when something actually
     // changed, then flash the rows that moved so the change isn't missed.
     useLiveRefresh(['risks', 'approvals', 'projects', 'snapshots'], async (events) => {
@@ -685,6 +728,20 @@ const ProjectRiskSheet = () => {
         const row = document.getElementById(`risk-row-${highlightRiskId}`);
         if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, [loading, highlightRiskId, risks]);
+
+    // Arriving here via ?highlight= (e.g. from a dashboard risk list) opens that
+    // risk's detail popup immediately, so the project page underneath is only
+    // revealed once the user closes it -- rather than landing on the page first.
+    const autoOpenedHighlightRef = useRef(null);
+    useEffect(() => {
+        if (loading || !highlightRiskId || !isDesktop) return;
+        if (autoOpenedHighlightRef.current === highlightRiskId) return;
+        const risk = risks.find((r) => String(r.id) === highlightRiskId);
+        if (risk) {
+            autoOpenedHighlightRef.current = highlightRiskId;
+            setDetailRisk(toDetailRow(risk));
+        }
+    }, [loading, highlightRiskId, risks, isDesktop]);
 
     const handleEscalateRisk = async (riskId) => {
         try {
@@ -1297,43 +1354,7 @@ const ProjectRiskSheet = () => {
         const ordered = categories.flatMap(cat => byPendingFirst(risks.filter(r => r.sub_risk_details?.category === cat.id)));
         const seen = new Set(ordered.map(r => r.id));
         const all = [...ordered, ...byPendingFirst(risks.filter(r => !seen.has(r.id)))];
-        return all.map((risk, idx) => {
-            const proposed = risk.proposed_metrics || {};
-            const score = Number(proposed.risk_score ?? risk.risk_score);
-            const metrics = [];
-            if (risk.mitigation_threshold !== null && risk.mitigation_threshold !== undefined) metrics.push(`Threshold: ${risk.mitigation_threshold}`);
-            if (risk.mitigation_target !== null && risk.mitigation_target !== undefined) metrics.push(`Target: ${risk.mitigation_target}`);
-            if (risk.mitigation_timeline) metrics.push(`By: ${new Date(risk.mitigation_timeline).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`);
-            if (risk.mitigation_delta_measure !== null && risk.mitigation_delta_measure !== undefined) metrics.push(`Delta: ${risk.mitigation_delta_measure}%`);
-            return {
-                id: risk.id,
-                s_no: idx + 1,
-                category: risk.category_name || risk.sub_risk_details?.category_name || '',
-                sub_risk: risk.sub_risk_details?.name || '',
-                description: risk.description || '',
-                owner: risk.owner_name || '',
-                departments: (risk.cross_function_department_names || []).join(', ') || 'NA',
-                likelihood: Number(proposed.likelihood ?? risk.likelihood),
-                impact: Number(proposed.impact ?? risk.impact),
-                weightage: Number(proposed.weightage ?? risk.weightage),
-                score,
-                intensity: score >= 3.5 ? 'Critical' : score >= 2.8 ? 'High' : score >= 2.0 ? 'Medium' : 'Low',
-                justification: risk.justification || '',
-                existing_control: risk.existing_control || '',
-                mitigation_action: risk.mitigation_action || '',
-                mitigation_metrics: metrics.join(' - '),
-                impact_quantification: [
-                    risk.financial_impact !== null && risk.financial_impact !== undefined ? `INR ${risk.financial_impact} Cr` : '',
-                    risk.other_impact || '',
-                ].filter(Boolean).join(' - '),
-                trend: risk.trend || '',
-                aging_days: risk.aging_days ?? null,
-                owner_last_activity: risk.owner_last_acknowledged_at || risk.updated_at || null,
-                score_delta_pct: risk.score_delta_pct ?? null,
-                score_changed_at: risk.score_changed_at || null,
-                risk,
-            };
-        });
+        return all.map((risk, idx) => toDetailRow(risk, idx));
     })();
 
     // Cards view groups consecutive rows by category (matrixRows is already

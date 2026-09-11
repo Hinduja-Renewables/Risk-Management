@@ -192,9 +192,10 @@ def get_effective_risk_access_level(user):
 def is_leadership(user):
     """
     Returns True if the user's role is named 'Leadership' (case-insensitive).
-    Leadership is a portfolio-wide role: it sees every project and every
-    department's data by design, regardless of explicit project assignment
-    or department membership -- see DepartmentViewSet.my_head_scores.
+    Leadership is a portfolio-wide role by default: it sees every project and
+    every department's data, unless an admin has attached a department to
+    their profile -- see leadership_assigned_department_ids, which is the
+    actual on/off switch for scoping a Leadership user down.
     """
     if user.is_superuser:
         return False
@@ -204,24 +205,26 @@ def is_leadership(user):
         return False
 
 
-def leadership_assigned_project_ids(user):
-    """A Leadership user's explicit project subset, set via UserProfile.assigned_projects
-    in the user admin. None means no subset was configured, so Leadership keeps its
-    default portfolio-wide access (see is_leadership); a non-None list means the portfolio
-    view should be capped to just those projects."""
+def leadership_assigned_department_ids(user):
+    """A Leadership user's explicit department subset, set via UserProfile.departments
+    in the user admin. None means no department is attached, so Leadership keeps its
+    default portfolio-wide access -- see is_leadership. This (not the project list) is
+    the deliberate on/off switch: the user admin form requires picking at least one
+    project for every account, Leadership included, so an empty assigned_projects list
+    is never actually reachable and can't itself mean "no subset"."""
     try:
-        ids = list(user.profile.assigned_projects.values_list('id', flat=True))
+        ids = list(user.profile.departments.values_list('id', flat=True))
         return ids or None
     except Exception:
         return None
 
 
-def leadership_assigned_department_ids(user):
-    """Same as leadership_assigned_project_ids, but for UserProfile.departments --
-    caps department-scoped views (e.g. DepartmentViewSet.my_head_scores) to the
-    subset an admin explicitly assigned, if any."""
+def leadership_assigned_project_ids(user):
+    """A Leadership user's explicit project subset, set via UserProfile.assigned_projects.
+    Only meaningful once leadership_assigned_department_ids(user) is not None -- see there
+    for why department, not this field, gates whether Leadership is scoped at all."""
     try:
-        ids = list(user.profile.departments.values_list('id', flat=True))
+        ids = list(user.profile.assigned_projects.values_list('id', flat=True))
         return ids or None
     except Exception:
         return None
