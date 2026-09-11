@@ -47,7 +47,7 @@ const AppSidebar = () => {
       onMouseLeave={() => setIsHovered(false)}
       className={clsx(
         "hidden fixed left-0 top-14 bottom-10 z-20 shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
-        collapsed ? "w-20" : "w-56",
+        collapsed ? "w-14" : "w-56",
       )}
     >
 
@@ -60,8 +60,8 @@ const AppSidebar = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) => clsx(
-                  "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
-                  collapsed ? "justify-center px-0" : "px-2.5",
+                  "flex items-center gap-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                  collapsed ? "justify-center w-10 h-10 mx-auto px-0" : "py-2 px-2.5",
                   isActive 
                     ? "bg-blue-600 text-white shadow-md active" 
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -84,8 +84,8 @@ const AppSidebar = () => {
             <NavLink
               to={ROUTES.MY_DEPARTMENT}
               className={({ isActive }) => clsx(
-                "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
-                collapsed ? "justify-center px-0" : "px-2.5",
+                "flex items-center gap-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                collapsed ? "justify-center w-10 h-10 mx-auto px-0" : "py-2 px-2.5",
                 isActive
                   ? "bg-blue-600 text-white shadow-md active"
                   : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -115,9 +115,9 @@ const AppSidebar = () => {
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) => clsx(
-                    "flex items-center gap-2 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
-                    collapsed ? "justify-center px-0" : "px-2.5",
-                    isActive 
+                    "flex items-center gap-2 rounded-lg text-[13px] font-medium transition-all duration-200 group",
+                    collapsed ? "justify-center w-10 h-10 mx-auto px-0" : "py-2 px-2.5",
+                    isActive
                       ? "bg-blue-600 text-white shadow-md active" 
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                   )}
