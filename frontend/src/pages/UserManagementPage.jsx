@@ -324,14 +324,17 @@ const UserManagementPage = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
-                        <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0 min-h-[58px]">
+                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 animate-slide-in flex flex-col max-h-[90vh]">
+                        <div className="py-4 px-6 rounded-t-xl border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0 min-h-[58px]">
                             <h2 className="text-xl font-bold text-slate-900 dark:text-white leading-tight my-0">
                                 {editingUser ? 'Edit User' : 'Add User'}
                             </h2>
                             <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center"><X size={18} /></button>
                         </div>
-                        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
+                        {/* No overflow clipping here: the MultiSelect panels are
+                            absolutely positioned and a scroll container would cut
+                            them off at the modal's edge. */}
+                        <form onSubmit={handleSubmit} className="p-6 space-y-5">
                             <div className="space-y-3">
                                 <div className={clsx("grid gap-3", !editingUser && "grid-cols-2")}>
                                     {!editingUser && (
@@ -371,6 +374,7 @@ const UserManagementPage = () => {
                                             )}
                                         </div>
                                         <MultiSelect
+                                            columns={2}
                                             options={depts.map(d => ({ id: d.id, label: d.name }))}
                                             selected={formData.departments}
                                             onChange={departments => setFormData({...formData, departments})}
