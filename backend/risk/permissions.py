@@ -172,18 +172,62 @@ def is_admin_or_approver(user):
 def get_effective_risk_access_level(user):
     """
     Like get_risk_access_level, but caps 'all'/'all_view' down to 'department'/'department_view'
-    for regular users (i.e. anyone who is not an admin/approver per is_admin_or_approver).
-    This ensures a regular user can only ever view/edit risks belonging to their own
-    department(s) -- "their own assigned work" -- regardless of how their role's 'risks'
-    permission happens to be configured. 'department', 'department_view', and 'all_edit_own'
-    are already department-scoped for editing, so they pass through unchanged.
+    for regular users (i.e. anyone who is not an admin/approver per is_admin_or_approver, and
+    not Leadership -- a portfolio-wide role that by design sees every department, same as it
+    already does for department scores; see is_leadership). This ensures a regular user can
+    only ever view/edit risks belonging to their own department(s) -- "their own assigned work"
+    -- regardless of how their role's 'risks' permission happens to be configured. 'department',
+    'department_view', and 'all_edit_own' are already department-scoped for editing, so they
+    pass through unchanged.
     """
     level = get_risk_access_level(user)
-    if level == 'all' and not is_admin_or_approver(user):
+    exempt = is_admin_or_approver(user) or is_leadership(user)
+    if level == 'all' and not exempt:
         return 'department'
-    if level == 'all_view' and not is_admin_or_approver(user):
+    if level == 'all_view' and not exempt:
         return 'department_view'
     return level
+
+
+def is_leadership(user):
+    """
+    Returns True if the user's role is named 'Leadership' (case-insensitive).
+    Leadership is a portfolio-wide role by default: it sees every project and
+    every department's data, unless an admin has attached a department to
+    their profile -- see leadership_assigned_department_ids, which is the
+    actual on/off switch for scoping a Leadership user down.
+    """
+    if user.is_superuser:
+        return False
+    try:
+        return (user.profile.role.name or '').strip().lower() == 'leadership'
+    except Exception:
+        return False
+
+
+def leadership_assigned_department_ids(user):
+    """A Leadership user's explicit department subset, set via UserProfile.departments
+    in the user admin. None means no department is attached, so Leadership keeps its
+    default portfolio-wide access -- see is_leadership. This (not the project list) is
+    the deliberate on/off switch: the user admin form requires picking at least one
+    project for every account, Leadership included, so an empty assigned_projects list
+    is never actually reachable and can't itself mean "no subset"."""
+    try:
+        ids = list(user.profile.departments.values_list('id', flat=True))
+        return ids or None
+    except Exception:
+        return None
+
+
+def leadership_assigned_project_ids(user):
+    """A Leadership user's explicit project subset, set via UserProfile.assigned_projects.
+    Only meaningful once leadership_assigned_department_ids(user) is not None -- see there
+    for why department, not this field, gates whether Leadership is scoped at all."""
+    try:
+        ids = list(user.profile.assigned_projects.values_list('id', flat=True))
+        return ids or None
+    except Exception:
+        return None
 
 
 def get_super_admins():
@@ -259,6 +303,16 @@ def get_regular_users(project=None):
     if project:
         qs = qs.filter(profile__assigned_projects=project)
     return qs
+
+
+def get_digest_role_type(user):
+    """Classify a single user into the same super_admin/admin/user tiers the
+    daily/weekly digest commands group users into, for on-demand sends."""
+    if get_super_admins().filter(id=user.id).exists():
+        return 'super_admin'
+    if get_project_admins().filter(id=user.id).exists():
+        return 'admin'
+    return 'user'
 
 
 def get_system_edit_admins():

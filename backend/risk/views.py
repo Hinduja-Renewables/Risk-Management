@@ -4,10 +4,11 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField, F
 from django.db.models.functions import Coalesce
 from django.db.models import Prefetch
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -30,20 +31,22 @@ logger = logging.getLogger(__name__)
 
 from .models import (
     Department, Role, UserProfile, Project,
-    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
+    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog,
     ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation,
-    EmailLog,
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
     ProjectSerializer, RiskCategorySerializer, SubRiskSerializer,
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
-    AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
+    AuditLogSerializer,
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
 from .realtime import broadcast
-from .permissions import HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver
+from .permissions import (
+    HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver,
+    is_leadership, leadership_assigned_project_ids, leadership_assigned_department_ids,
+)
 from .email_utils import (
     notify_risk_creation, notify_project_change,
     notify_new_risk_request, notify_field_change_request,
@@ -54,14 +57,30 @@ from .email_utils import (
 
 
 def notify_overdue_assessments(user):
-    from django.template.loader import render_to_string
-
     today = timezone.now().date()
-    projects = list(
+    now = timezone.now()
+    # assessment_date is auto-computed on every Project.save() (from next_review_date,
+    # which itself defaults to the 13th of this/next month), so it can already be in
+    # the past the moment a project is created -- before anyone ever assigned it on
+    # purpose. Lapsing alone isn't "overdue": only nudge people once the project's risk
+    # owners have actually gone quiet (same signal escalate_stale_risks uses).
+    OWNER_STALE_THRESHOLD_DAYS = 45
+    stale_cutoff = now - timedelta(days=OWNER_STALE_THRESHOLD_DAYS)
+
+    candidate_projects = list(
         Project.objects.filter(assessment_date__lt=today)
         .exclude(assessment_ack_for_date=F('assessment_date'))
+        # A pending RiskChangeRequest means the user already acted and it's sitting
+        # with an admin -- don't also nag them that the assessment is "overdue".
+        .exclude(risk_change_requests__status='PENDING')
         .distinct()
     )
+    projects = [
+        p for p in candidate_projects
+        if p.risk_entries.annotate(
+            last_owner_activity=Coalesce('owner_last_acknowledged_at', 'updated_at')
+        ).filter(last_owner_activity__lte=stale_cutoff).exists()
+    ]
     overdue_project_ids = {p.id for p in projects}
 
     # Auto-resolve: a project that is no longer overdue (assessment acknowledged,
@@ -72,8 +91,6 @@ def notify_overdue_assessments(user):
 
     if not projects:
         return
-
-    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
 
     for project in projects:
         risk_owner_depts = list(project.risk_entries.values_list('owner_id', flat=True))
@@ -100,46 +117,77 @@ def notify_overdue_assessments(user):
                     project=project,
                     title='Assessment overdue',
                     message=message,
-                    link='/projects',
+                    link=f"/projects/{project.id}/risks",
                 )
 
-            if not u.email:
-                continue
+    # Individual "Assessment overdue" emails disabled here; the in-app
+    # notifications created above are picked up by the 6:00 PM IST daily
+    # digest instead of firing a separate email per user, per day.
 
-            # Unique constraint makes this race-safe across concurrent requests,
-            # so the email goes out at most once per user per project per day.
-            _, email_due_today = EmailLog.objects.get_or_create(
-                user=u, key=f'assessment_overdue_{project.id}', sent_date=today,
-            )
-            if not email_due_today:
-                continue
 
-            from .email_utils import send_auto_email
+def notify_mitigation_breaches(user):
+    """A risk's mitigation is "breached" once its own target timeline has
+    passed without the owner coming back to update it -- same staleness
+    signal escalate_stale_risks uses, but keyed off this risk's own
+    mitigation_timeline instead of a fixed 45-day window. Recipients and
+    dedup/auto-resolve follow the same pattern as Assessment Overdue above,
+    so this alert reaches the same stakeholders alongside it."""
+    from collections import defaultdict
+    today = timezone.now().date()
 
-            display_name = f"{u.first_name} {u.last_name}".strip() or u.username
+    candidates = RiskEntry.objects.annotate(
+        last_owner_activity=Coalesce('owner_last_acknowledged_at', 'updated_at')
+    ).filter(
+        mitigation_timeline__isnull=False,
+        mitigation_timeline__lt=today,
+    ).select_related('project', 'sub_risk', 'owner')
 
-            context = {
-                'recipient_name': display_name,
-                'projects': [{
-                    'code': project.code,
-                    'name': project.name,
-                    'assessment_date': project.assessment_date.strftime('%d %b %Y') if project.assessment_date else '—',
-                }],
-                'portal_url': frontend_url,
-                'year': today.year,
-            }
-            try:
-                html_message = render_to_string('email/assessment_overdue.html', context)
-            except Exception as e:
-                logger.error(f"Failed to render assessment_overdue template: {e}")
-                html_message = None
+    breached_by_project = defaultdict(list)
+    for risk in candidates:
+        if risk.last_owner_activity.date() <= risk.mitigation_timeline:
+            breached_by_project[risk.project_id].append(risk)
 
-            send_auto_email(
-                "Assessment overdue",
-                f"Assessment date has been crossed for project {project.code}.\n\nPlease review it in the Risk Management Portal.",
-                [u.email],
-                html_message=html_message,
-            )
+    breached_project_ids = set(breached_by_project.keys())
+
+    # Auto-resolve: a project with no more breached risks (timeline pushed out
+    # and approved, or owner updated it) shouldn't keep a stale alert around.
+    InAppNotification.objects.filter(
+        title='Mitigation timeline breached', is_read=False,
+    ).exclude(project_id__in=breached_project_ids).update(is_read=True)
+
+    if not breached_by_project:
+        return
+
+    for project_id, risks in breached_by_project.items():
+        project = risks[0].project
+        risk_owner_depts = [r.owner_id for r in risks]
+        assigned_user_depts = list(project.assigned_users.values_list('departments__id', flat=True))
+        dept_ids = set([d for d in (risk_owner_depts + assigned_user_depts) if d is not None])
+
+        matching_users = User.objects.filter(
+            Q(profile__departments__id__in=dept_ids) |
+            Q(is_superuser=True) |
+            Q(username__in=['Raj', 'Swatantra', 'raj', 'swatantra'])
+        ).distinct()
+
+        names = ', '.join(r.sub_risk.name for r in risks)
+        message = f"Mitigation timeline has passed without an update for: {names} ({project.code})."
+
+        for u in matching_users:
+            already_alerted = InAppNotification.objects.filter(
+                user=u, project=project, title='Mitigation timeline breached', is_read=False,
+            ).exists()
+            if not already_alerted:
+                InAppNotification.objects.create(
+                    user=u,
+                    project=project,
+                    title='Mitigation timeline breached',
+                    message=message,
+                    link=f"/projects/{project.id}/risks",
+                )
+
+    # Individual emails disabled here too; picked up by the 6:00 PM IST daily
+    # digest, same as Assessment Overdue.
 
 
 def create_audit_log(user, action, module, details, request=None, risk_entry=None, change_request=None, comment=''):
@@ -166,10 +214,15 @@ def create_audit_log(user, action, module, details, request=None, risk_entry=Non
 def _maybe_ack_owner(risk, user):
     """
     Stamp owner_last_acknowledged_at when the given user belongs to the risk's
-    owning department, so "risk aging" reflects the owner's own activity rather
-    than an admin/approver edit made on the owner's behalf.
+    owning department (or holds its owning role), so "risk aging" reflects the
+    owner's own activity rather than an admin/approver edit made on the owner's
+    behalf. A risk is owned by either a department or a role, not both.
     """
-    if risk.owner_id and hasattr(user, 'profile') and user.profile.departments.filter(id=risk.owner_id).exists():
+    is_owner = (
+        (risk.owner_id and hasattr(user, 'profile') and user.profile.departments.filter(id=risk.owner_id).exists())
+        or (risk.owner_role_id and hasattr(user, 'profile') and user.profile.role_id == risk.owner_role_id)
+    )
+    if is_owner:
         risk.owner_last_acknowledged_at = timezone.now()
         risk.save(update_fields=['owner_last_acknowledged_at'])
 
@@ -268,6 +321,9 @@ def sync_risk_across_projects(source_risk, *, previous_sub_risk_id=None, delete=
 
 class LoginSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
+        from django.contrib.auth import authenticate
+        from django.core.exceptions import PermissionDenied
+
         username = attrs.get(self.username_field, '')
         password = attrs.get('password')
 
@@ -278,8 +334,25 @@ class LoginSerializer(TokenObtainPairSerializer):
             raise drf_serializers.ValidationError({'error': 'Account is disabled. Please contact administrator.'})
         if not user.has_usable_password():
             raise drf_serializers.ValidationError({'error': 'Password is not set for this account.'})
-        if not user.check_password(password):
+
+        # Route the actual credential check through Django's authenticate() --
+        # calling check_password() directly bypassed django-axes entirely (it
+        # hooks into authenticate() via AUTHENTICATION_BACKENDS), so failed-login
+        # lockout was never actually engaging on this path.
+        try:
+            authenticated_user = authenticate(request=self.context.get('request'), username=user.username, password=password)
+        except PermissionDenied:
+            raise drf_serializers.ValidationError({'error': 'Too many failed login attempts. Please try again in a few minutes.'})
+        if authenticated_user is None:
             raise drf_serializers.ValidationError({'error': 'Incorrect password.'})
+        user = authenticated_user
+
+        # last_login is never set by this JWT flow otherwise (no django login()
+        # signal fires), so it doubles as a free "has this user ever signed in
+        # before" check -- used by the frontend to say "Welcome" vs "Welcome back".
+        is_first_login = user.last_login is None
+        user.last_login = timezone.now()
+        user.save(update_fields=['last_login'])
 
         refresh = RefreshToken.for_user(user)
         return {
@@ -292,6 +365,7 @@ class LoginSerializer(TokenObtainPairSerializer):
                 'first_name': user.first_name,
                 'last_name': user.last_name,
                 'is_superuser': user.is_superuser,
+                'is_first_login': is_first_login,
             }
         }
 
@@ -578,6 +652,46 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         instance.delete()
         create_audit_log(self.request.user, "DELETE", "Department", f"Deleted department: {name}", self.request)
 
+    @action(detail=False, methods=['get'])
+    def my_head_scores(self, request):
+        """For a Department Head (Department.head == request.user): this
+        department's own overall score on every project it has risks on --
+        the cross-project view get_department_scores (per-project only) doesn't
+        provide. A 'Leadership' role sees every department's scores, not just
+        one they head."""
+        if is_leadership(request.user):
+            dept_ids = leadership_assigned_department_ids(request.user)
+            headed_depts = Department.objects.filter(id__in=dept_ids) if dept_ids else Department.objects.all()
+        else:
+            headed_depts = Department.objects.filter(head=request.user)
+        if not headed_depts.exists():
+            return Response([])
+
+        entries = (
+            RiskEntry.objects.filter(owner__in=headed_depts, likelihood__gt=2)
+            .select_related('project', 'owner')
+        )
+        buckets = {}
+        for e in entries:
+            key = (e.owner_id, e.project_id)
+            bucket = buckets.setdefault(key, {
+                'department_id': e.owner_id,
+                'department_name': e.owner.name,
+                'project_id': e.project_id,
+                'project_name': e.project.name,
+                'project_code': e.project.code,
+                'scores': [],
+            })
+            bucket['scores'].append(float(e.risk_score))
+
+        result = [{
+            **{k: v for k, v in b.items() if k != 'scores'},
+            'avg_score': round(sum(b['scores']) / len(b['scores']), 1),
+            'risk_count': len(b['scores']),
+        } for b in buckets.values()]
+        result.sort(key=lambda d: d['avg_score'], reverse=True)
+        return Response(result)
+
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
     serializer_class = RoleSerializer
@@ -670,15 +784,21 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        # Card status reflects this user's own pending requests, not the whole project's.
+        # Card status reflects the whole project's pending state, not just this
+        # viewer's own requests -- otherwise it goes green for one user while other
+        # departments still have unapproved changes outstanding.
         pending_exists = Exists(
             RiskChangeRequest.objects.filter(
                 project=OuterRef('pk'),
-                status='PENDING',
-                requested_by=user
+                status='PENDING'
             )
         )
-        if user.is_superuser:
+        # Leadership's "Assigned projects" field can't itself signal "no subset" --
+        # the user admin form requires picking at least one project for every
+        # account, Leadership included. Departmental association has no such
+        # requirement, so that's the real on/off switch for scoping Leadership
+        # down to their assigned_projects vs. the whole portfolio.
+        if user.is_superuser or (is_leadership(user) and leadership_assigned_department_ids(user) is None):
             return Project.objects.all().annotate(
                 _has_pending_approvals=pending_exists
             ).prefetch_related('attachments', 'risk_entries')
@@ -996,8 +1116,24 @@ class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
     serializer_class = ProjectAttachmentSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+    # No module_name here on purpose: attaching a supporting document is meant to
+    # be available to anyone who can see the project (per the "Attach File" button
+    # being unconditional in the UI), not gated to system approvers the way
+    # ProjectViewSet's own writes are (HasModuleAccess special-cases 'projects'
+    # writes to require system_approvals, which would be too strict here). The
+    # actual gap this closes is queryset scoping, not a module permission.
+
+    def get_queryset(self):
+        qs = ProjectAttachment.objects.all()
+        if self.request.user.is_superuser:
+            return qs
+        return qs.filter(project__assigned_users__user=self.request.user)
+
     def perform_create(self, serializer):
+        project = serializer.validated_data.get('project')
+        if not self.request.user.is_superuser and project is not None:
+            if not project.assigned_users.filter(user=self.request.user).exists():
+                raise PermissionDenied("You can only attach files to a project you're assigned to.")
         attachment = serializer.save(uploaded_by=self.request.user)
         create_audit_log(
             self.request.user, 
@@ -1015,12 +1151,27 @@ class ProjectAttachmentViewSet(viewsets.ModelViewSet):
 class RiskCategoryViewSet(viewsets.ModelViewSet):
     queryset = RiskCategory.objects.prefetch_related('sub_risks').order_by('display_order')
     serializer_class = RiskCategorySerializer
-    permission_classes = [permissions.IsAuthenticated]
+    # Reads stay open (the taxonomy is meant to be globally readable -- every
+    # project's risk form needs it), but writes used to have no gate at all: any
+    # authenticated user could rename/delete a category shared by every project.
+    # Same module_name + pattern as DepartmentViewSet/RoleViewSet, matching where
+    # this taxonomy is actually managed (the system_settings-gated Master Data page).
+    module_name = 'system_settings'
+
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated(), HasModuleAccess()]
 
 class SubRiskViewSet(viewsets.ModelViewSet):
     queryset = SubRisk.objects.all().order_by('display_order')
     serializer_class = SubRiskSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    module_name = 'system_settings'
+
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated(), HasModuleAccess()]
 
 class RiskEntryViewSet(viewsets.ModelViewSet):
     serializer_class = RiskEntrySerializer
@@ -1049,6 +1200,27 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk.save()
         return Response({'status': 'justification acknowledged'})
 
+    @action(detail=True, methods=['get'])
+    def escalate_preview(self, request, pk=None):
+        """Who a manual escalation would email by default, so the UI can show
+        (and let an admin edit) the recipient list before actually sending."""
+        risk = self.get_object()
+        if not is_admin_or_approver(request.user):
+            return Response(
+                {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        dept_head = risk.owner.head if risk.owner else None
+        extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
+        to_users = ([dept_head] if dept_head else []) + list(extra_recipients)
+        to_users = list({u.id: u for u in to_users}.values())
+
+        return Response({
+            'to': UserSerializer(to_users, many=True).data,
+            'cc': UserSerializer(cc_recipients, many=True).data,
+        })
+
     @action(detail=True, methods=['post'])
     def escalate(self, request, pk=None):
         risk = self.get_object()
@@ -1060,8 +1232,17 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        dept_head = risk.owner.head if risk.owner else None
-        extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
+        # An admin previewing/editing the recipient list sends explicit id lists;
+        # otherwise fall back to the department head + configured escalation rules.
+        override_to = request.data.get('recipients')
+        override_cc = request.data.get('cc_recipients')
+        if override_to is not None or override_cc is not None:
+            dept_head = None
+            extra_recipients = list(User.objects.filter(id__in=override_to or []))
+            cc_recipients = list(User.objects.filter(id__in=override_cc or []))
+        else:
+            dept_head = risk.owner.head if risk.owner else None
+            extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
 
         if not dept_head and not extra_recipients:
             return Response(
@@ -1116,6 +1297,14 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(Q(owner__in=depts) | Q(cross_function_departments__in=depts)).distinct()
             else:
                 return qs.none()
+
+        # Leadership defaults to portfolio-wide, but caps down to their assigned
+        # projects once a department is attached (see ProjectViewSet.get_queryset
+        # for why departmental association, not the project list, is the signal).
+        if is_leadership(self.request.user) and leadership_assigned_department_ids(self.request.user) is not None:
+            leadership_project_ids = leadership_assigned_project_ids(self.request.user)
+            if leadership_project_ids is not None:
+                qs = qs.filter(project_id__in=leadership_project_ids)
 
         # Optional filtering by project
         project_id = self.request.query_params.get('project', None)
@@ -1225,6 +1414,18 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
 
     def perform_update(self, serializer):
+        # A mitigation timeline is a commitment -- re-dating it (whether it goes
+        # through the approval queue below or saves directly for an admin) needs
+        # a reason on record, same as any other re-update to a promised date.
+        if 'mitigation_timeline' in self.request.data:
+            current = self.get_object()
+            incoming = self.request.data.get('mitigation_timeline') or None
+            current_val = current.mitigation_timeline.isoformat() if current.mitigation_timeline else None
+            if incoming != current_val and not str(self.request.data.get('mitigation_timeline_reason') or '').strip():
+                raise drf_serializers.ValidationError({
+                    'mitigation_timeline_reason': 'A reason is required when changing the mitigation timeline.'
+                })
+
         if is_project_approver_only(self.request.user):
             # Project approvers already have authority to approve change requests for
             # this project, so Likelihood/Impact/Weightage save immediately instead of
@@ -1362,6 +1563,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             'owner': old_instance.owner.name if old_instance.owner else 'None',
         }
 
+        timeline_reason = str(self.request.data.get('mitigation_timeline_reason') or '').strip()
+
         previous_sub_risk_id = serializer.instance.sub_risk_id if serializer.instance else None
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
@@ -1378,9 +1581,10 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                     f"Updated risk across all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
                     self.request,
                     risk_entry=risk,
+                    comment=timeline_reason,
                 )
             else:
-                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk)
+                create_audit_log(self.request.user, "UPDATE", "Risk", f"Updated risk for project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk, comment=timeline_reason)
             try:
                 notify_risk_creation(risk)  # Send notification on update as well
             except Exception as e:
@@ -1439,31 +1643,6 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             instance.delete()
             create_audit_log(self.request.user, "DELETE", "Risk", details, self.request)
 
-class NotificationTriggerViewSet(viewsets.ModelViewSet):
-    queryset = NotificationTrigger.objects.all()
-    serializer_class = NotificationTriggerSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'notifications'
-
-class NotificationSettingViewSet(viewsets.ModelViewSet):
-    queryset = NotificationSetting.objects.all()
-    serializer_class = NotificationSettingSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'notifications'
-
-    def perform_create(self, serializer):
-        instance = serializer.save()
-        create_audit_log(self.request.user, "CREATE", "Notification", f"Created notification rule: {instance}", self.request)
-
-    def perform_update(self, serializer):
-        instance = serializer.save()
-        create_audit_log(self.request.user, "UPDATE", "Notification", f"Updated notification rule: {instance}", self.request)
-
-    def perform_destroy(self, instance):
-        name = str(instance)
-        instance.delete()
-        create_audit_log(self.request.user, "DELETE", "Notification", f"Deleted notification rule: {name}", self.request)
-
 class EscalationSettingViewSet(viewsets.ModelViewSet):
     queryset = EscalationSetting.objects.all()
     serializer_class = EscalationSettingSerializer
@@ -1497,6 +1676,15 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         ).exists()
         if not already_checked:
             notify_overdue_assessments(self.request.user)
+
+        breach_already_checked = InAppNotification.objects.filter(
+            user=self.request.user,
+            title='Mitigation timeline breached',
+            created_at__date=today,
+        ).exists()
+        if not breach_already_checked:
+            notify_mitigation_breaches(self.request.user)
+
         return InAppNotification.objects.select_related('project').filter(user=self.request.user)
 
     @action(detail=True, methods=['post'])
@@ -1514,10 +1702,46 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         count = self.get_queryset().filter(group_key=group_key).update(is_read=True)
         return Response({'status': 'read', 'count': count})
 
+    @action(detail=False, methods=['post'])
+    def mark_all_read(self, request):
+        count = self.get_queryset().filter(is_read=False).update(is_read=True)
+        return Response({'status': 'read', 'count': count})
+
+    @action(detail=False, methods=['post'])
+    def email_me_summary(self, request):
+        """On-demand version of the scheduled daily/weekly digest: sends the
+        requesting user their own summary of undone work right now."""
+        from datetime import timedelta
+        from .email_utils import send_daily_digest_for_user
+        from .permissions import get_digest_role_type
+
+        user = request.user
+        if not user.email:
+            return Response({'detail': 'Your account has no email address on file.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        role_type = get_digest_role_type(user)
+        # Same week-long lookback as the weekly digest, so "email me my summary"
+        # covers everything since the last weekly snapshot, not just today.
+        since = timezone.now() - timedelta(days=7)
+        sent = send_daily_digest_for_user(user, role_type, since=since, digest_kind='on_demand')
+        if not sent:
+            return Response({'sent': False, 'detail': "You're all caught up -- nothing pending to summarize."})
+        return Response({'sent': True, 'detail': f'Summary emailed to {user.email}.'})
+
 class RiskChangeRequestViewSet(viewsets.ModelViewSet):
     serializer_class = RiskChangeRequestSerializer
     permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
     module_name = 'risk_approvals'
+    # No legitimate direct-delete flow exists (approve/reject are how a request
+    # gets resolved, both with a full audit trail); a bare DELETE previously
+    # bypassed that entirely with no trace. PUT is dropped too -- only the
+    # review UI's partial payload-edit (PATCH) is a real use case.
+    http_method_names = ['get', 'head', 'options', 'post', 'patch']
+
+    def perform_update(self, serializer):
+        if serializer.instance.status != 'PENDING':
+            raise drf_serializers.ValidationError('Only a pending request can be edited. Already-reviewed requests are final.')
+        serializer.save()
 
     def get_queryset(self):
         qs = RiskChangeRequest.objects.select_related('project', 'risk_entry', 'requested_by', 'reviewed_by').all()
@@ -1564,7 +1788,23 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
 
         cross_departments = payload.pop('cross_function_departments', None)
         previous_sub_risk_id = None
-        with transaction.atomic():
+
+        # Pre-validate any FK ids carried in the payload actually exist. `payload`
+        # is a raw JSONField, not a real FK, so nothing enforces this at write
+        # time -- and relying on the DB to raise at INSERT isn't reliable either
+        # (SQLite can defer the constraint check past the point where our
+        # try/except below would catch it, silently creating a corrupted
+        # RiskEntry with a dangling reference). Check explicitly instead.
+        for field_name, model in (('sub_risk', SubRisk), ('owner', Department), ('project', Project)):
+            fk_val = payload.get(field_name)
+            if fk_val not in ('', None) and not model.objects.filter(id=fk_val).exists():
+                return Response(
+                    {'error': f"The proposed {field_name.replace('_', ' ')} no longer exists. Consider rejecting this request instead."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        try:
+          with transaction.atomic():
             if change.request_type == 'CREATE':
                 # Normalize nullable numeric/FK values that may come through as empty strings.
                 if payload.get('financial_impact', None) == '':
@@ -1576,6 +1816,14 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                 risk = RiskEntry.objects.create(updated_by=request.user, **payload)
             else:
                 risk = change.risk_entry
+                if risk is None:
+                    # Defensive: risk_entry is CASCADE-deleted along with this request
+                    # today, so this shouldn't be reachable in practice -- but guard
+                    # it anyway rather than crash on risk.sub_risk_id below.
+                    return Response(
+                        {'error': 'The risk this change request refers to no longer exists. Reject this request instead.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
                 previous_sub_risk_id = risk.sub_risk_id
                 
                 old_data = {
@@ -1674,7 +1922,40 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                 )
             else:
                 create_audit_log(request.user, "APPROVE", "Risk", f"Approved {change.request_type.lower()} request for {change.project.code}", request, risk_entry=risk, change_request=change, comment=change.review_comment)
+        except (IntegrityError, TypeError, ValueError, ObjectDoesNotExist) as e:
+            # e.g. the payload's project/sub_risk/owner id was deleted after this
+            # request was filed, before it got approved. SQLite doesn't always
+            # enforce the FK at INSERT time inside a savepoint (Postgres does), so
+            # this can surface later as a *.DoesNotExist from a related lookup
+            # (e.g. inside sync_risk_across_projects) rather than an IntegrityError
+            # right at RiskEntry.objects.create() -- catch both shapes.
+            logger.error(f"Failed to apply change request {change.id}: {e}")
+            return Response(
+                {'error': 'Could not apply this change -- one of the referenced records (project, sub-risk, or department) may have been deleted or is invalid. Consider rejecting this request instead.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         return Response(self.get_serializer(change).data)
+
+    @action(detail=False, methods=['post'])
+    def bulk_approve(self, request):
+        # ponytail: reuses the single-item `approve` action per id rather than
+        # duplicating its payload-validation/sync/notification/audit logic.
+        ids = request.data.get('ids') or []
+        if not isinstance(ids, list) or not ids:
+            return Response({'error': 'Provide a non-empty list of ids to approve.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        results = []
+        for cid in ids:
+            self.kwargs['pk'] = str(cid)
+            try:
+                resp = self.approve(request, pk=cid)
+                results.append({'id': cid, 'ok': resp.status_code == 200, 'detail': resp.data})
+            except Exception as e:
+                logger.error(f"Bulk approve failed for change request {cid}: {e}")
+                results.append({'id': cid, 'ok': False, 'detail': {'error': str(e)}})
+
+        approved = sum(1 for r in results if r['ok'])
+        return Response({'approved': approved, 'failed': len(results) - approved, 'results': results})
 
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
@@ -1779,10 +2060,18 @@ class UserProfileViewSet(viewsets.ModelViewSet):
         user = request.user
         old_password = request.data.get('old_password')
         new_password = request.data.get('new_password')
-        
-        if old_password and not user.check_password(old_password):
+
+        # old_password used to be optional, so an authenticated-but-unattended
+        # session (or a stolen access-token cookie) could silently take over the
+        # account by changing the password without ever proving it knew the
+        # current one. Require it for every self-service change now.
+        if not old_password:
+            return Response({'error': 'Current password is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not user.check_password(old_password):
             return Response({'error': 'Incorrect old password'}, status=status.HTTP_400_BAD_REQUEST)
-            
+        if not new_password or len(new_password) < 8:
+            return Response({'error': 'New password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+
         user.set_password(new_password)
         user.save()
         return Response({'message': 'Password updated successfully'}, status=status.HTTP_200_OK)
@@ -1791,23 +2080,25 @@ class UserProfileViewSet(viewsets.ModelViewSet):
     def send_welcome_email(self, request, pk=None):
         profile = self.get_object()
         user = profile.user
-        
-        import secrets
-        import string
-        alphabet = string.ascii_letters + string.digits
-        temp_password = "".join(secrets.choice(alphabet) for _ in range(12))
-        
-        user.set_password(temp_password)
-        user.save()
-        
+
+        # Resending just issues a fresh signed setup/reset link -- same
+        # mechanism as "forgot password" -- rather than resetting the account
+        # to a new temp password.
         try:
             from risk.email_utils import notify_new_user
-            notify_new_user(user, temp_password)
-            create_audit_log(request.user, "SEND_WELCOME_EMAIL", "User", f"Manually triggered welcome email for user {user.username}", request)
-            return Response({'message': f'Welcome email sent to {user.email or user.username} with a new temporary password.'}, status=status.HTTP_200_OK)
+            sent = notify_new_user(user)
         except Exception as mail_err:
+            sent = False
             logger.error(f"Failed to send welcome email to {user.username}: {mail_err}")
-            return Response({'error': f'Failed to send welcome email: {str(mail_err)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        if not sent:
+            return Response(
+                {'error': f"The welcome email could not be sent to {user.email or 'this user'}. Try again, or share portal access with them directly."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        create_audit_log(request.user, "SEND_WELCOME_EMAIL", "User", f"Manually triggered welcome email for user {user.username}", request)
+        return Response({'message': f'Welcome email sent to {user.email or user.username}.'}, status=status.HTTP_200_OK)
 
 
 class AzureLoginView(views.APIView):
@@ -1963,6 +2254,10 @@ class CheckUserView(views.APIView):
         user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
 
         if not user:
+            # Deliberately uniform with the "user exists" response below (see
+            # test_check_email_uniformity in test_vapt.py) -- an anti-enumeration
+            # control, not the bug it looks like: this endpoint must never let a
+            # caller distinguish a registered account from an unregistered one.
             return Response({"exists": True, "has_password": True}, status=status.HTTP_200_OK)
 
         return Response({
@@ -1970,48 +2265,24 @@ class CheckUserView(views.APIView):
             "has_password": user.has_usable_password()
         }, status=status.HTTP_200_OK)
 
-class SetInitialPasswordView(views.APIView):
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        identifier = request.data.get('identifier', '').strip()
-        password = request.data.get('password')
-        
-        if not identifier or not password:
-            return Response({"error": "Identifier and password are required"}, status=status.HTTP_400_BAD_REQUEST)
-            
-        from django.db.models import Q
-        user = User.objects.filter(Q(email__iexact=identifier) | Q(username__iexact=identifier)).first()
-
-        if not user:
-            return Response({"error": "No user found with that username or email."}, status=status.HTTP_404_NOT_FOUND)
-
-        if user.has_usable_password():
-            return Response({"error": "Password already set. Please login."}, status=status.HTTP_400_BAD_REQUEST)
-
-        user.set_password(password)
-        user.save()
-
-        refresh = RefreshToken.for_user(user)
-        access_token = str(refresh.access_token)
-        refresh_token = str(refresh)
-        
-        response = Response({
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email
-            },
-            'message': 'Password set successfully'
-        }, status=status.HTTP_200_OK)
-        
-        _set_auth_cookies(response, request, access_token, refresh_token)
-        return response
-
 class LogoutView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
+        # Blacklist the refresh token so it can't be used to mint new access
+        # tokens after logout -- requires rest_framework_simplejwt.token_blacklist
+        # to be installed (added this session; previously BLACKLIST_AFTER_ROTATION
+        # was a silent no-op). Note this doesn't revoke the *current* access token
+        # itself (JWTs are stateless and still-valid until their own 1-day expiry
+        # -- that's standard JWT behavior, not something this fixes), but it does
+        # close the "refresh keeps the session alive after logout" gap.
+        refresh_cookie = request.COOKIES.get('refresh_token')
+        if refresh_cookie:
+            try:
+                RefreshToken(refresh_cookie).blacklist()
+            except Exception as e:
+                logger.warning(f"Logout: failed to blacklist refresh token: {e}")
+
         response = Response({"message": "Logged out successfully"}, status=status.HTTP_200_OK)
         response.delete_cookie('access_token')
         response.delete_cookie('refresh_token')
@@ -2044,7 +2315,8 @@ class DigiVerseCheckUserView(views.APIView):
         return Response({'exists': user is not None})
 
 class DashboardViewSet(viewsets.ViewSet):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
+    module_name = 'dashboard'
 
     def list(self, request):
         user = request.user
@@ -2085,14 +2357,7 @@ class DashboardViewSet(viewsets.ViewSet):
         # Portfolio Summary & Filter Projects by average score
         portfolio_summary = []
         filtered_project_ids = set()
-        
-        # Pre-fetch snapshots for trend calculation: compare against the prior calendar month
-        prev_month_end = timezone.now().date().replace(day=1) - timedelta(days=1)
-        trend_snapshots_qs = RiskSnapshot.objects.filter(snapshot_date__year=prev_month_end.year, snapshot_date__month=prev_month_end.month)
-        if not user.is_superuser:
-            trend_snapshots_qs = trend_snapshots_qs.filter(project__assigned_users__user=user)
-        trend_snapshots_list = list(trend_snapshots_qs)
-        
+
         for p in projects:
             risks = project_risks[p.id]
             scores = [float(r.risk_score) for r in risks]
@@ -2114,16 +2379,19 @@ class DashboardViewSet(viewsets.ViewSet):
             elif avg_score >= 2.8: rating = 'High'
             elif avg_score >= 2.0: rating = 'Medium'
 
-            # Project trend calculation
-            p_prev_snapshots = [s for s in trend_snapshots_list if s.project_id == p.id]
-            if p_prev_snapshots:
-                p_prev_avg = sum(float(s.risk_score) for s in p_prev_snapshots) / len(p_prev_snapshots)
-                if avg_score < p_prev_avg:
-                    project_trend = 'down'
-                elif avg_score > p_prev_avg:
-                    project_trend = 'up'
-                else:
-                    project_trend = 'stable'
+            # Project trend: aggregated from the same real-time per-risk `trend`
+            # field shown on each risk's own card (majority vote), instead of an
+            # independent month-over-month snapshot comparison -- that older
+            # calculation could show "stable" here while individual risks on the
+            # project's own page already say "Increasing", since it only moved
+            # relative to last calendar month's snapshot, not each risk's own
+            # last edit. This keeps the dashboard consistent with the risk sheet.
+            up_count = sum(1 for r in risks if r.trend == 'up')
+            down_count = sum(1 for r in risks if r.trend == 'down')
+            if up_count > down_count:
+                project_trend = 'up'
+            elif down_count > up_count:
+                project_trend = 'down'
             else:
                 project_trend = 'stable'
 
@@ -2161,13 +2429,19 @@ class DashboardViewSet(viewsets.ViewSet):
         # Category Intensity
         categories = RiskCategory.objects.all()
         category_intensity = []
+        highest_category = None
         for cat in categories:
             entries = category_risks[cat.id]
+            if not entries:
+                continue
             scores = [float(e.risk_score) for e in entries]
             avg_score = sum(scores) / len(scores) if scores else 0
             avg_score = min(5.0, avg_score)
             exposed_projects = len(set(e.project_id for e in entries if float(e.risk_score) > 3.2))
-            
+
+            if highest_category is None or avg_score > highest_category['avg_score']:
+                highest_category = {'name': cat.name, 'avg_score': round(float(avg_score), 1)}
+
             intensity = 'Low'
             if avg_score >= 3.5: intensity = 'Critical'
             elif avg_score >= 2.8: intensity = 'High'
@@ -2182,6 +2456,37 @@ class DashboardViewSet(viewsets.ViewSet):
                 'exposed_projects': exposed_projects,
                 'intensity': intensity
             })
+
+        # Category x Stage exposure, e.g. "3 of 10 Under Construction projects have
+        # a High+ risk in this category". Denominator is every visible project in
+        # that stage (not the avg-score-filtered subset above); numerator counts
+        # distinct projects with any risk_score >= 2.8 in that category, regardless
+        # of the likelihood > 2 filter applied to the rest of this dashboard.
+        stage_totals = defaultdict(int)
+        for p in projects:
+            stage_totals[p.stage] += 1
+
+        exposed_by_cat_stage = defaultdict(set)  # (category_name, stage) -> {project_id}
+        exposure_entries = RiskEntry.objects.filter(project__in=projects_qs).select_related('project', 'sub_risk__category')
+        for r in exposure_entries:
+            if not r.sub_risk or not r.sub_risk.category_id or float(r.risk_score) < 2.8:
+                continue
+            exposed_by_cat_stage[(r.sub_risk.category.name, r.project.stage)].add(r.project_id)
+
+        category_stage_exposure = []
+        for cat in categories:
+            for stage, total in stage_totals.items():
+                high_count = len(exposed_by_cat_stage.get((cat.name, stage), set()))
+                if high_count == 0:
+                    continue
+                category_stage_exposure.append({
+                    'category': cat.name,
+                    'stage': stage,
+                    'high_risk_projects': high_count,
+                    'total_projects': total,
+                    'pct': round((high_count / total) * 100, 1),
+                })
+        category_stage_exposure.sort(key=lambda x: x['pct'], reverse=True)
 
         # Department Stats
         depts = Department.objects.all()
@@ -2313,6 +2618,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 continue
 
             all_risks.append({
+                'id': entry.id,
                 'project_id': entry.project.id,
                 'project_name': entry.project.name,
                 'project_code': entry.project.code,
@@ -2415,34 +2721,40 @@ class DashboardViewSet(viewsets.ViewSet):
         months_list = sorted(list(monthly_counts.keys()), key=lambda x: datetime.strptime(x, '%b %Y'))
 
         if len(months_list) < 2:
-            c_may = critical_total
-            h_may = high_total
-            m_may = med_total
-            
-            c_apr = max(0, c_may - 2)
-            h_apr = max(0, h_may + 3)
-            m_apr = max(0, m_may - 1)
-            
+            # Fewer than 2 months of real snapshot history -- fabricate a synthetic
+            # "last month" baseline so the chart isn't empty, but label it relative
+            # to today rather than a hardcoded calendar date.
+            c_curr = critical_total
+            h_curr = high_total
+            m_curr = med_total
+
+            c_prev = max(0, c_curr - 2)
+            h_prev = max(0, h_curr + 3)
+            m_prev = max(0, m_curr - 1)
+
+            today = timezone.now().date()
+            prev_month_end = today.replace(day=1) - timedelta(days=1)
+
             portfolio_trend = [
                 {
-                    'month': 'Apr 2026',
-                    'Critical': c_apr,
-                    'High': h_apr,
-                    'Medium': m_apr,
+                    'month': prev_month_end.strftime('%b %Y'),
+                    'Critical': c_prev,
+                    'High': h_prev,
+                    'Medium': m_prev,
                     'Critical_diff': 0,
                     'High_diff': 0,
                     'Medium_diff': 0,
                     'total_diff': 0
                 },
                 {
-                    'month': 'May 2026',
-                    'Critical': c_may,
-                    'High': h_may,
-                    'Medium': m_may,
-                    'Critical_diff': c_may - c_apr,
-                    'High_diff': h_may - h_apr,
-                    'Medium_diff': m_may - m_apr,
-                    'total_diff': (c_may + h_may + m_may) - (c_apr + h_apr + m_apr)
+                    'month': today.strftime('%b %Y'),
+                    'Critical': c_curr,
+                    'High': h_curr,
+                    'Medium': m_curr,
+                    'Critical_diff': c_curr - c_prev,
+                    'High_diff': h_curr - h_prev,
+                    'Medium_diff': m_curr - m_prev,
+                    'total_diff': (c_curr + h_curr + m_curr) - (c_prev + h_prev + m_prev)
                 }
             ]
         else:
@@ -2511,10 +2823,21 @@ class DashboardViewSet(viewsets.ViewSet):
                     'avg_weight': round(avg_weight, 2)
                 })
 
+        highest_department = max(dept_stats, key=lambda d: d['avg_score']) if dept_stats else None
+        total_financial_exposure = round(
+            sum(float(e.financial_impact) for e in filtered_entries if e.financial_impact is not None), 2
+        )
+
         return Response({
+            'reporting_summary': {
+                'highest_category': highest_category,
+                'highest_department': {'name': highest_department['department'], 'avg_score': highest_department['avg_score']} if highest_department else None,
+                'total_financial_exposure_cr': total_financial_exposure,
+            },
             'portfolio_summary': portfolio_summary,
             'portfolio_trend': portfolio_trend,
             'category_intensity': category_intensity,
+            'category_stage_exposure': category_stage_exposure,
             'category_historical': category_historical,
             'department_stats': dept_stats,
             'department_historical': department_historical,
@@ -2663,19 +2986,13 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                 title_val = get_cell_val('risk_title')
                 desc_val = get_cell_val('risk_description')
                 
-                # Check for criticality or calculate from score/likelihood/impact
+                # 'risk_score' is never actually populated in col_map -- no header
+                # text pattern above maps to it, so a "calculate criticality from
+                # score" branch here was dead code that always saw score=0 and
+                # landed on the same outcome. Made that explicit instead.
                 criticality_val = get_cell_val('criticality')
                 if criticality_val is None:
-                    # check if we have likelihood & impact
-                    # if Likelihood and Impact columns exist in excel, or we use a default
-                    score = get_cell_val('risk_score') or 0
-                    try:
-                        score = float(score)
-                        if score >= 3.5: criticality_val = 'High'
-                        elif score >= 2.0: criticality_val = 'Medium'
-                        else: criticality_val = 'Low'
-                    except:
-                        criticality_val = 'Medium'
+                    criticality_val = 'Low'
 
                 row_data = {
                     's_no': s_no_float or (row_idx - header_row),
@@ -2729,8 +3046,8 @@ class ForgotPasswordView(views.APIView):
         if not email:
             return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
             
-        user = User.objects.filter(email__iexact=email).first()
-        if user:
+        user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+        if user and user.email:
             token = default_token_generator.make_token(user)
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             frontend_url = settings.FRONTEND_URL.rstrip('/')
@@ -2750,7 +3067,7 @@ class ForgotPasswordView(views.APIView):
                     subject,
                     message,
                     settings.DEFAULT_FROM_EMAIL or 'noreply@hindujarenewables.com',
-                    [email],
+                    [user.email],
                     fail_silently=False,
                 )
             except Exception as e:
@@ -2760,6 +3077,41 @@ class ForgotPasswordView(views.APIView):
         return Response({'detail': 'If the email matches an active account, a reset link has been sent.'}, status=status.HTTP_200_OK)
 
 
+def _resolve_reset_token(uidb64, token):
+    """Shared by ValidateResetTokenView and ResetPasswordView. Returns
+    (user, setup_token_or_None, ok). Checks the DB-backed PasswordSetupToken
+    first (issued for brand-new users -- see notify_new_user), then falls
+    back to Django's stateless default_token_generator (the "forgot
+    password" flow)."""
+    from .models import PasswordSetupToken
+
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        return None, None, False
+
+    setup_token = PasswordSetupToken.objects.filter(user=user, token=token).first()
+    if setup_token:
+        return user, setup_token, setup_token.is_valid()
+
+    return user, None, default_token_generator.check_token(user, token)
+
+
+class ValidateResetTokenView(views.APIView):
+    """Side-effect-free pre-check so an expired/used link can tell the user
+    immediately instead of only failing after they fill in the form."""
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        uidb64 = request.query_params.get('uid')
+        token = request.query_params.get('token')
+        if not uidb64 or not token:
+            return Response({'valid': False})
+        _, _, ok = _resolve_reset_token(uidb64, token)
+        return Response({'valid': ok})
+
+
 class ResetPasswordView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -2767,23 +3119,22 @@ class ResetPasswordView(views.APIView):
         uidb64 = request.data.get('uid')
         token = request.data.get('token')
         new_password = request.data.get('new_password')
-        
+
         if not uidb64 or not token or not new_password:
             return Response({'detail': 'uid, token, and new_password are required.'}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         if len(new_password) < 8:
             return Response({'detail': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
-            
-        try:
-            uid = force_str(urlsafe_base64_decode(uidb64))
-            user = User.objects.get(pk=uid)
-        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+
+        user, setup_token, ok = _resolve_reset_token(uidb64, token)
+        if not user or not ok:
             return Response({'detail': 'Invalid or expired password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
-            
-        if not default_token_generator.check_token(user, token):
-            return Response({'detail': 'Invalid or expired password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         user.set_password(new_password)
         user.save()
-        
+
+        if setup_token:
+            setup_token.used_at = timezone.now()
+            setup_token.save(update_fields=['used_at'])
+
         return Response({'detail': 'Password has been reset successfully.'}, status=status.HTTP_200_OK)

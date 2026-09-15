@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Bell, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Check, CheckCircle2, AlertCircle, Clock, ShieldCheck, FileText, Info, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import clsx from 'clsx';
@@ -16,6 +16,16 @@ const getNotificationIcon = (title, message) => {
   if (content.includes('project') || content.includes('risk')) return { icon: FileText, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' };
   if (content.includes('reminder') || content.includes('time')) return { icon: Clock, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-500/10' };
   return { icon: Info, color: 'text-slate-400', bg: 'bg-slate-50 dark:bg-slate-800' };
+};
+
+// Approval/rejection emails append " Comment: <text>" / " Reason: <text>" to the
+// message (see email_utils.py notify_approval_to_requester / notify_rejection) --
+// pull that out so it can be rendered as its own highlighted block instead of
+// blending into the paragraph.
+const splitReviewComment = (message) => {
+  const match = /^(.*?)\s+(Comment|Reason):\s*(.+)$/s.exec(message || '');
+  if (!match) return { base: message, label: null, comment: null };
+  return { base: match[1], label: match[2], comment: match[3] };
 };
 
 const groupNotifications = (notifications) => {
@@ -46,19 +56,24 @@ const NotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('unread'); // 'unread' | 'all'
+  const [emailingSummary, setEmailingSummary] = useState(false);
   const { pushToast } = useToast();
   const navigate = useNavigate();
+  // Mount fetch + the live-refresh resync fetch on first socket connect land
+  // within milliseconds of each other -- collapse concurrent calls into one.
+  const fetchInFlightRef = useRef(null);
 
-  const fetchNotifications = async (silent = false) => {
+  const fetchNotifications = (silent = false) => {
+    if (fetchInFlightRef.current) return fetchInFlightRef.current;
     if (!silent) setLoading(true);
-    try {
-      const res = await axios.get('/api/in-app-notifications/');
-      setNotifications(res.data);
-    } catch (err) {
-      pushToast({ type: 'error', title: 'Error', message: 'Failed to load notifications.' });
-    } finally {
-      setLoading(false);
-    }
+    fetchInFlightRef.current = axios.get('/api/in-app-notifications/')
+      .then((res) => setNotifications(res.data))
+      .catch(() => pushToast({ type: 'error', title: 'Error', message: 'Failed to load notifications.' }))
+      .finally(() => {
+        setLoading(false);
+        fetchInFlightRef.current = null;
+      });
+    return fetchInFlightRef.current;
   };
 
   useEffect(() => {
@@ -98,14 +113,27 @@ const NotificationsPage = () => {
     }
   };
 
-  const markAllAsRead = async () => {
-    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
-    setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
-    for (const id of unreadIds) {
-      try {
-        await axios.post(`/api/in-app-notifications/${id}/mark_read/`);
-      } catch (e) {}
+  const emailMySummary = async () => {
+    setEmailingSummary(true);
+    try {
+      const res = await axios.post('/api/in-app-notifications/email_me_summary/');
+      pushToast({
+        type: res.data.sent ? 'success' : 'info',
+        title: res.data.sent ? 'Summary sent' : 'Nothing to send',
+        message: res.data.detail,
+      });
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to email your summary.' });
+    } finally {
+      setEmailingSummary(false);
     }
+  };
+
+  const markAllAsRead = async () => {
+    setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+    try {
+      await axios.post('/api/in-app-notifications/mark_all_read/');
+    } catch (e) {}
     fetchNotifications();
   };
 
@@ -114,6 +142,19 @@ const NotificationsPage = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageTitleBar title="Notifications" subtitle="Project alerts, approvals, and overdue assessments" />
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={emailMySummary}
+            disabled={emailingSummary}
+            className="inline-flex items-center gap-1.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+          >
+            {emailingSummary ? (
+              <div className="h-3.5 w-3.5 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin" />
+            ) : (
+              <Mail size={14} className="text-blue-600 dark:text-blue-400" />
+            )}
+            Email me my summary
+          </button>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -243,6 +284,7 @@ const NotificationsPage = () => {
                         notification.message
                       );
                       const itemLink = notification.link || group.link;
+                      const { base: messageBase, label: commentLabel, comment: reviewComment } = splitReviewComment(notification.message);
 
                       return (
                         <div
@@ -283,8 +325,21 @@ const NotificationsPage = () => {
                                 )}
                               </div>
                               <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
-                                {notification.message}
+                                {messageBase}
                               </p>
+                              {reviewComment && (
+                                <div
+                                  className={clsx(
+                                    'mt-2 rounded-md border-l-4 px-3 py-2 text-[12px] leading-relaxed',
+                                    commentLabel === 'Reason'
+                                      ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/60 dark:bg-rose-500/10 dark:text-rose-300'
+                                      : 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/60 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                  )}
+                                >
+                                  <span className="font-black uppercase tracking-wide text-[10px]">{commentLabel}: </span>
+                                  {reviewComment}
+                                </div>
+                              )}
                               <p className="mt-2 text-[10px] font-bold text-slate-400">
                                 {new Date(notification.created_at).toLocaleString()}
                               </p>

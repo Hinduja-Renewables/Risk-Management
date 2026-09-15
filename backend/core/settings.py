@@ -1,5 +1,5 @@
 from pathlib import Path
-from decouple import config
+from decouple import config, UndefinedValueError
 import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -8,13 +8,29 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-key')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
 
+# SECURITY WARNING: keep the secret key used in production secret!
+# The insecure fallback only covers local dev (DEBUG=True); a real deployment
+# must set DJANGO_SECRET_KEY or fail to start rather than sign JWTs/sessions
+# with a key anyone can read in source control.
+if DEBUG:
+    SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-key')
+else:
+    try:
+        SECRET_KEY = config('DJANGO_SECRET_KEY')
+    except UndefinedValueError:
+        raise UndefinedValueError(
+            "DJANGO_SECRET_KEY must be set in the environment when DEBUG=False."
+        )
+
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
+
+# The forgot-password email tells recipients the reset link is valid for 30
+# minutes; without this setting Django defaults to 3 days, so the email was
+# lying to users about how urgent/short-lived the link actually was.
+PASSWORD_RESET_TIMEOUT = 1800  # seconds = 30 minutes
 
 # Application definition
 
@@ -34,6 +50,10 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_filters',
     'rest_framework_simplejwt',
+    # Makes BLACKLIST_AFTER_ROTATION (below) and LogoutView's explicit blacklist()
+    # call actually do something -- without this app installed both were no-ops
+    # and a still-unexpired token kept authenticating after "logout".
+    'rest_framework_simplejwt.token_blacklist',
     'django_crontab',
     'axes',
     
@@ -230,10 +250,12 @@ FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:3000')
 
 # Cron jobs (django-crontab)
 # Daily digest at 6:00 PM IST (12:30 UTC), weekdays only
+# Weekly digest at 2:00 PM IST (8:30 UTC) every Thursday, alongside the daily one
 # Reminder check at 9:00 AM IST (3:30 UTC), weekdays only
 # Risk escalation sweep at 8:00 AM IST (2:30 UTC), every day (staleness isn't weekday-bound)
 CRONJOBS = [
     ('30 12 * * 1-5', 'django.core.management.call_command', ['send_daily_digest']),
+    ('30 8 * * 4', 'django.core.management.call_command', ['send_weekly_digest']),
     ('30 3 * * 1-5', 'django.core.management.call_command', ['send_reminder_emails']),
     ('30 13 * * *', 'django.core.management.call_command', ['auto_create_snapshots']),
     ('30 2 * * *', 'django.core.management.call_command', ['escalate_stale_risks']),
@@ -272,7 +294,11 @@ else:
         },
     }
 
-# Allow iframes for PDF viewing
+# Allow iframes for PDF viewing.
+# Note: django.middleware.clickjacking.XFrameOptionsMiddleware is disabled (see
+# MIDDLEWARE above), so this setting currently has no effect either way -- the
+# actual framing control is SecurityHeadersMiddleware's CSP frame-ancestors
+# directive (risk/middleware.py), which was fixed this session to allow 'self'.
 X_FRAME_OPTIONS = 'ALLOWALL'
 
 # Hardened Cookie and Session Security Settings for VAPT
@@ -280,6 +306,12 @@ CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SAMESITE = 'Strict'
 SESSION_COOKIE_SAMESITE = 'Strict'
+
+# nginx is the only thing that can reach this app (backend has no published
+# port) and it always sets this header, so it's a trustworthy signal. Without
+# it, request.is_secure() is always False behind the proxy, which silently
+# drops the Secure flag on the JWT cookies set in views._set_auth_cookies.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # HSTS (native SecurityMiddleware emits the header from these settings)
 SECURE_HSTS_SECONDS = 31536000

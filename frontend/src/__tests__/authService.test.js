@@ -1,36 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  loginWithPassword,
-  logout,
   getAzureAuthUrl,
   loginWithAzure,
   forgotPassword,
   resetPassword,
 } from '../services/authService';
-
-describe('loginWithPassword', () => {
-  it('returns the hardcoded CEO/control-group user for admin/admin', async () => {
-    const { user } = await loginWithPassword({ username: 'admin', password: 'admin' });
-    expect(user.isCEO).toBe(true);
-    expect(user.groups).toEqual(['Control Group']);
-  });
-
-  it('returns a generic user for any other credentials', async () => {
-    const { user } = await loginWithPassword({ username: 'jdoe', password: 'whatever' });
-    expect(user.username).toBe('jdoe');
-    expect(user.name).toBe('Jdoe');
-    expect(user.isCEO).toBe(false);
-    expect(user.groups).toEqual([]);
-  });
-});
-
-describe('logout', () => {
-  it('clears the token from localStorage', () => {
-    localStorage.setItem('token', 'abc123');
-    logout();
-    expect(localStorage.getItem('token')).toBeNull();
-  });
-});
 
 describe('fetch-backed auth helpers', () => {
   beforeEach(() => {

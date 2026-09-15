@@ -33,16 +33,15 @@ exception path found in the current code (`backend/risk/views.py`,
 | `Project` | A solar/energy project | `save()` auto-computes `next_review_date` (13th of month, shifted off weekends) and `assessment_date` (5 weekdays before review date) whenever `next_review_date` is unset |
 | `UserProfile` | 1:1 with `User` | `departments` M2M, `role` FK, `assigned_projects` M2M — this is the scoping backbone for almost every permission check |
 | `RiskCategory` / `SubRisk` | Risk taxonomy | — |
-| `RiskEntry` | The actual risk record for a project | `save()` computes `risk_score = likelihood*impact*weightage/5`, resets `is_justification_acknowledged=False` if justification text changed, auto-computes `trend` vs. last `RiskSnapshot` |
-| `RiskSnapshot` | Point-in-time capture of a `RiskEntry` | Created by cron, manual "snapshot now", or Excel import |
+| `RiskEntry` | The actual risk record for a project | `save()` computes `risk_score = likelihood*impact*weightage/5`, resets `is_justification_acknowledged=False` if justification text changed, auto-computes `trend` vs. **the risk's own previous `risk_score`** (real-time — see §7, this used to compare against the last `RiskSnapshot` instead). Owned by **either** a `Department` (`owner`) **or** a `Role` (`owner_role`), never both (serializer-enforced) |
+| `RiskSnapshot` | Point-in-time capture of a `RiskEntry` | Created by cron, manual "snapshot now", or Excel import. Purely historical/month-over-month now — no longer drives `trend` |
 | `RiskChangeRequest` | CREATE/UPDATE proposal queue | `payload`/`old_payload` JSON, PENDING/APPROVED/REJECTED |
 | `RiskEscalation` | Record of an escalation email having been sent | Drives the 45-day re-escalation cooldown |
 | `AuditLog` | Generic activity log | Written by most (not all) mutating actions |
-| `NotificationTrigger`/`NotificationSetting` | Legacy subscriber-based notification config | Used by `notify_risk_creation`/`notify_project_change` |
 | `EscalationSetting` | Extra escalation recipients (global or per-project) | — |
 | `ProjectAttachment` | File uploads on a project | No type/size validation in the view |
 | `InAppNotification` | Bell-icon notification | `group_key` dedup |
-| `EmailLog` | `(user, key, sent_date)` unique — genuine once-per-day throttle | Only used by the overdue-assessment notifier |
+| `EmailLog` | `(user, key, sent_date)` unique — once-per-day throttle, plus a `content_hash` field | `content_hash` lets `content_unchanged_since_last_send()` skip a resend entirely (even on a later day) if the content is identical to what was last actually sent — used by the daily/weekly digest, the pending-action reminder, and the overdue-assessment notifier |
 | `EnterpriseRisk` | Flat enterprise risk register row | Wiped and replaced wholesale on every Excel import |
 
 ---
@@ -239,6 +238,16 @@ must log in again. The 7-day refresh cookie is set but effectively unused today.
   **every other project in the system**. This is intentional per the model but is a
   real surprise if undocumented: editing one project's review date silently rewrites
   every other project's dates.
+- `get_queryset()` annotates `_has_pending_approvals` as **project-wide** (any
+  `RiskChangeRequest` with `status='PENDING'` on the project, regardless of who
+  requested it) — this drives `is_overdue`/`has_pending_approvals`-based UI (the
+  card outline color on `ProjectListPage`). **Was previously scoped to
+  `requested_by=<viewing user>`**, which meant the outline went green for one user
+  as soon as *their own* pending request cleared, even while another department's
+  request was still outstanding — fixed.
+- `ProjectSerializer.department_scores`: per-department average `risk_score` on this
+  project (same `likelihood > 2` rule as `risk_score`), for department-head
+  performance tracking. Computed fresh on every serialize, not cached/annotated.
 - `POST /projects/{id}/acknowledge_assessment/` — `403` if not admin/approver, `400`
   if the project has no `assessment_date` set. Clears the overdue-assessment
   notification state for that project.
@@ -277,6 +286,16 @@ must log in again. The 7-day refresh cookie is set but effectively unused today.
 
 ### 5.6 `risks/` — `RiskEntryViewSet` (the core resource)
 
+- **Ownership**: `owner` (Department) and `owner_role` (Role) are mutually
+  exclusive — the serializer's `validate()` rejects a payload that sets both.
+  `owner_name` reflects whichever is set (`"<Role name> (Role)"` for role
+  ownership). `_maybe_ack_owner()` (the aging-clock reset — see §7) recognizes
+  either: department membership, or holding the owning role.
+- **Computed fields exposed per risk**: `aging_days` (days since
+  `owner_last_acknowledged_at`, falling back to `updated_at`), `score_delta_pct`
+  (% change of `risk_score` vs. `previous_risk_score`, `null` until the score has
+  changed at least once), `previous_risk_score`, `score_changed_at`. All
+  read-only, computed server-side.
 - **Serializer selection**: PATCH/PUT for `department`/`all_edit_own` access uses a
   restricted serializer that marks core fields (`project, sub_risk, description,
   likelihood, impact, weightage, trend, owner`) read-only as defense-in-depth.
@@ -330,10 +349,12 @@ must log in again. The 7-day refresh cookie is set but effectively unused today.
   for change requests still pointing at the deleted risk at deletion time (see the
   approve-flow crash below).
 
-### 5.7 `notification-triggers/`, `notification-settings/`, `escalation-settings/`
+### 5.7 `escalation-settings/`
 
-- Standard `HasModuleAccess`-gated CRUD. `NotificationTriggerViewSet` has no audit
-  logging; the other two log `CREATE`/`UPDATE`/`DELETE`.
+- Standard `HasModuleAccess`-gated CRUD, logs `CREATE`/`UPDATE`/`DELETE`.
+- The old `notification-triggers/`/`notification-settings/` endpoints (a
+  subscriber-config UI with no working email path behind it) were removed —
+  the daily/weekly digest and escalation emails below are the only email flow.
 
 ### 5.8 `in-app-notifications/` — `InAppNotificationViewSet`
 
@@ -343,9 +364,21 @@ must log in again. The 7-day refresh cookie is set but effectively unused today.
   overdue-assessment scan (`notify_overdue_assessments`) if it hasn't run for this
   user today — i.e. a plain `GET` can create notification rows and send an email,
   at most once per user per day (rate-limited via the `EmailLog` unique constraint,
-  race-safe).
+  race-safe). See §9 for what "overdue" means here — it's no longer just
+  `assessment_date` in the past.
 - `POST .../{id}/mark_read/`, `POST .../mark_group_read/` (`400` if `group_key`
   missing).
+- **`POST .../email_me_summary/`**: on-demand version of the scheduled digest —
+  sends the requesting user their own "summary of undone work" immediately
+  (reuses `send_daily_digest_for_user`, role-classified via
+  `get_digest_role_type()`). `400` if the user has no email on file. Response
+  `{'sent': false, ...}` (not an error) if there's nothing to report. **Shares
+  the same `content_unchanged_since_last_send` throttle key
+  (`digest_<role_type>`) as the scheduled digest** (see §9) — so if today's
+  6 PM digest already went out with the same pending items, clicking this
+  button afterward reports "nothing to send" even though the work is still
+  genuinely undone; it only reflects content that's *new* since the last
+  digest actually sent, scheduled or on-demand.
 
 ### 5.9 `risk-change-requests/` — `RiskChangeRequestViewSet` (approval workflow)
 
@@ -457,6 +490,12 @@ must log in again. The 7-day refresh cookie is set but effectively unused today.
   risk's **current** owner/category, not what it was at snapshot time — if a risk's
   owning department changes later, historical chart points retroactively move to the
   new department.
+- `category_stage_exposure`: for each `(RiskCategory, Project.stage)` pair, "how
+  many projects at this stage have a High+ risk (`risk_score >= 2.8`) in this
+  category, out of every visible project at that stage" — e.g. "3 of 10 Under
+  Construction projects." Denominator is **every** visible project at that stage
+  (not filtered by `min_score` or the `likelihood > 2` rule the rest of this
+  endpoint uses); rows where the count is 0 are omitted.
 
 ### 5.13 `enterprise-risks/` — `EnterpriseRiskViewSet`
 
@@ -533,14 +572,27 @@ Key nuances already covered above but worth restating as a checklist:
   §8), (2) `POST /projects/{id}/snapshot/` (any risk-writer, no admin gate, no
   dedup), (3) `POST /projects/import_snapshot/` (admin-only, bulk from Excel).
 - **Trend** (`RiskEntry.trend`) is computed on every `save()` by comparing the new
-  score to the most recent `RiskSnapshot` for that `(project, sub_risk)` — `up` /
-  `down` / `stable`, or `new` if no prior snapshot exists (or if the comparison
-  itself raises, swallowed by a bare `except`).
+  `risk_score` to **the risk's own previous `risk_score`** (the row's prior DB
+  state, fetched inside `save()`) — `up` / `down` / `stable`, or `new` on the
+  risk's very first save. This is **real-time**, relative to the risk's own last
+  edit, not tied to any snapshot cadence. (Previously compared against the most
+  recent `RiskSnapshot` instead, which only moves weekly/month-end — multiple
+  edits between two snapshots could all show "No Change" relative to each other
+  even though the score had genuinely moved; fixed.)
+- **Score delta**: `previous_risk_score` and `score_changed_at` are stamped
+  *only* when `risk_score` actually changes (not on every save — an edit to an
+  unrelated field like `justification` leaves them untouched). `score_delta_pct`
+  (API-only, computed) = `(risk_score - previous_risk_score) / previous_risk_score * 100`,
+  `null` until the score has changed at least once. `RiskSnapshot` history is
+  unaffected by any of this — it remains the source for the Historical
+  Repository's month-over-month comparison, entirely separate from live trend.
 - **Aging** = time since `owner_last_acknowledged_at` (or `updated_at` if never
-  acknowledged). Only an edit by a user belonging to the risk's owning department
-  resets this clock (`_maybe_ack_owner`) — an admin editing on someone's behalf does
-  **not** reset aging. On approval of a change request, the aging reset credits the
-  **original requester**, not the approving admin.
+  acknowledged). An edit by a user belonging to the risk's owning department **or**
+  holding its owning role resets this clock (`_maybe_ack_owner`) — an admin editing
+  on someone's behalf does **not** reset aging. On approval of a change request,
+  the aging reset credits the **original requester**, not the approving admin.
+  Exposed on the API as `aging_days`; the risk detail UI colors it green (<30d),
+  amber (30–44d), red (≥45d — matching the escalation threshold below).
 - **Escalation**:
   - Manual: `POST /risks/{id}/escalate/` (admin/approver only). `400` if no
     department head *and* no configured `EscalationSetting` recipients exist. The
@@ -559,18 +611,26 @@ Key nuances already covered above but worth restating as a checklist:
 | Command | Cron (UTC) | Effective IST | What it does | Idempotency |
 |---|---|---|---|---|
 | `auto_create_snapshots` | `30 13 * * *` | 7:00 PM daily | Fires **every day**, but only actually snapshots if today is a Friday or the last day of the month (internal day-gating — this is intentional design, not a scheduling bug, even though the docstring's "every Friday and month-end" claim only makes sense once you know the cron itself runs daily) | Yes — `update_or_create` keyed on `(project, sub_risk, snapshot_date)` |
+| `send_weekly_digest` | `30 8 * * 4` | 2:00 PM Thursday | Same content/role-classification as `send_daily_digest`, weekly cadence, runs alongside it | Yes — shares the digest's `content_unchanged_since_last_send` dedup (see §9) |
 | `escalate_stale_risks` | `30 2 * * *` | 8:00 AM daily | Escalates stale risks per §7 | Yes — 45-day cooldown per risk |
-| `send_daily_digest` | `30 12 * * 1-5` | 6:00 PM weekdays | Per-role digest email (super admin / project admin / regular user) of that day's pending/approved/rejected requests; skips users with nothing to report | **No** — double-firing the same day resends the same day's items (query is `reviewed_at__gte=today_start`, not a "since last run" cursor) |
-| `send_reminder_emails` | `30 3 * * 1-5` | 9:00 AM weekdays | Three independent reminders: assessment due in 2 days, pending requests >2 days old, review due in 3 days | **No** — none of the three has an `EmailLog`-style throttle; double-firing sends duplicates |
+| `send_daily_digest` | `30 12 * * 1-5` | 6:00 PM weekdays | Per-role digest email (super admin / project admin / regular user) of that day's pending/approved/rejected requests; skips users with nothing to report | Yes — `content_unchanged_since_last_send` (see §9); double-firing the same day, or re-firing later with an unchanged pending list, is now a no-op |
+| `send_reminder_emails` | `30 3 * * 1-5` | 9:00 AM weekdays | Three independent reminders: assessment due in 2 days, pending requests >2 days old, review due in 3 days | **Pending-action reminder**: yes, same dedup as above. **Assessment-due / review-confirmatory**: no explicit throttle, but both fire on an exact `target_date` match (today+2 / today+3), so they can't naturally repeat within one cycle — only a manual re-trigger the same day would double-send |
 
 - `reset_and_seed` is a **manual/destructive dev tool**, not scheduled — wipes
   `RiskChangeRequest`, `RiskEntry`, `RiskSnapshot`, `InAppNotification`,
-  `ProjectAttachment`, `NotificationSetting`, `Project`, then reseeds from three
+  `ProjectAttachment`, `Project`, then reseeds from three
   bundled Excel workbooks. Should never be run against production data casually.
-- Only `notify_overdue_assessments` (triggered lazily from the notifications GET
-  endpoint) and the two cron jobs above marked "Yes" have genuine once-per-day
-  dedup via the `EmailLog` model or an internal cooldown; everything else in the
-  reminder/digest family can double-send if manually re-triggered same-day.
+- **Production incident, fixed**: `docker-entrypoint.sh` exported cron's
+  environment (`/etc/environment`) via an *allow-list* of var-name prefixes
+  (`DB_|POSTGRES_|REDIS_|SECRET_|DJANGO_|EMAIL_|FRONTEND_|AWS_|ADMIN_|SEED_`).
+  `USE_SQLITE` matched none of them, so every cron-triggered command — including
+  `auto_create_snapshots` — silently ran with `USE_SQLITE` defaulting to `True`,
+  writing into a throwaway local SQLite file instead of the real Postgres database
+  the web process uses. The command reported success in its own log with nothing
+  showing up anywhere real. Switched to a deny-list (blocks only shell noise like
+  `PATH`/`HOME`) so this class of bug can't silently recur as new settings are
+  added. **Requires a redeploy to take effect** — verify with `crontab -l` and
+  `cat /etc/environment | grep USE_SQLITE` inside the container after deploying.
 
 ---
 
@@ -579,6 +639,37 @@ Key nuances already covered above but worth restating as a checklist:
 - **Delivery**: `send_auto_email()` — HTML+plaintext, inlines the company logo,
   swallows all SMTP exceptions (logs, returns `False`, never raises) — every caller
   must check the boolean return to know if a send failed.
+- **Content-fingerprint dedup** (`content_unchanged_since_last_send(user, key, *parts)`,
+  `risk/email_utils.py`): hashes `parts` (e.g. sorted ids of whatever the email
+  would list) and compares against the last hash actually sent for `(user, key)`.
+  Skips the send — even on a later day — if unchanged, so a persistently unresolved
+  backlog (stale pending approvals, an overdue project nobody's touched) doesn't
+  re-email the identical list every single day; still throttles to at most one send
+  per `(user, key)` per day via the same `EmailLog` unique constraint as before
+  (atomic, race-safe). Wired into: `send_daily_digest_for_user` (key
+  `digest_<role_type>`), `send_pending_action_reminders` (key
+  `pending_action_reminder`), and `notify_overdue_assessments` (key
+  `assessment_overdue`). **Not** wired into `send_assessment_reminders` /
+  `send_confirmatory_review_emails` — both already fire on an exact `target_date`
+  match, so they structurally can't repeat within one assessment cycle.
+- **Overdue-assessment notice** (`notify_overdue_assessments`, `risk/views.py`,
+  triggered per §5.8): `assessment_date` is auto-computed on every `Project.save()`
+  (from `next_review_date`, itself defaulted to "the 13th of this/next month"), so
+  it can already be in the past the moment a project is created — before anyone
+  consciously assigned it. **A lapsed date alone no longer counts as overdue**: the
+  project must *also* have at least one risk whose owner has gone quiet for 45+
+  days (`Coalesce(owner_last_acknowledged_at, updated_at)`, same threshold
+  `escalate_stale_risks` uses). Consolidated to **one email per person per day**
+  listing every overdue project they're relevant to (previously sent one separate
+  email per `(project, person)` pair). The in-app notification's `link` now points
+  at the specific project (`/projects/<id>/risks`), not a generic `/projects` list.
+- **On-demand digest**: `POST /in-app-notifications/email_me_summary/` (§5.8) lets a
+  user trigger their own digest immediately instead of waiting for the scheduled
+  run.
+- **Weekly digest**: `send_weekly_digest` management command (Thursday 2 PM IST,
+  see §8) sends the exact same role-classified content as `send_daily_digest`, on
+  a weekly cadence, to all three role tiers — runs alongside the daily job, not
+  instead of it.
 - **In-app vs. email**: routine per-item events (new risk request, field-change
   request) are **in-app only** by design (`email=False`) to avoid inbox noise; they
   surface to admins via the daily digest instead. Approvals, rejections, escalations,
@@ -592,12 +683,13 @@ Key nuances already covered above but worth restating as a checklist:
 - **Hardcoded escape hatch**: `notify_overdue_assessments()` always includes
   usernames `Raj`/`Swatantra` (and lowercase variants) as recipients regardless of
   department/project, in addition to superusers — not config-driven.
-- **Legacy subscriber path**: `notify_risk_creation()` / `notify_project_change()`
-  use the older `NotificationTrigger`/`NotificationSetting` subscriber model
-  (`RISK_CREATED`, `RISK_UPDATED`, `PROJECT_CREATED`, `PROJECT_UPDATED`,
-  `ALL_CHANGES` trigger codes, global or project-scoped settings) — a parallel
-  system to the newer in-app + digest notifications, both currently active
-  simultaneously.
+- `notify_risk_creation()` / `notify_project_change()` are both no-op stubs
+  (`return False`) — individual create/update emails are disabled by design,
+  consolidated into the 6PM daily digest instead. The `NotificationTrigger`/
+  `NotificationSetting` subscriber model they used to call into had no other
+  caller either, so both the models and the admin UI to configure them were
+  removed; the only email flow is the daily/weekly digest and escalation
+  emails described elsewhere in this section.
 
 ---
 
@@ -685,53 +777,149 @@ a DB backup taken first — never as a routine or automated operation.
 
 ## 13. Consolidated list of known bugs / inconsistencies
 
-Ranked roughly by real-world impact:
+### Still open
 
-1. **Deleted risk + pending UPDATE approval → unhandled `500`**
-   (`RiskChangeRequestViewSet.approve`) instead of a clean error.
-2. **CREATE approval with a stale/invalid FK payload → unhandled `500`**
-   (`RiskEntry.objects.create(**payload)` has no validation wrapper).
-3. **`change-password` skips old-password verification entirely** if the field is
-   simply omitted from the request body — an API-contract-level looseness.
-4. **`CheckUserView` can never return `exists: false`** — breaks any client logic
-   that relies on it to detect unknown identifiers.
-5. **`portfolio_trend` fabricates hardcoded "Apr 2026"/"May 2026" data** (literal
-   strings, not date-relative) whenever fewer than 2 months of snapshot history
-   exist.
-6. **`import_excel` on Enterprise Risks is a full destructive table replace**, not
-   a merge/upsert, on every successful import.
-7. **Forgot-password email claims a 30-minute link expiry; the real token timeout
-   is Django's default 3 days** — copy/config mismatch.
-8. **Logout doesn't revoke tokens** — `BLACKLIST_AFTER_ROTATION=True` is a no-op
-   because the blacklist app isn't installed.
-9. **No frontend refresh-token usage** — sessions silently die after 1 day with no
+1. **Temp passwords are emailed in plaintext** (new-user and welcome-email-resend
+   flows). Not fixed this pass -- switching to a set-password-link (reusing the
+   forgot-password token flow) instead of a plaintext temp password would close
+   this, but it's a real UX flow change, not a safe drop-in edit, so it's flagged
+   rather than silently redesigned.
+2. **`import_excel` on Enterprise Risks is a full destructive table replace**, not
+   a merge/upsert, on every successful import. Believed intentional (it's a
+   source-of-truth re-import, not an incremental update), left as-is -- flagging
+   in case that's not actually the desired behavior.
+3. **No frontend refresh-token usage** — sessions silently die after 1 day with no
    auto-recovery, despite a working refresh endpoint and a 7-day refresh cookie.
-10. **`X_FRAME_OPTIONS='ALLOWALL'` likely overridden by the CSP `frame-ancestors 'none'`**
-    header, undermining the intended PDF-iframe-embedding allowance.
-11. **`send_daily_digest` / `send_reminder_emails` have no dedup** — safe to run on
-    schedule, unsafe to manually re-trigger same-day (will double-send).
-12. **`RiskChangeRequestViewSet`'s generic PUT/PATCH/DELETE routes are not disabled**,
-    so the approve/reject workflow (and its side effects/audit trail) can be
-    bypassed entirely by direct REST calls from any client with `risk_approvals`
-    write access.
-13. **`send-welcome-email` changes the password before attempting the email send** —
-    a failed send leaves the account locked to an unknown temp password.
-14. **`local login` likely bypasses django-axes lockout** since it doesn't call
-    Django's `authenticate()`.
-15. **Temp passwords are emailed in plaintext** (new-user and welcome-email-resend
-    flows).
-16. **`ProjectAttachmentViewSet` and `risk-categories`/`sub-risks` viewsets have no
-    module-level RBAC gate**, unlike every other write-capable resource.
-17. **`merge_departments.py` is not transactional and has no dry-run** — risk of a
-    partially-merged DB state if interrupted.
-18. Dead code: `EnterpriseRiskViewSet.import_excel`'s `risk_score`-based
-    criticality fallback never triggers (the source column is never populated in
-    the mapping table); `authService.js`'s `loginWithPassword`/`logout` are unused.
+4. If `USE_S3` serves attachments from a different origin than the app, the
+   `frame-ancestors 'self'` CSP fix below (item marked fixed) won't unblock the
+   PDF viewer for those -- same-origin only.
+
+### Fixed this pass
+
+- **Deleted risk + pending UPDATE approval → unhandled `500`**: added a
+  defensive guard, though empirically not reachable today --
+  `RiskChangeRequest.risk_entry` is `on_delete=CASCADE`, so deleting the risk
+  deletes the pending request with it rather than orphaning it (verified by
+  direct reproduction; the original claim was stale/inaccurate).
+- **CREATE/UPDATE approval with a stale/invalid FK payload (`sub_risk`/`owner`/
+  `project`) → unhandled `500`**: now validated upfront in `approve()` and
+  rejected with a clean `400` before touching the DB. Relying on the DB to raise
+  at INSERT time turned out to be unreliable (SQLite can defer the FK check past
+  where a `try/except` around the write would catch it, silently corrupting a
+  `RiskEntry` with a dangling reference) -- confirmed by reproduction, hence the
+  upfront check instead.
+- ~~`CheckUserView` can never return `exists: false`~~ -- **not a bug**: this is
+  a deliberate anti-enumeration control (`test_check_email_uniformity` in
+  `test_vapt.py` explicitly asserts the uniform response). Initially
+  miscategorized as a bug in an earlier pass of this doc; corrected.
+- **`change-password` skipped old-password verification** if the field was
+  omitted from the request body -- now required, plus a new-password length
+  check. The frontend form also silently never sent `old_password` at all (no
+  input field existed for it despite the field being in component state) --
+  added the missing input.
+- **`portfolio_trend` fabricated hardcoded "Apr 2026"/"May 2026" data** -- now
+  computed relative to today (this month / last month).
+- **Forgot-password email claimed a 30-minute link expiry; the real token
+  timeout was Django's default 3 days** -- set `PASSWORD_RESET_TIMEOUT = 1800`
+  so the copy is now true, rather than loosening the copy to match a 3-day
+  window.
+- **Logout didn't revoke tokens** -- installed
+  `rest_framework_simplejwt.token_blacklist` and `LogoutView` now blacklists the
+  refresh token. Doesn't revoke the *current* access token itself (stateless
+  JWTs stay valid until their own expiry -- that's inherent to the design, not
+  something this closes), but a logged-out session can no longer refresh itself
+  back to life.
+- **`X_FRAME_OPTIONS='ALLOWALL'` overridden by CSP `frame-ancestors 'none'`** --
+  changed to `frame-ancestors 'self'` so the same-origin PDF attachment viewer
+  iframe works, while still blocking any other site from framing this app.
+- ~~`send_daily_digest` / `send_reminder_emails` have no dedup~~ -- fixed (see
+  §9's `content_unchanged_since_last_send`). Trade-off: `email_me_summary`
+  shares the digest's dedup key, so it can report "nothing to send" if the
+  scheduled digest already covered the same content today.
+- **`RiskChangeRequestViewSet`'s generic PUT/PATCH/DELETE routes bypassed the
+  approve/reject workflow** entirely -- DELETE and PUT are now disabled
+  (`http_method_names`), and PATCH is restricted to the `payload` field only
+  (every other field is `read_only`) and rejected once the request is no longer
+  PENDING. The review UI's "edit proposed values before approving" feature
+  (`PATCH {payload: {...}}`) still works -- that's the one legitimate direct-PATCH
+  use case found.
+- **`send-welcome-email` changed the password before attempting the email send,
+  and reported success even when the send silently failed** -- worse than
+  originally documented: `notify_new_user`/`send_auto_email` swallow SMTP
+  errors internally and return `False` rather than raising, so the old
+  `except Exception` here never actually caught a real send failure. Both
+  helpers now propagate a real success/failure boolean, and the view checks it.
+- **Local login bypassed django-axes lockout** (`check_password()` directly
+  instead of `authenticate()`) -- switched to `django.contrib.auth.authenticate()`,
+  confirmed by direct reproduction that lockout now genuinely engages after 5
+  failed attempts (it never did before).
+- **`ProjectAttachmentViewSet` had no project-assignment scoping** -- any
+  authenticated user could list every attachment record across every project
+  and upload to any project. Now scoped to the uploader's assigned projects
+  (superusers unrestricted); kept `IsAuthenticated`-only (no `HasModuleAccess`)
+  deliberately, since attaching a file is meant to be available to anyone who
+  can see the project, not gated to system approvers.
+- **`risk-categories`/`sub-risks` viewsets had no write gate** -- any
+  authenticated user could rename/delete taxonomy shared by every project
+  (reads stay open). Writes now require `system_settings` access, matching
+  `DepartmentViewSet`/`RoleViewSet`'s existing pattern. No frontend code wrote
+  to these endpoints at all, so this closes a real but previously-unused gap.
+- **`merge_departments.py` referenced a field that no longer exists**
+  (`UserProfile.department`, singular -- replaced by the `departments` M2M in
+  migrations 0023/0024) and was neither transactional nor dry-run capable.
+  Rewritten to use `departments`, wrapped in `transaction.atomic()`, and given a
+  `--dry-run` flag. Also newly discovered: `Department.name` now has a DB-level
+  `unique=True` constraint, so the duplicate-name scenario this script cleans up
+  can no longer occur at all -- it's currently a no-op on this schema, kept for
+  historical/emergency use only.
+- Dead code removed: `EnterpriseRiskViewSet.import_excel`'s `risk_score`-based
+  criticality fallback (the source column was never populated in the mapping
+  table, so it always landed on the same default -- made that default explicit
+  instead of pretending to calculate it); `authService.js`'s `loginWithPassword`
+  (a hardcoded mock accepting any password) and `logout` (cleared an unused
+  `localStorage` key) -- both unreachable from any real page, only their own
+  test exercised them.
+- **`ProjectViewSet._has_pending_approvals` was scoped to `requested_by=<viewer>`**
+  instead of the whole project — a project's card outline could go green for one
+  user as soon as *their own* pending request cleared, while another department's
+  request was still genuinely outstanding. Now project-wide (§5.3).
+- **`docker-entrypoint.sh`'s cron env export dropped `USE_SQLITE`** (allow-list
+  didn't cover it) — every cron job silently ran against a throwaway SQLite file
+  instead of the real Postgres database. Switched to a deny-list (§8).
+- **`notify_overdue_assessments` sent one email per `(project, person)` pair**
+  instead of one consolidated email per person — fixed, and additionally gated on
+  45-day owner staleness so an auto-computed `assessment_date` lapsing on day one
+  (before anyone touched it) no longer counts as "overdue" by itself (§9).
+- **Pending Risk Approvals summary card showed the proposed L/I/W but the risk's
+  stale old score** — the raw `RiskChangeRequest.payload` never carried a
+  precomputed score, so `approval.payload.risk_score` was always `undefined` and
+  silently fell back to the current (pre-change) value. Frontend now recomputes it
+  from the proposed L/I/W, matching what the backend's `proposed_metrics.risk_score`
+  already does for the main risk list (`ProjectRiskSheet.jsx`).
+- **`trend` compared against the weekly/month-end `RiskSnapshot` instead of the
+  risk's own last score** — multiple edits between two snapshots could all show
+  "No Change" relative to each other. Now real-time (§7).
+- **Dashboard's per-project trend arrow (`portfolio_summary[].trend`) was an
+  independent month-over-month `RiskSnapshot` comparison**, disconnected from
+  the real-time per-risk `trend` field above it -- a risk could show
+  "Increasing" on its own card while the dashboard still said the project was
+  "stable". Now aggregated (majority vote) from the same risks' own `trend`
+  values, so the two stay consistent (§5.12).
 
 ---
 
-*Generated from a full read of `backend/risk/views.py` (2784 lines),
-`serializers.py`, `models.py`, `permissions.py`, `authenticate.py`, `backends.py`,
-`middleware.py`, `email_utils.py` (1040 lines), `excel_export.py`, all management
-commands, `merge_departments.py`, `core/settings.py`, and the frontend auth/routing
-layer. Reflects the code as of this repository's current `UAT` branch state.*
+*Generated from a full read of `backend/risk/views.py`, `serializers.py`,
+`models.py`, `permissions.py`, `authenticate.py`, `backends.py`, `middleware.py`,
+`email_utils.py`, `excel_export.py`, all management commands,
+`merge_departments.py`, `core/settings.py`, `docker-entrypoint.sh`, and the
+frontend auth/routing layer. Last substantially updated to cover: a full
+codebase bug-fix pass (§13) -- the approve() stale-FK crash, login/axes lockout,
+change-password verification, logout token blacklisting, the CSP frame-ancestors
+fix, RiskChangeRequestViewSet lockdown, welcome-email failure reporting,
+taxonomy/attachment RBAC scoping, merge_departments.py, and dead-code removal --
+plus real-time trend/score-delta, `owner_role` (Department-or-Role risk
+ownership), per-department score rollups, `category_stage_exposure`, the
+digest/reminder content-fingerprint dedup, the `USE_SQLITE` cron env-export fix,
+the consolidated overdue-assessment email, and the dashboard project-trend
+consistency fix. Reflects the code as of this repository's current `UAT` branch
+state.*

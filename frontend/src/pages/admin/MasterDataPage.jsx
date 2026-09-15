@@ -133,6 +133,7 @@ const MasterDataPage = () => {
         {
             key: 'sub_risk_details',
             label: 'Sub Risk',
+            filter: (val, query) => (val?.name || '').toLowerCase().includes(query.toLowerCase()),
             render: (val) => <span className="font-bold">{val?.name}</span>
         },
         {

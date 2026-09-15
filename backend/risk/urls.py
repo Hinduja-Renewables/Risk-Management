@@ -8,10 +8,10 @@ from .views import (
     DepartmentViewSet, RoleViewSet, ProjectViewSet,
     RiskCategoryViewSet, SubRiskViewSet, RiskEntryViewSet,
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet,
-    AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
-    ProjectAttachmentViewSet, CheckUserView, SetInitialPasswordView, DigiVerseCheckUserView,
+    AzureLoginView, UserViewSet,
+    ProjectAttachmentViewSet, CheckUserView, DigiVerseCheckUserView,
     InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView, EnterpriseRiskViewSet, LogoutView,
-    ForgotPasswordView, ResetPasswordView, EscalationSettingViewSet
+    ForgotPasswordView, ResetPasswordView, ValidateResetTokenView, EscalationSettingViewSet
 )
 
 
@@ -25,8 +25,6 @@ router.register(r'risks', RiskEntryViewSet, basename='risk')
 router.register(r'profiles', UserProfileViewSet)
 router.register(r'dashboard', DashboardViewSet, basename='dashboard')
 router.register(r'audit-logs', AuditLogViewSet, basename='auditlog')
-router.register(r'notification-settings', NotificationSettingViewSet)
-router.register(r'notification-triggers', NotificationTriggerViewSet)
 router.register(r'escalation-settings', EscalationSettingViewSet)
 router.register(r'users', UserViewSet)
 router.register(r'project-attachments', ProjectAttachmentViewSet)
@@ -41,8 +39,8 @@ urlpatterns = [
     path('auth/azure-login/', AzureLoginView.as_view(), name='azure_login'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/check-user/', CheckUserView.as_view(), name='check_user'),
-    path('auth/set-password/', SetInitialPasswordView.as_view(), name='set_password'),
     path('auth/forgot-password/', ForgotPasswordView.as_view(), name='forgot_password'),
     path('auth/reset-password/', ResetPasswordView.as_view(), name='reset_password'),
+    path('auth/validate-reset-token/', ValidateResetTokenView.as_view(), name='validate_reset_token'),
     path('digiverse/check-user/', DigiVerseCheckUserView.as_view(), name='digiverse_check_user'),
 ]

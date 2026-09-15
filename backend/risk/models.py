@@ -1,7 +1,16 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator, FileExtensionValidator
 from django.utils import timezone
+
+# pdf, images, docs, sheets, ppts only -- keeps arbitrary file uploads to a project off the server.
+ALLOWED_ATTACHMENT_EXTENSIONS = [
+    'pdf',
+    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp',
+    'doc', 'docx',
+    'xls', 'xlsx', 'csv',
+    'ppt', 'pptx',
+]
 
 class Department(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -157,6 +166,10 @@ class RiskEntry(models.Model):
     mitigation_delta_measure = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     mitigation_linked_to_bplan = models.BooleanField(default=False)
     owner = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_entries')
+    owner_role = models.ForeignKey(
+        Role, on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_risk_entries',
+        help_text='Alternative to owner (Department) -- a risk is owned by either a department or a role, not both.'
+    )
     owner_position = models.CharField(max_length=255, blank=True, help_text='Responsible position/title (e.g. "Head of Land Acquisition"), independent of the owning department.')
     cross_function_departments = models.ManyToManyField(Department, blank=True, related_name='cross_function_risks')
     owner_legacy = models.CharField(max_length=255, blank=True, help_text='Legacy text owner, kept for migration')
@@ -167,6 +180,14 @@ class RiskEntry(models.Model):
         null=True, blank=True,
         help_text='Last time a user belonging to the owning department updated/acknowledged this risk (distinct from an admin/approver edit).'
     )
+    previous_risk_score = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text='risk_score immediately before the most recent change that actually moved it -- powers the % delta view.'
+    )
+    score_changed_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='When risk_score last actually changed (not just any save -- unrelated field edits do not bump this).'
+    )
 
     def save(self, *args, **kwargs):
         # Coerce to correct types to handle any string inputs from JSON payloads or other overrides
@@ -175,39 +196,41 @@ class RiskEntry(models.Model):
         self.weightage = float(self.weightage) if self.weightage is not None else 1.0
 
         # Calculation: (L * I * W) / 5
-        self.risk_score = (self.likelihood * self.impact * self.weightage) / 5.0
-        
-        # Track justification changes
+        new_score = (self.likelihood * self.impact * self.weightage) / 5.0
+
+        old_entry = None
         if self.pk:
             try:
                 old_entry = RiskEntry.objects.get(pk=self.pk)
-                if old_entry.justification != self.justification:
-                    self.is_justification_acknowledged = False
             except RiskEntry.DoesNotExist:
                 pass
 
-        # Autofill Trend from past and current data (L, I, W)
-        try:
-            # Query last snapshot for the same project and sub-risk
-            last_snapshot = RiskSnapshot.objects.filter(
-                project=self.project,
-                sub_risk=self.sub_risk
-            ).order_by('-snapshot_date').first()
-            
-            if last_snapshot:
-                prev_score = float(last_snapshot.risk_score)
-                curr_score = float(self.risk_score)
-                if curr_score > prev_score:
-                    self.trend = 'up'
-                elif curr_score < prev_score:
-                    self.trend = 'down'
-                else:
-                    self.trend = 'stable'
-            else:
-                self.trend = 'new'
-        except Exception:
+        if old_entry is None:
+            # Brand new risk: no prior score to trend/delta against.
             self.trend = 'new'
-        
+        else:
+            if old_entry.justification != self.justification:
+                self.is_justification_acknowledged = False
+
+            old_score = float(old_entry.risk_score)
+            if new_score > old_score:
+                self.trend = 'up'
+            elif new_score < old_score:
+                self.trend = 'down'
+            else:
+                self.trend = 'stable'
+
+            # Trend/delta are real-time (relative to this risk's own last score), not
+            # tied to the weekly/month-end RiskSnapshot cadence -- that snapshot history
+            # is kept separately for the Historical Repository's month-over-month view.
+            if new_score != old_score:
+                self.previous_risk_score = old_entry.risk_score
+                self.score_changed_at = timezone.now()
+            else:
+                self.previous_risk_score = old_entry.previous_risk_score
+                self.score_changed_at = old_entry.score_changed_at
+
+        self.risk_score = new_score
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -300,55 +323,51 @@ class AuditLog(models.Model):
     def __str__(self):
         return f"{self.user} - {self.action} - {self.timestamp}"
 
-class NotificationTrigger(models.Model):
-    SCOPE_CHOICES = [
-        ('GLOBAL', 'Global System'),
-        ('PROJECT', 'Project-specific'),
-    ]
-    name = models.CharField(max_length=255)
-    code = models.CharField(max_length=100, unique=True)
-    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES, default='GLOBAL')
-    description = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-
-    def __str__(self):
-        return f"{self.name} ({self.code})"
-
-class NotificationSetting(models.Model):
-    triggers = models.ManyToManyField(NotificationTrigger, related_name='settings')
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='notification_settings')
-    recipients = models.ManyToManyField(User, related_name='notification_settings')
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        project_str = f" (Project {self.project.code})" if self.project else " (Global)"
-        # Show first recipient name and count if multiple
-        recipient_list = self.recipients.all()
-        first_recipient = recipient_list[0].username if recipient_list else "No Recipients"
-        count_str = f" (+{len(recipient_list)-1})" if len(recipient_list) > 1 else ""
-        return f"{first_recipient}{count_str}{project_str}"
-
 class EscalationSetting(models.Model):
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='escalation_settings')
+    # Empty (no projects attached) means Global -- applies to every project.
+    projects = models.ManyToManyField(Project, blank=True, related_name='escalation_settings')
     recipients = models.ManyToManyField(User, related_name='escalation_settings', blank=True)
     cc_recipients = models.ManyToManyField(User, related_name='escalation_cc_settings', blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        project_str = f" (Project {self.project.code})" if self.project else " (Global)"
+        codes = ", ".join(self.projects.values_list('code', flat=True))
+        project_str = f" ({codes})" if codes else " (Global)"
         return f"Escalation setting{project_str}"
 
 class ProjectAttachment(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='attachments')
-    file = models.FileField(upload_to='project_attachments/')
+    file = models.FileField(upload_to='project_attachments/', validators=[FileExtensionValidator(allowed_extensions=ALLOWED_ATTACHMENT_EXTENSIONS)])
     filename = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.filename} ({self.project.code})"
+
+class PasswordSetupToken(models.Model):
+    """One-time link for a brand-new user (no usable password yet) to set
+    their first password. Deliberately NOT Django's stateless
+    default_token_generator: that generator's validity is a hash of
+    user.password/email/last_login at check time, so it silently breaks if
+    any of those differ ever so slightly from when the link was issued. A
+    plain DB row with its own expiry has no such coupling."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_setup_tokens')
+    token = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    @classmethod
+    def issue(cls, user):
+        import secrets
+        return cls.objects.create(user=user, token=secrets.token_urlsafe(32))
+
+    def is_valid(self):
+        from django.conf import settings
+        if self.used_at:
+            return False
+        return (timezone.now() - self.created_at).total_seconds() <= settings.PASSWORD_RESET_TIMEOUT
 
 class InAppNotification(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='in_app_notifications')
@@ -378,12 +397,14 @@ class InAppNotification(models.Model):
 
 
 class EmailLog(models.Model):
-    """Tracks daily-throttled emails so a notification (e.g. overdue assessment)
-    sends at most once per user per day, independent of how many times the
-    triggering check (e.g. login) runs that day."""
+    """Tracks throttled emails: at most once per user per day (independent of how
+    many times the triggering check, e.g. login, runs that day), and skipped
+    entirely on a later day if `content_hash` still matches what was last sent --
+    so an unchanged pending list doesn't get re-emailed every single day."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_logs')
     key = models.CharField(max_length=100)
     sent_date = models.DateField()
+    content_hash = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         unique_together = ('user', 'key', 'sent_date')

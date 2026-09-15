@@ -13,12 +13,39 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.html import strip_tags
+from django.utils.html import strip_tags, escape
 import logging
 
-from .models import InAppNotification, RiskChangeRequest
+from .models import InAppNotification, RiskChangeRequest, Department
 
 logger = logging.getLogger(__name__)
+
+
+def content_unchanged_since_last_send(user, key, *fingerprint_parts):
+    """Compare `fingerprint_parts` (e.g. sorted ids of whatever the email would
+    list) against what was last actually sent for this (user, key). Returns True
+    -- caller should skip sending -- if nothing has changed, even across many
+    days, or if this (user, key) was already decided today; otherwise records
+    today's fingerprint and returns False so the caller proceeds to send. Used
+    to stop recurring emails (digest, reminders, overdue notices) from
+    repeating an unchanged list every single day."""
+    import hashlib
+    from .models import EmailLog
+
+    fingerprint = hashlib.sha256(repr(fingerprint_parts).encode()).hexdigest()
+    today = timezone.now().date()
+
+    # get_or_create on the (user, key, sent_date) unique constraint keeps this
+    # race-safe across concurrent calls the same day, same as the old daily throttle.
+    log, created = EmailLog.objects.get_or_create(
+        user=user, key=key, sent_date=today,
+        defaults={'content_hash': fingerprint},
+    )
+    if not created:
+        return True
+
+    last = EmailLog.objects.filter(user=user, key=key, sent_date__lt=today).order_by('-sent_date').first()
+    return last is not None and last.content_hash == fingerprint
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +145,10 @@ def _create_in_app_and_email(user, title, message, project=None, link=None,
         link=link or '',
     )
 
-    # Email
+    # Email. Returns whether the email actually went out -- callers that need to
+    # know (e.g. send-welcome-email, which must not report success when the
+    # recipient never got their new credentials) can check this instead of
+    # assuming it worked.
     if email and user.email:
         html_message = None
         if template_name and context:
@@ -128,12 +158,13 @@ def _create_in_app_and_email(user, title, message, project=None, link=None,
             except Exception as e:
                 logger.error(f"Failed to render email template {template_name}: {e}")
 
-        send_auto_email(
+        return send_auto_email(
             subject=title,
             message=message,
             recipient_list=[user.email],
             html_message=html_message,
         )
+    return True  # nothing to send (email=False or no address on file) -- not a failure
 
 
 # ---------------------------------------------------------------------------
@@ -186,6 +217,8 @@ def notify_new_risk_request(change_request):
     }
 
     for admin in get_super_admins():
+        if requester and admin.id == requester.id:
+            continue  # don't notify approvers of their own submission
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
@@ -235,6 +268,15 @@ def notify_field_change_request(change_request):
         if risk_entry:
             current_value = getattr(risk_entry, field_name, '')
         display_name = field_name.replace('_', ' ').title()
+        # 'owner' is a Department FK: proposed_value is the raw id (as submitted),
+        # current_value is already the Department instance (str()'s to its name)
+        # -- resolve the id too so this doesn't show e.g. current "Operations",
+        # proposed "2".
+        if field_name == 'owner' and proposed_value not in ('', None):
+            try:
+                proposed_value = Department.objects.get(pk=proposed_value).name
+            except (Department.DoesNotExist, ValueError, TypeError):
+                pass
         field_changes.append({
             'field': display_name,
             'current': str(current_value) if current_value else '—',
@@ -258,6 +300,8 @@ def notify_field_change_request(change_request):
         admins = get_project_admins()
 
     for admin in admins:
+        if requester and admin.id == requester.id:
+            continue  # don't notify approvers of their own submission
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
@@ -356,6 +400,8 @@ def notify_approval_to_admin(change_request):
         admins = get_project_admins()
 
     for admin in admins:
+        if reviewer and admin.id == reviewer.id:
+            continue  # don't notify approvers of their own approval
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,
@@ -423,36 +469,46 @@ def notify_rejection(change_request):
 # 5. Daily Digest (called by management command at 6:00 PM IST Mon-Fri)
 # ---------------------------------------------------------------------------
 
-def send_daily_digest_for_user(user, role_type):
+def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily'):
     """
-    Build and send the detailed tabular daily digest email for a specific user.
-    Scheduled at 6:00 PM IST Monday-Friday.
+    Build and send the detailed tabular digest email for a specific user.
+    Scheduled at 6:00 PM IST Monday-Friday (daily) and Thursday 2:00 PM IST
+    (weekly, covering the full week since the last digest).
 
     role_type: 'super_admin', 'admin', or 'user'
+    since: lower bound for "recent" activity (approved/rejected/direct log).
+        Defaults to the start of today (daily digest behavior). The weekly
+        digest passes `since=now - 7 days` so it isn't limited to just today.
+    digest_kind: distinguishes the throttle fingerprint ('daily' / 'weekly' /
+        'on_demand') so a weekly send doesn't suppress that day's daily send
+        (and vice versa) under the same (user, key, date) dedup.
     """
     now = timezone.now()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    since = since or today_start
+    is_today_only = since >= today_start
+    period_label = 'Today' if is_today_only else f"Since {since.strftime('%d %b %Y')}"
     frontend_url = _get_frontend_url()
 
     # Base querysets
     all_pending = RiskChangeRequest.objects.filter(status='PENDING').select_related(
         'project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by'
     ).order_by('-created_at')
-    
+
     recently_approved = RiskChangeRequest.objects.filter(
         status='APPROVED',
-        reviewed_at__gte=today_start,
-    ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
-    
-    recently_rejected = RiskChangeRequest.objects.filter(
-        status='REJECTED',
-        reviewed_at__gte=today_start,
+        reviewed_at__gte=since,
     ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
 
-    # Direct changes logged in AuditLog today
+    recently_rejected = RiskChangeRequest.objects.filter(
+        status='REJECTED',
+        reviewed_at__gte=since,
+    ).select_related('project', 'risk_entry__sub_risk__category', 'requested_by', 'reviewed_by').order_by('-reviewed_at')
+
+    # Direct changes logged in AuditLog since the digest's lookback window
     from .models import AuditLog
     direct_activity_qs = AuditLog.objects.filter(
-        timestamp__gte=today_start,
+        timestamp__gte=since,
         module__in=['Risk', 'Project'],
         action__in=['CREATE', 'UPDATE', 'DELETE'],
     ).select_related('user', 'risk_entry__project', 'risk_entry__sub_risk__category').order_by('-timestamp')
@@ -475,12 +531,34 @@ def send_daily_digest_for_user(user, role_type):
             pending = all_pending
             approved = recently_approved
             rejected = recently_rejected
+        # An approver's own submissions/edits aren't news to them.
+        pending = pending.exclude(requested_by=user)
+        approved = approved.exclude(requested_by=user)
+        rejected = rejected.exclude(requested_by=user)
+        direct_activity_qs = direct_activity_qs.exclude(user=user)
         role_label = 'Project Admin Risk Digest'
     else:  # super_admin
-        pending = all_pending
-        approved = recently_approved
-        rejected = recently_rejected
+        pending = all_pending.exclude(requested_by=user)
+        approved = recently_approved.exclude(requested_by=user)
+        rejected = recently_rejected.exclude(requested_by=user)
+        direct_activity_qs = direct_activity_qs.exclude(user=user)
         role_label = 'Portfolio Executive Risk Summary'
+
+    _dept_names = {}
+
+    def _dept_name(v):
+        # 'owner' is a Department FK: payload stores the raw id (needed to apply
+        # the change on approval), while old_payload stores the resolved name
+        # -- display both as names, or the digest shows e.g. "Business
+        # Development -> 2" instead of "-> Operations".
+        if v in _dept_names:
+            return _dept_names[v]
+        try:
+            resolved = Department.objects.get(pk=v).name
+        except (Department.DoesNotExist, ValueError, TypeError):
+            resolved = v
+        _dept_names[v] = resolved
+        return resolved
 
     def _format_changes(payload, old_payload=None):
         changes = []
@@ -490,12 +568,13 @@ def send_daily_digest_for_user(user, role_type):
         for k, v in payload.items():
             if k in skip_keys or v is None or v == '':
                 continue
-            name = k.replace('_', ' ').title()
+            name = escape(k.replace('_', ' ').title())
             old_val = (old_payload or {}).get(k)
+            display_v = _dept_name(v) if k == 'owner' else v
             if old_val is not None and str(old_val) != str(v):
-                changes.append(f"<strong>{name}</strong>: {old_val} → <b>{v}</b>")
+                changes.append(f"<strong>{name}</strong>: {escape(old_val)} → <b>{escape(display_v)}</b>")
             else:
-                changes.append(f"<strong>{name}</strong>: {v}")
+                changes.append(f"<strong>{name}</strong>: {escape(display_v)}")
         return '<br>'.join(changes) if changes else 'Standard updates'
 
     def _format_request(req):
@@ -541,10 +620,46 @@ def send_daily_digest_for_user(user, role_type):
     pending_list = [_format_request(r) for r in pending]
     approved_list = [_format_request(r) for r in approved]
     rejected_list = [_format_request(r) for r in rejected]
-    direct_list = [_format_direct_log(l) for l in direct_activity_qs[:20]]
+    # Weekly/on-demand digests span a week of activity, not one evening -- give
+    # them room to list more than the daily digest's 20-row cap.
+    direct_activity_list = list(direct_activity_qs[:20 if is_today_only else 100])
+    direct_list = [_format_direct_log(l) for l in direct_activity_list]
+
+    # Risk escalations, overdue/reminder alerts: these are created as in-app
+    # notifications by the escalation sweep and reminder commands (email=False,
+    # "consolidated into 6:00 PM IST daily digest"), so pick them up here rather
+    # than each firing its own separate email.
+    from django.db.models import Q
+    alert_titles = Q(title__startswith='Risk Escalation:') | Q(title='Assessment overdue') \
+        | Q(title='Mitigation timeline breached') \
+        | Q(title__startswith='Assessment Reminder:') | Q(title__startswith='Pending Action Reminder:') \
+        | Q(title__startswith='Review Date Approaching:')
+    alert_qs = InAppNotification.objects.filter(alert_titles, user=user, created_at__gte=since).order_by('-created_at')
+    alert_list_objs = list(alert_qs[:20 if is_today_only else 100])
+    alerts_list = [{
+        'title': n.title,
+        'message': n.message,
+        'link': f"{frontend_url}{n.link}" if n.link else frontend_url,
+        'time': n.created_at.strftime('%d %b %Y, %I:%M %p'),
+    } for n in alert_list_objs]
 
     # Don't send empty digests
-    if not pending_list and not approved_list and not rejected_list and not direct_list:
+    if not pending_list and not approved_list and not rejected_list and not direct_list and not alerts_list:
+        return False
+
+    # Nor a digest that would say the exact same thing as the last one actually
+    # sent -- e.g. the same stale pending items sitting untouched day after day.
+    # Keyed by digest_kind too: a weekly send and a daily send can legitimately
+    # both go out to the same user on the same day (e.g. Thursday) and must not
+    # suppress each other under the (user, key, date) dedup.
+    fingerprint = (
+        sorted(r.id for r in pending),
+        sorted(r.id for r in approved),
+        sorted(r.id for r in rejected),
+        sorted(l.id for l in direct_activity_list),
+        sorted(n.id for n in alert_list_objs),
+    )
+    if content_unchanged_since_last_send(user, f'digest_{role_type}_{digest_kind}', fingerprint):
         return False
 
     context = {
@@ -552,19 +667,24 @@ def send_daily_digest_for_user(user, role_type):
         'report_date': now.strftime('%A, %d %B %Y'),
         'report_time': '6:00 PM IST',
         'role_label': role_label,
+        'period_label': period_label,
+        'is_weekly': digest_kind != 'daily',
         'pending_requests': pending_list,
         'approved_requests': approved_list,
         'rejected_requests': rejected_list,
         'direct_activities': direct_list,
+        'alerts': alerts_list,
         'total_pending': len(pending_list),
         'total_approved': len(approved_list),
         'total_rejected': len(rejected_list),
         'total_direct': len(direct_list),
+        'total_alerts': len(alerts_list),
         'portal_url': frontend_url,
     }
 
-    title = f"Daily Risk Summary: {now.strftime('%d %b %Y')} ({role_label})"
-    message = f"Detailed daily risk summary for {now.strftime('%d %b %Y')} at 6:00 PM IST."
+    digest_noun = 'Weekly' if digest_kind == 'weekly' else ('Summary' if digest_kind == 'on_demand' else 'Daily')
+    title = f"{digest_noun} Risk Summary: {now.strftime('%d %b %Y')} ({role_label})"
+    message = f"Risk summary ({period_label.lower()}) for {now.strftime('%d %b %Y')}."
 
     try:
         html_message = render_to_string('email/daily_digest.html', context)
@@ -649,6 +769,7 @@ def send_assessment_reminders():
             link='/projects',
             template_name='email/reminder_assessment.html',
             context=context,
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
         sent_count += 1
 
@@ -706,9 +827,15 @@ def send_pending_action_reminders():
         f"Please review them at your earliest convenience."
     )
 
+    request_fingerprint = sorted(req.id for req in stale_requests)
+
     sent_count = 0
     for user in users_to_notify:
         if not user.email:
+            continue
+        # Skip if this is the exact same set of stale requests already reminded
+        # about -- otherwise an unresolved backlog re-notifies every single day.
+        if content_unchanged_since_last_send(user, 'pending_action_reminder', request_fingerprint):
             continue
         context = {
             'recipient_name': _get_user_display_name(user),
@@ -722,6 +849,7 @@ def send_pending_action_reminders():
             link='/projects',
             template_name='email/reminder_pending_action.html',
             context=context,
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
         sent_count += 1
 
@@ -794,6 +922,7 @@ def send_confirmatory_review_emails():
             link='/projects',
             template_name='email/confirmatory_review.html',
             context=context,
+            email=False,  # consolidated into 6:00 PM IST daily digest
         )
         sent_count += 1
 
@@ -822,8 +951,8 @@ def resolve_escalation_extra_recipients(project):
     from django.db.models import Q
 
     settings_qs = EscalationSetting.objects.filter(is_active=True).filter(
-        Q(project__isnull=True) | Q(project=project)
-    )
+        Q(projects__isnull=True) | Q(projects=project)
+    ).distinct()
     extra_recipients = []
     cc_recipients = []
     for setting in settings_qs:
@@ -837,21 +966,23 @@ def resolve_escalation_extra_recipients(project):
 
 def notify_risk_escalation(risk_entries, project, dept_head, extra_recipients=None, cc_recipients=None, manual=False):
     """
-    Send a single escalation email covering one or more risk entries in the same
+    Record a risk escalation covering one or more risk entries in the same
     project (grouped by the risks' shared owning department head), listing each
     risk to highlight rather than sending one email per risk.
+
+    manual=True (an admin explicitly escalating one risk via the UI) sends an
+    immediate email -- it's a deliberate, infrequent action. manual=False (the
+    daily automated stale-risk sweep) is in-app only, consolidated into the
+    6:00 PM IST daily digest, so a project with several stale risk groups
+    doesn't produce a burst of separate escalation emails.
     """
-    to_emails = []
-    if dept_head and dept_head.email:
-        to_emails.append(dept_head.email)
-    for user in (extra_recipients or []):
-        if user.email:
-            to_emails.append(user.email)
-    to_emails = list(set(to_emails))
+    recipients = []
+    if dept_head:
+        recipients.append(dept_head)
+    recipients.extend(extra_recipients or [])
+    recipients = list({u.id: u for u in recipients}.values())
 
-    cc_emails = list(set(user.email for user in (cc_recipients or []) if user.email))
-
-    if not to_emails:
+    if not recipients:
         logger.error(f"No escalation recipients resolved for project {project.code}; skipping escalation email.")
         return False
 
@@ -877,7 +1008,20 @@ def notify_risk_escalation(risk_entries, project, dept_head, extra_recipients=No
             f"  Mitigation: {risk.mitigation_action or '-'}"
         )
     message = "\n".join(lines)
+    link = f"/projects/{project.id}/risks"
 
+    for user in recipients:
+        InAppNotification.objects.create(
+            user=user, project=project, title=subject, message=message, link=link,
+        )
+
+    if not manual:
+        return True
+
+    to_emails = list({u.email for u in recipients if u.email})
+    cc_emails = list({u.email for u in (cc_recipients or []) if u.email})
+    if not to_emails:
+        return False
     return send_auto_email(subject, message, to_emails, cc_list=cc_emails or None)
 
 
@@ -889,31 +1033,39 @@ def notify_project_change(project, action_type="updated"):
     return False
 
 
-def notify_new_user(user, raw_password):
+def notify_new_user(user):
     """
     Triggered when a new user is created in user management.
-    Sends welcome email with credentials (username & password) and app link to the new user.
+    Sends a welcome email with a one-time setup link (PasswordSetupToken) the
+    user must click to set their own first password -- the account has no
+    usable password until they do, so this replaces the old approach of
+    emailing a plaintext temp password.
     """
+    from django.utils.http import urlsafe_base64_encode
+    from django.utils.encoding import force_bytes
+    from .models import PasswordSetupToken
+
     frontend_url = _get_frontend_url()
-    if 'dev-riskregister.hindujarenewables.com' in frontend_url:
-        frontend_url = frontend_url.replace('dev-riskregister.hindujarenewables.com', 'riskregister.hindujarenewables.com')
+
+    setup_token = PasswordSetupToken.issue(user)
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    setup_url = f"{frontend_url}/reset-password?uid={uid}&token={setup_token.token}"
+
     title = "Welcome to Hinduja Renewables Risk Management Portal"
     message = (
         f"Hello {user.username},\n\n"
         f"You have been added to the Hinduja Renewables Risk Management Portal.\n\n"
-        f"Your login credentials are:\n"
-        f"Username/Email: {user.email or user.username}\n"
-        f"Password: {raw_password}\n\n"
-        f"Please log in and access the portal: {frontend_url}\n"
+        f"Login: {user.email or user.username}\n"
+        f"Set your password here to get started: {setup_url}\n"
     )
     context = {
         'recipient_name': user.username,
         'username': user.username,
         'email': user.email,
-        'password': raw_password,
+        'setup_url': setup_url,
         'portal_url': frontend_url,
     }
-    _create_in_app_and_email(
+    return _create_in_app_and_email(
         user=user,
         title=title,
         message=message,
@@ -1037,6 +1189,8 @@ def notify_risk_edit(risk, updated_by, changes=None):
     
     admins = get_system_edit_admins()
     for admin in admins:
+        if updated_by and admin.id == updated_by.id:
+            continue  # don't notify approvers of their own edit
         context['recipient_name'] = _get_user_display_name(admin)
         _create_in_app_and_email(
             user=admin,

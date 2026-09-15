@@ -36,13 +36,7 @@ const AuthProvider = ({ children }) => {
     const login = async (username, password) => {
         const res = await axios.post('/api/auth/login/', { username, password });
         const me = await fetchMe();
-        return me;
-    };
-
-    const setInitialPassword = async (identifier, password) => {
-        const res = await axios.post('/api/auth/set-password/', { identifier, password });
-        const me = await fetchMe();
-        return me;
+        return { ...me, is_first_login: Boolean(res.data?.user?.is_first_login) };
     };
 
     const loginWithTokens = useCallback(async () => {
@@ -128,12 +122,15 @@ const AuthProvider = ({ children }) => {
         return user?.departments || [];
     };
 
+    const getHeadedDepartments = () => user?.departments_headed || [];
+    const isLeadership = () => (user?.role_details?.name || '').trim().toLowerCase() === 'leadership';
+    const isDepartmentHead = () => getHeadedDepartments().length > 0 || isLeadership();
+
     const value = useMemo(() => ({
         user,
         loading,
         isAuthenticated: !!user,
         login,
-        setInitialPassword,
         loginWithTokens,
         logout,
 
@@ -147,7 +144,10 @@ const AuthProvider = ({ children }) => {
         canEditColumn,
         getRiskAccess,
         getUserDepartmentId,
-        getUserDepartmentIds
+        getUserDepartmentIds,
+        getHeadedDepartments,
+        isDepartmentHead,
+        isLeadership
     }), [user, loading, logout, refreshUser, loginWithTokens]);
 
     return (

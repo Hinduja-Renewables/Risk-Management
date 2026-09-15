@@ -2,7 +2,7 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project,
-    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
+    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog,
     ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
 )
 
@@ -68,11 +68,32 @@ class ProjectSerializer(serializers.ModelSerializer):
     assessment_acknowledged_by_name = serializers.SerializerMethodField()
     has_pending_approvals = serializers.SerializerMethodField()
     risk_score = serializers.SerializerMethodField()
+    department_scores = serializers.SerializerMethodField()
 
     def get_risk_score(self, obj):
         # Match dashboard: only likelihood > 2 entries count toward the score
         scores = [float(r.risk_score) for r in obj.risk_entries.all() if r.likelihood > 2]
         return round(sum(scores) / len(scores), 1) if scores else None
+
+    def get_department_scores(self, obj):
+        # Per-department rollup for department heads: average score of just that
+        # department's own risks on this project, same likelihood > 2 rule as the
+        # overall project score above so the numbers are directly comparable.
+        buckets = {}
+        for r in obj.risk_entries.all():
+            if r.likelihood <= 2 or not r.owner_id:
+                continue
+            bucket = buckets.setdefault(r.owner_id, {'department_id': r.owner_id, 'department_name': r.owner.name, 'scores': []})
+            bucket['scores'].append(float(r.risk_score))
+
+        result = [{
+            'department_id': b['department_id'],
+            'department_name': b['department_name'],
+            'avg_score': round(sum(b['scores']) / len(b['scores']), 1),
+            'risk_count': len(b['scores']),
+        } for b in buckets.values()]
+        result.sort(key=lambda d: d['avg_score'], reverse=True)
+        return result
 
     def get_is_assessment_acknowledged(self, obj):
         return bool(obj.assessment_date) and obj.assessment_ack_for_date == obj.assessment_date
@@ -85,6 +106,10 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     def get_is_overdue(self, obj):
         from django.utils import timezone
+        # A change is already awaiting admin action -- don't also flag the project
+        # "overdue" for the same underlying gap; show it as pending approval instead.
+        if self.get_has_pending_approvals(obj):
+            return False
         if obj.assessment_date and not self.get_is_assessment_acknowledged(obj):
             return obj.assessment_date < timezone.now().date()
         return False
@@ -116,7 +141,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     departments_details = DepartmentSerializer(source='departments', many=True, read_only=True)
     role_details = RoleSerializer(source='role', read_only=True)
-    
+    # Department.head is a separate relationship from profile.departments
+    # (membership) -- a head isn't necessarily a member -- so it needs its own field.
+    departments_headed = serializers.SerializerMethodField()
+
+    def get_departments_headed(self, obj):
+        return list(Department.objects.filter(head=obj.user).values('id', 'name'))
+
     class Meta:
         model = UserProfile
         fields = '__all__'
@@ -149,15 +180,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
                     }
                 )
                 if created:
-                    import secrets
-                    import string
-                    alphabet = string.ascii_letters + string.digits
-                    temp_password = "".join(secrets.choice(alphabet) for _ in range(12))
-                    user.set_password(temp_password)
+                    # No usable password until the user sets their own via the
+                    # emailed, signed setup link -- see notify_new_user.
+                    user.set_unusable_password()
                     user.save()
                     try:
                         from risk.email_utils import notify_new_user
-                        notify_new_user(user, temp_password)
+                        notify_new_user(user)
                     except Exception as mail_err:
                         logger.error(f"Failed to send welcome email: {mail_err}")
             
@@ -288,13 +317,33 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     sub_risk_details = SubRiskSerializer(source='sub_risk', read_only=True)
     category_name = serializers.ReadOnlyField(source='sub_risk.category.name')
     category_color = serializers.ReadOnlyField(source='sub_risk.category.color_code')
-    owner_name = serializers.ReadOnlyField(source='owner.name', default='')
+    owner_name = serializers.SerializerMethodField()
+    owner_role_name = serializers.ReadOnlyField(source='owner_role.name', default='')
     cross_function_department_names = serializers.SerializerMethodField()
     previous_justification = serializers.SerializerMethodField()
     previous_mitigation = serializers.SerializerMethodField()
     pending_change_count = serializers.SerializerMethodField()
     proposed_metrics = serializers.SerializerMethodField()
     aging_days = serializers.SerializerMethodField()
+    score_delta_pct = serializers.SerializerMethodField()
+
+    def get_owner_name(self, obj):
+        # A risk is owned by either a Department or a Role, not both -- this is
+        # the single display name regardless of which one is actually set.
+        if isinstance(obj, dict):
+            return ''
+        if obj.owner_id:
+            return obj.owner.name
+        if obj.owner_role_id:
+            return f"{obj.owner_role.name} (Role)"
+        return ''
+
+    def validate(self, attrs):
+        owner = attrs.get('owner', getattr(self.instance, 'owner', None))
+        owner_role = attrs.get('owner_role', getattr(self.instance, 'owner_role', None))
+        if owner and owner_role:
+            raise serializers.ValidationError('A risk can be owned by a department or a role, not both -- clear one before setting the other.')
+        return attrs
 
     def get_aging_days(self, obj):
         if isinstance(obj, dict):
@@ -304,6 +353,14 @@ class RiskEntrySerializer(serializers.ModelSerializer):
         if not reference:
             return None
         return (timezone.now() - reference).days
+
+    def get_score_delta_pct(self, obj):
+        if isinstance(obj, dict):
+            return None
+        if obj.previous_risk_score in (None, 0):
+            return None
+        old_score = float(obj.previous_risk_score)
+        return round(((float(obj.risk_score) - old_score) / old_score) * 100, 1)
 
     def get_previous_justification(self, obj):
         # Read from annotation set by RiskEntryViewSet.get_queryset()
@@ -352,7 +409,10 @@ class RiskEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = RiskEntry
         fields = '__all__'
-        read_only_fields = ['risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at']
+        read_only_fields = [
+            'risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at',
+            'previous_risk_score', 'score_changed_at',
+        ]
 
 
 class DepartmentRiskEntrySerializer(RiskEntrySerializer):
@@ -365,6 +425,7 @@ class DepartmentRiskEntrySerializer(RiskEntrySerializer):
         fields = '__all__'
         read_only_fields = [
             'risk_score', 'updated_at', 'updated_by', 'owner_legacy', 'owner_last_acknowledged_at',
+            'previous_risk_score', 'score_changed_at',
             'project', 'sub_risk', 'description', 'likelihood', 'impact',
             'weightage', 'trend', 'owner',
         ]
@@ -378,22 +439,8 @@ class RiskSnapshotSerializer(serializers.ModelSerializer):
         model = RiskSnapshot
         fields = '__all__'
 
-class NotificationTriggerSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = NotificationTrigger
-        fields = '__all__'
-
-class NotificationSettingSerializer(serializers.ModelSerializer):
-    project_details = ProjectSerializer(source='project', read_only=True)
-    trigger_details = NotificationTriggerSerializer(source='triggers', many=True, read_only=True)
-    recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
-
-    class Meta:
-        model = NotificationSetting
-        fields = '__all__'
-
 class EscalationSettingSerializer(serializers.ModelSerializer):
-    project_details = ProjectSerializer(source='project', read_only=True)
+    project_details = ProjectSerializer(source='projects', many=True, read_only=True)
     recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
     cc_recipient_details = UserSerializer(source='cc_recipients', many=True, read_only=True)
 
@@ -418,7 +465,15 @@ class RiskChangeRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = RiskChangeRequest
         fields = '__all__'
-        read_only_fields = ['status', 'requested_by', 'reviewed_by', 'reviewed_at']
+        # `payload` stays writable -- the approval-review UI edits a pending
+        # request's proposed values before approving it via direct PATCH. Every
+        # other field only changes through the approve/reject actions, which also
+        # apply the real side effects (RiskEntry mutation, notifications, audit
+        # log) that a bare field-level PATCH would silently skip.
+        read_only_fields = [
+            'status', 'requested_by', 'reviewed_by', 'reviewed_at',
+            'project', 'risk_entry', 'request_type', 'old_payload', 'review_comment',
+        ]
 
 class EnterpriseRiskSerializer(serializers.ModelSerializer):
     class Meta:

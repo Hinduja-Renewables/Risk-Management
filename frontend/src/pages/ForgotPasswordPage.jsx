@@ -41,7 +41,7 @@ const ForgotPasswordPage = () => {
         {sent ? (
           <div className="space-y-4">
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-800">
-              <strong>Check your email.</strong> If an account exists with that address, a password reset link has been sent. The link expires in 1 hour.
+              <strong>Check your email.</strong> If an account exists with that address, a password reset link has been sent. The link expires in 30 minutes.
             </div>
             <div className="text-center">
               <Link to="/login" className="inline-flex items-center gap-1 text-base font-medium text-brand-600 hover:text-brand-700">

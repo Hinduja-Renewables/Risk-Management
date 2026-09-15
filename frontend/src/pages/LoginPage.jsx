@@ -3,20 +3,19 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { getAzureAuthUrl, loginWithAzure } from '../services/authService';
-import { User, ArrowRight, ArrowLeft, Sparkles, Eye, EyeOff } from 'lucide-react';
+import { getAzureAuthUrl, loginWithAzure, forgotPassword } from '../services/authService';
+import { User, ArrowRight, ArrowLeft, Sparkles, Eye, EyeOff, Mail } from 'lucide-react';
 
 import CompanyLogoLight from '../utils/images/companylogo.svg';
 
 const LoginPage = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [step, setStep] = useState('email'); // 'email', 'password', 'create-password'
+  const [step, setStep] = useState('email'); // 'email', 'password', 'needs-setup'
   const [loading, setLoading] = useState(false);
-  const { login, setInitialPassword, loginWithTokens } = useAuth();
+  const [resending, setResending] = useState(false);
+  const { login, loginWithTokens } = useAuth();
   const { pushToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -97,7 +96,6 @@ const LoginPage = () => {
       if (!res.data.exists) {
         setStep('email');
         setPassword('');
-        setConfirmPassword('');
         pushToast({
           type: 'error',
           title: 'No User Found',
@@ -106,12 +104,7 @@ const LoginPage = () => {
       } else if (res.data.has_password) {
         setStep('password');
       } else {
-        setStep('create-password');
-        pushToast({
-          type: 'info',
-          title: 'Set Password',
-          message: 'This account needs a password before it can sign in.'
-        });
+        setStep('needs-setup');
       }
     } catch (err) {
       console.error("Identity verification failed:", err.response?.data || err.message);
@@ -131,17 +124,8 @@ const LoginPage = () => {
     setLoading(true);
     try {
       if (step === 'password') {
-        await login(trimmedIdentifier, password);
-        pushToast({ type: 'success', title: 'Welcome back!', message: 'Login successful.' });
-        navigate('/');
-      } else if (step === 'create-password') {
-        if (password !== confirmPassword) {
-          pushToast({ type: 'error', title: 'Mismatch', message: 'Passwords do not match.' });
-          setLoading(false);
-          return;
-        }
-        await setInitialPassword(trimmedIdentifier, password);
-        pushToast({ type: 'success', title: 'Account Ready', message: 'Password set and logged in.' });
+        const result = await login(trimmedIdentifier, password);
+        pushToast({ type: 'success', title: result?.is_first_login ? 'Welcome!' : 'Welcome back!', message: 'Login successful.' });
         navigate('/');
       }
     } catch (err) {
@@ -160,13 +144,7 @@ const LoginPage = () => {
       
       if (apiMessage && (apiMessage.includes('Password is not set') || apiMessage.includes('not set for this account'))) {
         setPassword('');
-        setConfirmPassword('');
-        setStep('create-password');
-        pushToast({
-          type: 'info',
-          title: 'Set Password',
-          message: 'This account needs a password before it can sign in.'
-        });
+        setStep('needs-setup');
       } else {
         pushToast({
           type: 'error',
@@ -176,6 +154,18 @@ const LoginPage = () => {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendSetup = async () => {
+    setResending(true);
+    try {
+      await forgotPassword(identifier.trim());
+      pushToast({ type: 'success', title: 'Email Sent', message: 'Check your inbox for a link to set your password.' });
+    } catch (err) {
+      pushToast({ type: 'error', title: 'Error', message: 'Failed to send setup email. Please try again.' });
+    } finally {
+      setResending(false);
     }
   };
 
@@ -226,11 +216,10 @@ const LoginPage = () => {
           </div>
 
           {step !== 'email' && (
-            <button 
+            <button
               onClick={() => {
                 setStep('email');
                 setPassword('');
-                setConfirmPassword('');
               }}
               className="mb-8 flex items-center gap-2 text-[11px] font-bold text-slate-400 hover:text-[#15bba1] transition-colors"
             >
@@ -238,122 +227,119 @@ const LoginPage = () => {
             </button>
           )}
 
-          <form onSubmit={step === 'email' ? handleNext : handleSubmit} className="space-y-8">
-            <div className="space-y-6">
-              {step === 'email' ? (
-                <div className="space-y-3 group">
-                  <label className="block text-[11px] font-bold text-slate-400 ml-1">Email address</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400 text-slate-800"
-                      placeholder="email@hindujarenewables.com"
-                      value={identifier}
-                      onChange={e => setIdentifier(e.target.value)}
-                      required
-                      autoFocus
-                    />
-                    <div className="absolute right-5 top-1/2 -translate-y-1/2 text-purple-400 opacity-60">
-                      <Sparkles size={18} />
-                    </div>
-                  </div>
+          {step === 'needs-setup' ? (
+            <div className="space-y-6 animate-fade-in">
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-4">
+                <div className="h-10 w-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-[#15bba1]">
+                  <Mail size={18} />
                 </div>
-              ) : (
-                <>
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-4 animate-fade-in">
-                    <div className="h-10 w-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-[#15bba1]">
-                      <User size={18} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[10px] font-bold text-slate-400 mb-0.5">Authenticating as</p>
-                      <p className="text-base font-semibold text-slate-700 truncate">{identifier}</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <label className="block text-[11px] font-bold text-slate-400 ml-1">
-                      {step === 'password' ? 'Password' : 'Create New Password'}
-                    </label>
-                    <div className="relative group">
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 mb-0.5">Account</p>
+                  <p className="text-base font-semibold text-slate-700 truncate">{identifier}</p>
+                </div>
+              </div>
+              <p className="text-slate-500 font-light text-sm">
+                This account doesn't have a password yet. Check your email for the link to set one, or resend it below.
+              </p>
+              <button
+                type="button"
+                disabled={resending}
+                onClick={handleResendSetup}
+                className="w-full bg-[#f0fdfa] text-[#15bba1] hover:bg-[#ccfbf1] font-bold py-5 rounded-2xl transition-all duration-300 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 group shadow-sm"
+              >
+                <span className="text-base">{resending ? 'Sending...' : 'Resend Setup Email'}</span>
+                {!resending && <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />}
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={step === 'email' ? handleNext : handleSubmit} className="space-y-8">
+              <div className="space-y-6">
+                {step === 'email' ? (
+                  <div className="space-y-3 group">
+                    <label className="block text-[11px] font-bold text-slate-400 ml-1">Email address</label>
+                    <div className="relative">
                       <input
-                        type={showPassword ? "text" : "password"}
-                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
+                        type="text"
+                        className="w-full pl-5 pr-12 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium placeholder:text-slate-400 text-slate-800"
+                        placeholder="email@hindujarenewables.com"
+                        value={identifier}
+                        onChange={e => setIdentifier(e.target.value)}
                         required
                         autoFocus
                       />
-                      <button 
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-[#15bba1] transition-colors"
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
+                      <div className="absolute right-5 top-1/2 -translate-y-1/2 text-purple-400 opacity-60">
+                        <Sparkles size={18} />
+                      </div>
                     </div>
                   </div>
+                ) : (
+                  <>
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-4 animate-fade-in">
+                      <div className="h-10 w-10 rounded-xl bg-white shadow-sm flex items-center justify-center text-[#15bba1]">
+                        <User size={18} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[10px] font-bold text-slate-400 mb-0.5">Authenticating as</p>
+                        <p className="text-base font-semibold text-slate-700 truncate">{identifier}</p>
+                      </div>
+                    </div>
 
-                  {step === 'create-password' && (
-                    <div className="space-y-3 animate-fade-in" style={{ animationDelay: '0.1s' }}>
-                      <label className="block text-[11px] font-bold text-slate-400 ml-1">Confirm password</label>
+                    <div className="space-y-3">
+                      <label className="block text-[11px] font-bold text-slate-400 ml-1">Password</label>
                       <div className="relative group">
                         <input
-                          type={showConfirmPassword ? "text" : "password"}
-                          className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
+                          type={showPassword ? "text" : "password"}
+                          className="w-full pl-5 pr-12 py-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-[#15bba1]/20 transition-all text-base font-medium text-slate-800"
                           placeholder="••••••••"
-                          value={confirmPassword}
-                          onChange={e => setConfirmPassword(e.target.value)}
+                          value={password}
+                          onChange={e => setPassword(e.target.value)}
                           required
+                          autoFocus
                         />
-                        <button 
+                        <button
                           type="button"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          onClick={() => setShowPassword(!showPassword)}
                           className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-[#15bba1] transition-colors"
                         >
-                          {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                       </div>
                     </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-[#f0fdfa] text-[#15bba1] hover:bg-[#ccfbf1] font-bold py-5 rounded-2xl transition-all duration-300 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 group shadow-sm"
-            >
-              <span className="text-base">
-                {loading ? 'Processing...' : (
-                  <>
-                    {step === 'email' ? 'Next' : step === 'password' ? 'Sign In' : 'Create & Login'}
                   </>
                 )}
-              </span>
-              {!loading && <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />}
-            </button>
+              </div>
 
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <div className="relative flex items-center justify-center">
-                  <input type="checkbox" className="peer appearance-none w-5 h-5 border-2 border-slate-100 rounded-md checked:bg-[#15bba1] checked:border-[#15bba1] transition-all" />
-                  <svg className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="4">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <span className="text-base text-slate-500 font-medium">Keep me signed in</span>
-              </label>
-              <button 
-                type="button" 
-                onClick={() => navigate('/forgot-password')}
-                className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors"
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-[#f0fdfa] text-[#15bba1] hover:bg-[#ccfbf1] font-bold py-5 rounded-2xl transition-all duration-300 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3 group shadow-sm"
               >
-                Forgot password?
+                <span className="text-base">
+                  {loading ? 'Processing...' : (step === 'email' ? 'Next' : 'Sign In')}
+                </span>
+                {!loading && <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />}
               </button>
-            </div>
-          </form>
+
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 cursor-pointer group">
+                  <div className="relative flex items-center justify-center">
+                    <input type="checkbox" className="peer appearance-none w-5 h-5 border-2 border-slate-100 rounded-md checked:bg-[#15bba1] checked:border-[#15bba1] transition-all" />
+                    <svg className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                  <span className="text-base text-slate-500 font-medium">Keep me signed in</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => navigate('/forgot-password')}
+                  className="text-base font-semibold text-[#15bba1] hover:text-[#129984] transition-colors"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            </form>
+          )}
 
           {step === 'email' && (
             <div className="mt-10 animate-fade-in" style={{ animationDelay: '0.2s' }}>

@@ -167,8 +167,8 @@ const AdminDepartments = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
-                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
+                    <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
+                        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{editingDept ? 'Refine department' : 'New department'}</h2>
                                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Configure departmental mapping and descriptions</p>
@@ -214,9 +214,9 @@ const AdminDepartments = () => {
                                     <p className="text-[10px] text-slate-400 mt-1">Receives risk escalation emails for this department's risks.</p>
                                 </div>
                             </div>
-                            <div className="flex gap-3 pt-2">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold shadow-blue-600/20">Save department</button>
+                            <div className="flex justify-end gap-2.5 pt-2">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">Cancel</button>
+                                <button type="submit" className="btn-primary">Save department</button>
                             </div>
                         </form>
                     </div>

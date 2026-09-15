@@ -179,7 +179,9 @@ const DataTable = ({
 
     // Global Search
     if (globalSearch) {
-      result = result.filter((row) => columns.some((col) => matches(row[col.key], globalSearch)));
+      result = result.filter((row) => columns.some((col) => (
+        col.filter ? col.filter(row[col.key], globalSearch, row) : matches(row[col.key], globalSearch)
+      )));
     }
 
     // Column Filters

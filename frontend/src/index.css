@@ -5,9 +5,9 @@
 @tailwind utilities;
 
 :root {
-  /* Emerald Green Enterprise Palette */
-  --primary: #10b981;
-  --primary-hover: #059669;
+  /* Blue Enterprise Palette (matches sidebar active state) */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --secondary: #64748b;
   --success: #10b981;
   --warning: #f59e0b;
@@ -30,12 +30,12 @@
   --border-light: #e2e8f0;
   --panel-hover: #f1f5f9;
   --graph-text: #64748b;
-  
+
   /* Sidebar */
   --sidebar-bg: #1e293b;
   --sidebar-text: #f1f5f9;
   --sidebar-active: #334155;
-  
+
   /* Excel-Like Taxonomy Overrides (Modernized) */
   --tax-header: #334155;
   --tax-category: #475569;
@@ -87,10 +87,22 @@
     height: 100%;
   }
 
-  html {
-    zoom: 80%;
+  /* The whole app renders at 80% scale. Anything sized against the viewport
+     (100dvh, position:fixed) resolves in unzoomed CSS px and is THEN scaled by
+     this factor, so it under-covers the screen by exactly --app-zoom. Divide by
+     the variable to compensate -- see #app-main-layout's height. */
+  :root {
+    --app-zoom: 1.0;
   }
-  
+
+  html {
+    zoom: var(--app-zoom);
+  }
+
+  /* Deliberately no overflow-x here: with height:100% it would compute
+     overflow-y to auto, turning body into a fixed-height scroll container and
+     breaking position:fixed against the visual viewport on mobile. Contain
+     wide content at the component that overflows instead. */
   body {
     @apply bg-slate-50 dark:bg-slate-950 text-black dark:text-white antialiased;
     font-family: 'Poppins', sans-serif;
@@ -126,7 +138,7 @@
   /* Global Weight Normalization Overrides (Scoped to App) */
   #app-main-layout .font-bold { font-weight: 600 !important; }
   #app-main-layout .font-semibold { font-weight: 500 !important; }
-  #app-main-layout .font-black, 
+  #app-main-layout .font-black,
   #app-main-layout .font-extrabold { font-weight: 600 !important; }
   #app-main-layout .font-medium { font-weight: 500 !important; }
   #app-main-layout .font-normal { font-weight: 400 !important; }
@@ -141,9 +153,9 @@
 
 @layer components {
   .btn-primary {
-    @apply h-10 px-5 bg-[var(--primary)] text-white font-semibold rounded-lg shadow-md shadow-emerald-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 disabled:opacity-50 text-sm;
+    @apply h-10 px-5 bg-[var(--primary)] text-white font-semibold rounded-lg shadow-md shadow-blue-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 disabled:opacity-50 text-sm;
   }
-  
+
   .btn-secondary {
     @apply h-10 px-5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 font-semibold rounded-lg shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 text-sm;
   }
@@ -155,7 +167,7 @@
   .panel {
     @apply bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.02)] overflow-hidden;
   }
-  
+
   .panel-heading {
     @apply px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-transparent;
   }
@@ -167,7 +179,7 @@
   .field-input {
     @apply w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-sm font-normal text-slate-700 dark:text-slate-200 disabled:bg-slate-100 dark:disabled:bg-slate-800/80 disabled:text-slate-400 dark:disabled:text-slate-500 disabled:cursor-not-allowed disabled:border-slate-200 dark:disabled:border-slate-800/60 disabled:shadow-none opacity-100 disabled:opacity-75;
   }
-  
+
   .badge {
     @apply px-2 py-0.5 rounded-md text-[10px] font-semibold;
   }

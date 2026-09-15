@@ -1,9 +1,10 @@
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
-import { ROUTES } from "../constants/routes";
+import { ROUTES, APP_MENU } from "../constants/routes";
 import { useAuth } from "../contexts/AuthContext";
 import Skeleton from "../components/common/Skeleton";
+import DesktopOnly from "../components/common/DesktopOnly";
 import LoginPage from "../pages/LoginPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
@@ -20,8 +21,11 @@ const AdminSettingsPage = lazy(() => import("../pages/AdminSettingsPage"));
 const MasterDataPage = lazy(() => import("../pages/admin/MasterDataPage"));
 const AuditLogsPage = lazy(() => import("../pages/AuditLogsPage"));
 const HistoricalRepositoryPage = lazy(() => import("../pages/HistoricalRepositoryPage"));
+const HistoricalRepositoryDetailPage = lazy(() => import("../pages/HistoricalRepositoryDetailPage"));
 const NotificationsPage = lazy(() => import("../pages/NotificationsPage"));
 const EnterpriseRisksPage = lazy(() => import("../pages/EnterpriseRisksPage"));
+const EnterpriseRiskDetailPage = lazy(() => import("../pages/EnterpriseRiskDetailPage"));
+const DepartmentHeadPage = lazy(() => import("../pages/DepartmentHeadPage"));
 
 const PageFallback = () => (
   <div className="space-y-4 p-8">
@@ -32,7 +36,11 @@ const PageFallback = () => (
 );
 
 const AppRouter = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, canView } = useAuth();
+  // Dashboard is no longer unconditionally reachable (it's a real permission
+  // now, like every other module) -- land on the first module this user can
+  // actually see instead of a hardcoded page they might not have access to.
+  const landingRoute = APP_MENU.find(m => canView(m.module))?.path || ROUTES.DASHBOARD;
 
   return (
     <Suspense fallback={<PageFallback />}>
@@ -51,24 +59,30 @@ const AppRouter = () => {
           <Route path={ROUTES.DASHBOARD} element={<RiskDashboard />} />
           <Route path={ROUTES.PROJECTS} element={<ProjectListPage />} />
           <Route path={ROUTES.ENTERPRISE_RISKS} element={<EnterpriseRisksPage />} />
-          <Route path={ROUTES.PROJECT_CONFIG} element={<ProjectConfigurationPage />} />
+          <Route path="/enterprise-risks/:id" element={<EnterpriseRiskDetailPage />} />
+          <Route path="/enterprise-risks/:id/edit" element={<EnterpriseRisksPage />} />
+          <Route path={ROUTES.PROJECT_CONFIG} element={<DesktopOnly><ProjectConfigurationPage /></DesktopOnly>} />
           <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
+          <Route path="/projects/:id/risks/:riskId" element={<ProjectRiskSheet />} />
+          <Route path="/projects/:id/risks/:riskId/edit" element={<ProjectRiskSheet />} />
           <Route path={ROUTES.HISTORICAL_REPOSITORY} element={<HistoricalRepositoryPage />} />
+          <Route path="/historical-repository/:id" element={<HistoricalRepositoryDetailPage />} />
           <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
+          <Route path={ROUTES.MY_DEPARTMENT} element={<DepartmentHeadPage />} />
 
           {/* Consolidated Admin Settings */}
-          <Route path={ROUTES.ADMIN_SETTINGS} element={<AdminSettingsPage />} />
-          <Route path={ROUTES.MASTER_DATA} element={<MasterDataPage />} />
+          <Route path={ROUTES.ADMIN_SETTINGS} element={<DesktopOnly><AdminSettingsPage /></DesktopOnly>} />
+          <Route path={ROUTES.MASTER_DATA} element={<DesktopOnly><MasterDataPage /></DesktopOnly>} />
 
           {/* Audit Logs */}
-          <Route path={ROUTES.AUDIT_LOGS} element={<AuditLogsPage />} />
+          <Route path={ROUTES.AUDIT_LOGS} element={<DesktopOnly><AuditLogsPage /></DesktopOnly>} />
         </Route>
 
         <Route
           path="/"
           element={
             <Navigate
-              to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.LOGIN}
+              to={isAuthenticated ? landingRoute : ROUTES.LOGIN}
               replace
             />
           }

@@ -8,7 +8,10 @@ export const ROUTES = {
   MASTER_DATA: '/admin/master-data',
   AUDIT_LOGS: '/audit-logs',
   HISTORICAL_REPOSITORY: '/historical-repository',
+  ENTERPRISE_RISK_DETAIL: '/enterprise-risks/:id',
+  HISTORICAL_REPOSITORY_DETAIL: '/historical-repository/:id',
   NOTIFICATIONS: '/notifications',
+  MY_DEPARTMENT: '/my-department',
 };
 
 export const APP_MENU = [

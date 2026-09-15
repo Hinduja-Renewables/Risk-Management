@@ -1,24 +1,28 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import PageTitleBar from "../components/common/PageTitleBar";
 import SectionCard from "../components/common/SectionCard";
 import Modal from "../components/common/Modal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import EmptyState from "../components/common/EmptyState";
 import DataTable from "../components/common/DataTable";
+import DetailPageHeader from "../components/common/DetailPageHeader";
+import useIsDesktop from "../hooks/useIsDesktop";
 import { useLiveRefresh } from "../contexts/RealtimeContext";
-import { 
-  Shield, 
-  Upload, 
-  Plus, 
-  Trash2, 
-  Edit, 
-  Filter, 
-  Loader2, 
-  FileText, 
-  AlertTriangle, 
-  CheckCircle2, 
+import {
+  Shield,
+  Upload,
+  Plus,
+  Trash2,
+  Edit,
+  Filter,
+  Loader2,
+  FileText,
+  AlertTriangle,
+  CheckCircle2,
   RefreshCw,
-  ChevronDown,
+  ChevronRight,
   X
 } from "lucide-react";
 import clsx from "clsx";
@@ -26,10 +30,18 @@ import { useAuth } from "../contexts/AuthContext";
 
 const EnterpriseRisksPage = () => {
   const { canEdit, canView } = useAuth();
+  const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
+  const { id: routeRiskId } = useParams();
+  const location = useLocation();
+  const isEditRoute = location.pathname.endsWith('/edit');
   // State variables
   const [risks, setRisks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Desktop-only: view/edit open as modals over the list instead of navigating
+  // to the mobile subpage routes.
+  const [viewingRisk, setViewingRisk] = useState(null);
   
   // Search & Filter state
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -150,7 +162,40 @@ const EnterpriseRisksPage = () => {
       next_review_date: risk.next_review_date || "",
       quarterly_risk_rating: risk.quarterly_risk_rating || ""
     });
-    setIsAddEditModalOpen(true);
+  };
+
+  // Keeps `editingRisk` (and the form it drives) in sync with the /edit route,
+  // so the edit subpage works whether reached via the pencil icon or a direct
+  // link/refresh, and clears it once the user navigates away from /edit.
+  useEffect(() => {
+    if (isEditRoute && routeRiskId) {
+      const risk = risks.find((r) => String(r.id) === routeRiskId);
+      if (risk && editingRisk?.id !== risk.id) {
+        handleOpenEditModal(risk);
+      }
+    } else if (!isEditRoute && editingRisk) {
+      setEditingRisk(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditRoute, routeRiskId, risks]);
+
+  // Desktop: open as a modal over the list. Mobile: navigate to the subpage.
+  const openRisk = (risk) => {
+    if (isDesktop) {
+      setViewingRisk(risk);
+    } else {
+      navigate(`/enterprise-risks/${risk.id}`, { state: { risk } });
+    }
+  };
+
+  const openEditForRisk = (risk) => {
+    if (isDesktop) {
+      setViewingRisk(null);
+      handleOpenEditModal(risk);
+      setIsAddEditModalOpen(true);
+    } else {
+      navigate(`/enterprise-risks/${risk.id}/edit`);
+    }
   };
 
   // Handle Form Submit
@@ -169,10 +214,15 @@ const EnterpriseRisksPage = () => {
     try {
       if (editingRisk) {
         await axios.put(`/api/enterprise-risks/${editingRisk.id}/`, submitData);
+        if (isEditRoute) {
+          navigate(`/enterprise-risks/${editingRisk.id}`);
+        } else {
+          setIsAddEditModalOpen(false);
+        }
       } else {
         await axios.post("/api/enterprise-risks/", submitData);
+        setIsAddEditModalOpen(false);
       }
-      setIsAddEditModalOpen(false);
       loadRisks();
     } catch (err) {
       console.error("Error saving enterprise risk:", err);
@@ -273,6 +323,30 @@ const EnterpriseRisksPage = () => {
     <div className="whitespace-normal break-words py-1 leading-normal" title={val}>{val}</div>
   );
 
+  // Criticality tag styles
+  const getCriticalityBadge = (criticality) => {
+    const term = (criticality || "").toLowerCase();
+    if (term === "high" || term === "critical") {
+      return "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50";
+    }
+    if (term === "medium") {
+      return "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50";
+    }
+    return "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50";
+  };
+
+  // Status Plan style
+  const getStatusBadge = (status) => {
+    const term = (status || "").toLowerCase();
+    if (term === "in progress") {
+      return "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50";
+    }
+    if (term === "completed") {
+      return "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50";
+    }
+    return "bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800";
+  };
+
   const columns = [
     {
       key: 's_no',
@@ -362,7 +436,7 @@ const EnterpriseRisksPage = () => {
       render: (_val, risk) => (
         <div className="flex items-center justify-center gap-1.5">
           <button
-            onClick={() => handleOpenEditModal(risk)}
+            onClick={() => openEditForRisk(risk)}
             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition"
             title="Edit"
           >
@@ -379,30 +453,6 @@ const EnterpriseRisksPage = () => {
       ),
     }] : []),
   ];
-
-  // Criticality tag styles
-  const getCriticalityBadge = (criticality) => {
-    const term = (criticality || "").toLowerCase();
-    if (term === "high" || term === "critical") {
-      return "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50";
-    }
-    if (term === "medium") {
-      return "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50";
-    }
-    return "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50";
-  };
-
-  // Status Plan style
-  const getStatusBadge = (status) => {
-    const term = (status || "").toLowerCase();
-    if (term === "in progress") {
-      return "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50";
-    }
-    if (term === "completed") {
-      return "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50";
-    }
-    return "bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800";
-  };
 
   // Dashboard Stats calculations
   const highCount = risks.filter(r => (r.criticality || "").toLowerCase() === "high").length;
@@ -424,10 +474,10 @@ const EnterpriseRisksPage = () => {
   }
 
   return (
-    <div className="w-full flex-1 flex flex-col gap-4 animate-slide-in min-h-0">
+    <div className="w-full flex-1 flex flex-col gap-4 animate-fade-in min-h-0">
       {/* Page Title & Actions */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <PageTitleBar title="Enterprise Risk Register" />
+        <PageTitleBar title="Enterprise Risk Register" sticky />
         
         {canEdit('enterprise_risk') && (
           <div className="flex items-center gap-3 shrink-0 w-full sm:w-auto">
@@ -440,7 +490,7 @@ const EnterpriseRisksPage = () => {
             
             <button 
               onClick={handleOpenAddModal}
-              className="btn-primary h-10 flex-1 sm:flex-initial flex items-center justify-center gap-2 text-white font-bold bg-emerald-600 hover:bg-emerald-700"
+              className="btn-primary h-10 flex-1 sm:flex-initial flex items-center justify-center gap-2 text-white font-bold"
             >
               <Plus size={16} /> Add Risk Entry
             </button>
@@ -500,37 +550,104 @@ const EnterpriseRisksPage = () => {
             </button>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col min-h-0 p-3">
-            <DataTable
-              columns={columns}
-              rows={filteredRisks}
-              rowKey="id"
-              loading={loading}
-              minWidth="3970px"
-              exportFileName="Enterprise_Risk_Register"
-              emptyTitle="No Enterprise Risks Found"
-              emptyDescription={risks.length === 0
-                ? "The enterprise risk register is empty. Import the excel template or add a row manually."
-                : "No rows match your current search queries or filter selections."}
-              actions={canEdit('enterprise_risk') && risks.length === 0 ? (
-                <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary !h-7 !px-3 text-[11px]">
-                  Import Template
-                </button>
-              ) : null}
-            />
-          </div>
+          <>
+            {/* Mobile: minimal S.No/Code/Title list + subpage */}
+            <div className="sm:hidden flex-1 flex flex-col min-h-0">
+              {loading ? (
+                <div className="flex-1 flex flex-col gap-2 p-3">
+                  {[...Array(6)].map((_, i) => (
+                    <div key={i} className="h-14 rounded-md bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                  ))}
+                </div>
+              ) : filteredRisks.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-3">
+                  <EmptyState
+                    title="No Enterprise Risks Found"
+                    description={risks.length === 0
+                      ? "The enterprise risk register is empty. Import the excel template or add a row manually."
+                      : "No rows match your current filter selections."}
+                    action={canEdit('enterprise_risk') && risks.length === 0 ? (
+                      <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary !h-7 !px-3 text-[11px]">
+                        Import Template
+                      </button>
+                    ) : null}
+                  />
+                </div>
+              ) : (
+                <div className="flex-1 overflow-y-auto min-h-0 p-3 flex flex-col gap-2">
+                  {filteredRisks.map((risk, idx) => (
+                    <div
+                      key={risk.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate(`/enterprise-risks/${risk.id}`, { state: { risk } })}
+                      onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/enterprise-risks/${risk.id}`, { state: { risk } }); }}
+                      className="flex items-center gap-3 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-left cursor-pointer hover:border-blue-300 dark:hover:border-blue-800 hover:shadow-sm transition-all"
+                    >
+                      <span className="shrink-0 w-8 text-center text-[12px] font-semibold text-slate-400">
+                        {risk.s_no !== null && risk.s_no !== undefined ? risk.s_no : idx + 1}
+                      </span>
+                      <span className="shrink-0 w-24 text-[12px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {risk.risk_code || `ER-${String(idx + 1).padStart(2, '0')}`}
+                      </span>
+                      <span className="min-w-0 flex-1 text-[13px] font-semibold text-slate-700 dark:text-slate-300 truncate" title={risk.risk_title}>
+                        {risk.risk_title}
+                      </span>
+                      {canEdit('enterprise_risk') && (
+                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => navigate(`/enterprise-risks/${risk.id}/edit`)}
+                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition"
+                            title="Edit"
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleOpenDeleteConfirm(risk)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                            title="Delete"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      )}
+                      <ChevronRight size={16} className="shrink-0 text-slate-300" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Desktop: original full DataTable, unchanged */}
+            <div className="hidden sm:flex flex-1 flex-col min-h-0 p-3">
+              <DataTable
+                columns={columns}
+                rows={filteredRisks}
+                rowKey="id"
+                loading={loading}
+                onRowClick={(risk) => openRisk(risk)}
+                minWidth="3970px"
+                exportFileName="Enterprise_Risk_Register"
+                emptyTitle="No Enterprise Risks Found"
+                emptyDescription={risks.length === 0
+                  ? "The enterprise risk register is empty. Import the excel template or add a row manually."
+                  : "No rows match your current search queries or filter selections."}
+                actions={canEdit('enterprise_risk') && risks.length === 0 ? (
+                  <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary !h-7 !px-3 text-[11px]">
+                    Import Template
+                  </button>
+                ) : null}
+              />
+            </div>
+          </>
         )}
       </SectionCard>
 
-      {/* Add / Edit Row Modal */}
-      <Modal 
-        isOpen={isAddEditModalOpen} 
-        onClose={() => setIsAddEditModalOpen(false)} 
-        title={editingRisk ? `Edit Enterprise Risk: ${formData.risk_code}` : "Add New Enterprise Risk"}
-        widthClass="max-w-4xl"
-      >
+      {/* Add Row Modal / Edit Row Subpage */}
+      {(() => {
+        const formEl = (
         <form onSubmit={handleFormSubmit} className="space-y-6 py-2">
-          <div className="space-y-6 pb-16">
+          <div className={clsx("space-y-6", isEditRoute ? "pb-2" : "pb-16")}>
             <div>
               <label className="field-label">S. No.</label>
               <input 
@@ -746,23 +863,52 @@ const EnterpriseRisksPage = () => {
             </div>
           </div>
 
-          <div className="sticky bottom-[-13px] bg-white dark:bg-slate-900 pt-4 pb-3 -mx-4 px-6 border-t border-slate-200 dark:border-slate-800 z-20 flex justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-            <button 
-              type="button" 
-              onClick={() => setIsAddEditModalOpen(false)}
+          {/* Sticky, not fixed: the root `zoom` makes viewport-anchored positioning
+              unreliable, so pin to the scroll container instead. */}
+          <div className={clsx(
+            "flex justify-end gap-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-20 sticky",
+            isEditRoute
+              ? "bottom-0 py-3"
+              : "bottom-[-13px] pt-4 pb-3 -mx-4 px-6 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"
+          )}>
+            <button
+              type="button"
+              onClick={() => isEditRoute ? navigate(`/enterprise-risks/${editingRisk.id}`) : setIsAddEditModalOpen(false)}
               className="btn-secondary h-10 px-5 font-bold"
             >
               Cancel
             </button>
-            <button 
+            <button
               type="submit"
-              className="btn-primary h-10 px-6 font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="btn-primary h-10 px-6 font-bold text-white"
             >
               {editingRisk ? "Save Changes" : "Create Entry"}
             </button>
           </div>
         </form>
-      </Modal>
+        );
+
+        if (isEditRoute && editingRisk) {
+          return (
+            <div className="space-y-4 animate-fade-in pb-4">
+              <DetailPageHeader title={`Edit: ${formData.risk_code}`} backTo={`/enterprise-risks/${editingRisk.id}`} />
+              <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md">
+                {formEl}
+              </SectionCard>
+            </div>
+          );
+        }
+
+        return (
+          <Modal
+            isOpen={isAddEditModalOpen}
+            onClose={() => setIsAddEditModalOpen(false)}
+            title={editingRisk ? `Edit Enterprise Risk: ${formData.risk_code}` : "Add New Enterprise Risk"}
+          >
+            {formEl}
+          </Modal>
+        );
+      })()}
 
       {/* Import Excel Modal */}
       <Modal 
@@ -773,7 +919,34 @@ const EnterpriseRisksPage = () => {
           setImportStatus(null);
         }} 
         title="Import Enterprise Risk Register Excel"
-        widthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setIsImportModalOpen(false);
+                setImportFile(null);
+                setImportStatus(null);
+              }}
+              className="btn-secondary h-9 px-4 text-xs font-bold"
+              disabled={importLoading}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleImportExcelSubmit}
+              className="btn-primary h-9 px-4 text-xs font-bold disabled:opacity-50"
+              disabled={!importFile || importLoading}
+            >
+              {importLoading ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Importing...
+                </>
+              ) : "Start Import"}
+            </button>
+          </>
+        }
       >
         <div className="space-y-4 py-2">
           <p className="text-xs text-slate-500 leading-relaxed">
@@ -830,38 +1003,77 @@ const EnterpriseRisksPage = () => {
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <button 
-              type="button" 
-              onClick={() => {
-                setIsImportModalOpen(false);
-                setImportFile(null);
-                setImportStatus(null);
-              }}
-              className="btn-secondary h-9 px-4 text-xs font-bold"
-              disabled={importLoading}
-            >
-              Cancel
-            </button>
-            <button 
-              type="button" 
-              onClick={handleImportExcelSubmit}
-              className="btn-primary h-9 px-4 text-xs font-bold bg-emerald-600 text-white disabled:opacity-50"
-              disabled={!importFile || importLoading}
-            >
-              {importLoading ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" /> Importing...
-                </>
-              ) : "Start Import"}
-            </button>
-          </div>
         </div>
       </Modal>
 
+      {/* View Risk Modal (desktop only) */}
+      <Modal
+        isOpen={!!viewingRisk}
+        onClose={() => setViewingRisk(null)}
+        title={viewingRisk?.risk_title}
+        footer={viewingRisk && (
+          <>
+            {canEdit('enterprise_risk') && (
+              <button type="button" onClick={() => openEditForRisk(viewingRisk)} className="btn-primary">
+                <Edit size={16} /> Edit
+              </button>
+            )}
+            <button type="button" onClick={() => setViewingRisk(null)} className="btn-secondary">
+              Close
+            </button>
+          </>
+        )}
+      >
+        {viewingRisk && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[10px] font-normal uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                {viewingRisk.risk_code}
+              </span>
+              <span className={clsx("inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide", getCriticalityBadge(viewingRisk.criticality))}>
+                {viewingRisk.criticality || 'Medium'}
+              </span>
+            </div>
+            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">{viewingRisk.risk_description || 'No description'}</p>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-5 text-[12px]">
+              {[
+                ['Category', viewingRisk.risk_category],
+                ['Sub-category', viewingRisk.risk_sub_category],
+                ['Owner (Department)', viewingRisk.risk_owner],
+                ['Impact Area', viewingRisk.impact_area],
+                ['Target Risk Rating', viewingRisk.target_risk_rating],
+                ['Mitigation Status', viewingRisk.action_plan_status],
+                ['Timeline', viewingRisk.timeline],
+                ['Quarterly Rating', viewingRisk.quarterly_risk_rating],
+                ['Review Date', viewingRisk.review_date],
+                ['Next Review Date', viewingRisk.next_review_date],
+              ].map(([label, val]) => (
+                <div key={label}>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">{label}</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{val || '-'}</span>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-4 border-t border-enterprise-line dark:border-slate-800 pt-5">
+              <div>
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Existing Controls</span>
+                <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.existing_controls || '-'}</p>
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation Measures</span>
+                <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.mitigation_measures || '-'}</p>
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Remarks</span>
+                <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.remarks || '-'}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* Delete Confirmation */}
-      <ConfirmDialog 
+      <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
         title="Delete Enterprise Risk Entry"
         message={`Are you sure you want to permanently delete the enterprise risk entry ${riskToDelete?.risk_code || ""}: "${riskToDelete?.risk_title || ""}"? This action cannot be undone.`}
