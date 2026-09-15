@@ -12,6 +12,7 @@ const MultiSelect = ({
   emptyLabel = 'No options available',
   headerNode,
   openUp = false,
+  columns = 1,
 }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -51,7 +52,9 @@ const MultiSelect = ({
       {open && (
         <div
           className={clsx(
-            'absolute left-0 right-0 z-50 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900',
+            // w-max so a multi-column list can spill past the trigger rather
+            // than squeezing its labels; min-w-full keeps it field-width.
+            'absolute left-0 z-50 min-w-full w-max max-w-[28rem] max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900',
             openUp ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >
@@ -60,7 +63,7 @@ const MultiSelect = ({
               {headerNode}
             </div>
           )}
-          <div className="space-y-2">
+          <div className={clsx('grid gap-x-5 gap-y-2', columns === 2 ? 'grid-cols-2' : 'grid-cols-1')}>
             {options.map((option) => (
               <label key={option.id} className="group flex cursor-pointer items-center gap-3">
                 <input
