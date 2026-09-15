@@ -19,7 +19,7 @@ const AppLayout = () => (
   >
     <AppHeader />
     <AppSidebar />
-    <div className="flex-1 min-h-0 overflow-y-auto flex min-w-0 flex-col lg:pl-20 lg:pb-12">
+    <div className="flex-1 min-h-0 overflow-y-auto flex min-w-0 flex-col lg:pl-14 lg:pb-12">
       <main className="mx-auto w-full flex-1 flex flex-col px-4 lg:px-8 pt-0 pb-4">
         <Outlet />
       </main>

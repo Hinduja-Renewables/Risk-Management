@@ -46,7 +46,10 @@ const AppSidebar = () => {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className={clsx(
-        "hidden fixed left-0 top-14 bottom-10 z-20 shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
+        // z-50: the hover flyout must paint over page content, including
+        // PageTitleBar's sticky z-40 header -- otherwise content slices through
+        // the expanded panel and hides its own border/shadow.
+        "hidden fixed left-0 top-14 bottom-10 z-50 shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
         collapsed ? "w-14" : "w-52",
       )}
     >

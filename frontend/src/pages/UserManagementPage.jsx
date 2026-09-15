@@ -3,6 +3,7 @@ import axios from 'axios';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import DataTable from '../components/common/DataTable';
+import MultiSelect from '../components/common/MultiSelect';
 import { useToast } from '../contexts/ToastContext';
 import { useUi } from '../contexts/UiContext';
 import { useLiveRefresh } from '../contexts/RealtimeContext';
@@ -323,7 +324,7 @@ const UserManagementPage = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
+                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
                         <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0 min-h-[58px]">
                             <h2 className="text-xl font-bold text-slate-900 dark:text-white leading-tight my-0">
                                 {editingUser ? 'Edit User' : 'Add User'}
@@ -332,69 +333,58 @@ const UserManagementPage = () => {
                         </div>
                         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
                             <div className="space-y-3">
-                                {!editingUser && (
+                                <div className={clsx("grid gap-3", !editingUser && "grid-cols-2")}>
+                                    {!editingUser && (
+                                        <div>
+                                            <label className="field-label">Username</label>
+                                            <input className="field-input" required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
+                                        </div>
+                                    )}
                                     <div>
-                                        <label className="field-label">Username</label>
-                                        <input className="field-input" required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
+                                        <label className="field-label">Email address</label>
+                                        <input
+                                            type="email"
+                                            className="field-input"
+                                            required
+                                            value={formData.email}
+                                            onChange={e => setFormData({...formData, email: e.target.value})}
+                                            placeholder="e.g. user@example.com"
+                                        />
                                     </div>
-                                )}
-                                <div>
-                                    <label className="field-label">Email address</label>
-                                    <input 
-                                        type="email" 
-                                        className="field-input" 
-                                        required 
-                                        value={formData.email} 
-                                        onChange={e => setFormData({...formData, email: e.target.value})} 
-                                        placeholder="e.g. user@example.com"
-                                    />
                                 </div>
-                                <div>
-                                    <div className="flex justify-between items-center mb-1.5">
-                                        <label className="field-label mb-0">Departmental association</label>
-                                        {depts.length > 0 && (
-                                            <button 
-                                                type="button"
-                                                onClick={() => {
-                                                    const allIds = depts.map(d => d.id);
-                                                    const isAllSelected = formData.departments.length === depts.length;
-                                                    setFormData({...formData, departments: isAllSelected ? [] : allIds});
-                                                }}
-                                                className="text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                                            >
-                                                {formData.departments.length === depts.length ? 'Deselect all' : 'Select all'}
-                                            </button>
-                                        )}
-                                    </div>
-                                    <div className="border border-slate-200 dark:border-slate-800 rounded-sm bg-slate-50 dark:bg-slate-800/50 p-3 max-h-32 overflow-y-auto space-y-2">
-                                        {depts.map(d => (
-                                            <label key={d.id} className="flex items-center gap-3 cursor-pointer group">
-                                                <input 
-                                                    type="checkbox" 
-                                                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-600 focus:ring-blue-500"
-                                                    checked={formData.departments.includes(d.id)}
-                                                    onChange={e => {
-                                                        const current = formData.departments;
-                                                        const updated = e.target.checked 
-                                                            ? [...current, d.id]
-                                                            : current.filter(id => id !== d.id);
-                                                        setFormData({...formData, departments: updated});
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <div className="flex justify-between items-center mb-1.5">
+                                            <label className="field-label mb-0">Departmental association</label>
+                                            {depts.length > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const allIds = depts.map(d => d.id);
+                                                        const isAllSelected = formData.departments.length === depts.length;
+                                                        setFormData({...formData, departments: isAllSelected ? [] : allIds});
                                                     }}
-                                                />
-                                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors tracking-tight">
-                                                    {d.name}
-                                                </span>
-                                            </label>
-                                        ))}
-                                        {depts.length === 0 && <p className="text-[11px] text-slate-400 italic">No departments available</p>}
+                                                    className="text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                                                >
+                                                    {formData.departments.length === depts.length ? 'Deselect all' : 'Select all'}
+                                                </button>
+                                            )}
+                                        </div>
+                                        <MultiSelect
+                                            options={depts.map(d => ({ id: d.id, label: d.name }))}
+                                            selected={formData.departments}
+                                            onChange={departments => setFormData({...formData, departments})}
+                                            placeholder="-- Choose departments --"
+                                            emptyLabel="No departments available"
+                                        />
                                     </div>
-                                </div>
-                                <div>
-                                    <label className="field-label">Security role *</label>
-                                    <select className="field-input" required value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
-                                        <option value="">-- Choose role --</option>
-                                        {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                                    </select>
+                                    <div>
+                                        <label className="field-label">Security role *</label>
+                                        <select className="field-input" required value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
+                                            <option value="">-- Choose role --</option>
+                                            {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                                        </select>
+                                    </div>
                                 </div>
                                 <div>
                                     <div className="flex justify-between items-center mb-1.5">
@@ -418,50 +408,37 @@ const UserManagementPage = () => {
                                             </button>
                                         )}
                                     </div>
-                                    <div className="flex gap-2 mb-2">
-                                        <select
-                                            className="field-input flex-1 text-sm"
-                                            value={assignStageFilter}
-                                            onChange={e => setAssignStageFilter(e.target.value)}
-                                        >
-                                            <option value="">All stages</option>
-                                            <option value="Pipeline">Pipeline</option>
-                                            <option value="Under Construction">Under Construction</option>
-                                            <option value="Operational">Operational</option>
-                                        </select>
-                                        <select
-                                            className="field-input flex-1 text-sm"
-                                            value={assignTakenTypeFilter}
-                                            onChange={e => setAssignTakenTypeFilter(e.target.value)}
-                                        >
-                                            <option value="">Utility & C&I</option>
-                                            <option value="Utility">Utility</option>
-                                            <option value="C&I">C&I</option>
-                                        </select>
-                                    </div>
-                                    <div className="border border-slate-200 dark:border-slate-800 rounded-sm bg-slate-50 dark:bg-slate-800/50 p-3 max-h-32 overflow-y-auto space-y-2">
-                                        {filteredAssignProjects.map(proj => (
-                                            <label key={proj.id} className="flex items-center gap-3 cursor-pointer group">
-                                                <input 
-                                                    type="checkbox" 
-                                                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-600 focus:ring-blue-500"
-                                                    checked={formData.assigned_projects.includes(proj.id)}
-                                                    onChange={e => {
-                                                        const current = formData.assigned_projects;
-                                                        const updated = e.target.checked 
-                                                            ? [...current, proj.id]
-                                                            : current.filter(id => id !== proj.id);
-                                                        setFormData({...formData, assigned_projects: updated});
-                                                    }}
-                                                />
-                                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors tracking-tight">
-                                                    {proj.name} ({proj.code})
-                                                </span>
-                                            </label>
-                                        ))}
-                                        {projects.length === 0 && <p className="text-[11px] text-slate-400 italic">No projects available</p>}
-                                        {projects.length > 0 && filteredAssignProjects.length === 0 && <p className="text-[11px] text-slate-400 italic">No projects match this filter</p>}
-                                    </div>
+                                    <MultiSelect
+                                        openUp
+                                        options={filteredAssignProjects.map(p => ({ id: p.id, label: `${p.name} (${p.code})` }))}
+                                        selected={formData.assigned_projects}
+                                        onChange={assigned_projects => setFormData({...formData, assigned_projects})}
+                                        placeholder="-- Choose projects --"
+                                        emptyLabel={projects.length === 0 ? 'No projects available' : 'No projects match this filter'}
+                                        headerNode={
+                                            <div className="flex gap-2">
+                                                <select
+                                                    className="field-input flex-1 text-sm"
+                                                    value={assignStageFilter}
+                                                    onChange={e => setAssignStageFilter(e.target.value)}
+                                                >
+                                                    <option value="">All stages</option>
+                                                    <option value="Pipeline">Pipeline</option>
+                                                    <option value="Under Construction">Under Construction</option>
+                                                    <option value="Operational">Operational</option>
+                                                </select>
+                                                <select
+                                                    className="field-input flex-1 text-sm"
+                                                    value={assignTakenTypeFilter}
+                                                    onChange={e => setAssignTakenTypeFilter(e.target.value)}
+                                                >
+                                                    <option value="">Utility & C&I</option>
+                                                    <option value="Utility">Utility</option>
+                                                    <option value="C&I">C&I</option>
+                                                </select>
+                                            </div>
+                                        }
+                                    />
                                 </div>
                             </div>
                             <div className="flex justify-end gap-2.5 pt-2">

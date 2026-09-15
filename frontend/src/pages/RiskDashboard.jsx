@@ -1707,11 +1707,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden min-h-[500px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>
-                        </div>
-                    }
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Likelihood vs Impact Heatmap</h3>}
                     rightNode={
                         <span className="hidden lg:inline-flex">
                             <DownloadButton title="Download Likelihood vs Impact Heatmap (Excel)" onClick={() => downloadHeatmapExcel(data.heatmap_data)} />
@@ -1723,11 +1719,7 @@ const RiskDashboard = () => {
 
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>
-                        </div>
-                    }
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">System-Wide Risk Profile</h3>}
                     rightNode={
                         <span className="hidden lg:inline-flex">
                             <DownloadButton title="Download System-Wide Risk Profile (Excel)" onClick={() => downloadExcel(
@@ -1756,11 +1748,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 gap-8">
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Portfolio Risk Concentration</h3>
-                        </div>
-                    }
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Portfolio Risk Concentration</h3>}
                     rightNode={
                         <div className="flex items-center gap-3">
                             <Link to="/projects" className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:gap-2 transition-all mr-1 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-full shadow-sm border border-slate-200/40 dark:border-slate-700/50">
@@ -1807,11 +1795,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 gap-8">
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[550px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Intensity Map</h3>
-                        </div>
-                    }
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Intensity Map</h3>}
                     rightNode={
                         <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} />
@@ -1847,11 +1831,7 @@ const RiskDashboard = () => {
                     projects have a High+ risk in this category" */}
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[500px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Exposure by Stage</h3>
-                        </div>
-                    }
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Exposure by Stage</h3>}
                     rightNode={
                         <div className="flex items-center gap-3">
                             <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
@@ -1888,11 +1868,7 @@ const RiskDashboard = () => {
                 {/* Department Level Risks Curve */}
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[550px]"
-                    title={
-                        <div className="py-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department Historical Performance</h3>
-                        </div>
-                    }
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Department Historical Performance</h3>}
                     rightNode={
                         <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={deptView} onChange={setDeptView} showTrend={true} />
@@ -1941,7 +1917,7 @@ const RiskDashboard = () => {
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
-                    title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Aging Risks</h3></div>}
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Aging Risks</h3>}
                     rightNode={
                         <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={agingView} onChange={setAgingView} />
@@ -1984,7 +1960,7 @@ const RiskDashboard = () => {
 
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-rose min-h-[500px]"
-                    title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Score Delta</h3></div>}
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Score Delta</h3>}
                     rightNode={
                         <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={deltaView} onChange={setDeltaView} />
@@ -2032,7 +2008,7 @@ const RiskDashboard = () => {
 
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
-                    title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Scores To Date</h3></div>}
+                    title={<h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Scores To Date</h3>}
                     rightNode={
                         <div className="hidden lg:flex items-center gap-3">
                             <ViewToggle view={highestEverView} onChange={setHighestEverView} />
