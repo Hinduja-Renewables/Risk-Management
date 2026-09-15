@@ -1,5 +1,6 @@
 import { LogOut, Key, Camera, Moon, SunMedium } from 'lucide-react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import axios from 'axios';
 
@@ -80,8 +81,10 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
   const firstDept = deptList[0] || (user?.user?.is_superuser ? 'All Departments' : 'N/A');
   const extraCount = deptList.length > 1 ? deptList.length - 1 : 0;
 
-  return (
-    <div className="absolute right-0 top-[calc(100%+0.85rem)] z-40 w-80 rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+  // Portalled to body like the notification panel: inside the header (z-20) the
+  // sticky PageTitleBar (z-40) paints over this popup and clips its top.
+  return createPortal(
+    <div data-profile-panel className="fixed right-5 top-16 z-50 w-80 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
       <div className="p-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-start gap-3">
           <div className="relative group cursor-pointer">
@@ -231,7 +234,8 @@ const ProfileSettingsModal = ({ isOpen, onClose, darkMode = false, toggleDarkMod
           <span className="flex-1 text-[12px] font-bold text-rose-700">Sign out</span>
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

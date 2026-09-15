@@ -190,7 +190,10 @@ const AppHeader = () => {
 
   useEffect(() => {
     const onDocumentClick = (event) => {
-      if (panelRef.current && !panelRef.current.contains(event.target)) {
+      if (
+        panelRef.current && !panelRef.current.contains(event.target) &&
+        !event.target.closest?.('[data-profile-panel]')
+      ) {
         setProfileOpen(false);
       }
       if (
