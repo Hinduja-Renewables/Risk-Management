@@ -107,7 +107,7 @@ const SnapshotDatePicker = ({ value, onChange, availableDates = [], placeholder 
         ref={buttonRef}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-sm font-normal text-slate-700 dark:text-slate-200 min-w-[180px]"
+        className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-normal text-slate-700 dark:text-slate-200 min-w-[180px]"
       >
         <span className="flex items-center gap-2">
           <Calendar size={15} className="text-slate-400 dark:text-slate-500" />
@@ -165,9 +165,9 @@ const SnapshotDatePicker = ({ value, onChange, availableDates = [], placeholder 
                   onClick={() => handleDayClick(dateStr)}
                   className={`aspect-square rounded-lg text-[12px] font-bold transition-all duration-150 ${
                     isSelected
-                      ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/10'
+                      ? 'bg-blue-500 text-white shadow-md shadow-blue-500/10'
                       : isAvailable
-                        ? 'text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 cursor-pointer'
+                        ? 'text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-500/10 cursor-pointer'
                         : 'text-slate-300 dark:text-slate-700 opacity-40 cursor-not-allowed'
                   }`}
                 >

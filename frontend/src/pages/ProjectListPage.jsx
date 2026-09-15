@@ -211,8 +211,8 @@ const ProjectListPage = () => {
         
         const modalContent = (
             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                <div 
-                    className="w-full max-w-md bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in"
+                <div
+                    className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden animate-slide-in"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
@@ -319,9 +319,9 @@ const ProjectListPage = () => {
                                 </div>
                             </div>
                         </div>
-                        <div className="flex gap-3 pt-4">
-                            <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-3">Cancel</button>
-                            <button type="submit" className="btn-primary flex-1 py-3 shadow-blue-600/20">{editingProject ? 'Update Project' : 'Create Project'}</button>
+                        <div className="flex justify-end gap-2.5 pt-4">
+                            <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">Cancel</button>
+                            <button type="submit" className="btn-primary">{editingProject ? 'Update Project' : 'Create Project'}</button>
                         </div>
                     </form>
                 </div>
@@ -336,8 +336,8 @@ const ProjectListPage = () => {
         
         const modalContent = (
             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                <div 
-                    className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-slide-in flex flex-col border border-slate-100 dark:border-slate-800"
+                <div
+                    className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-slide-in flex flex-col border border-slate-100 dark:border-slate-800"
                     onClick={(e) => e.stopPropagation()}
                     style={{ maxHeight: '85vh' }}
                 >
@@ -465,19 +465,19 @@ const ProjectListPage = () => {
                         </div>
                     </div>
                     
-                    <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex gap-3 bg-slate-50/50 dark:bg-slate-800/50">
-                        <button 
-                            type="button" 
-                            onClick={() => setIsExportModalOpen(false)} 
-                            className="btn-secondary flex-1 py-3"
+                    <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2.5 bg-slate-50/50 dark:bg-slate-800/50">
+                        <button
+                            type="button"
+                            onClick={() => setIsExportModalOpen(false)}
+                            className="btn-secondary"
                         >
                             Cancel
                         </button>
-                        <button 
-                            type="button" 
-                            onClick={() => handleExport(exportMonth, exportSelectedProjects)} 
+                        <button
+                            type="button"
+                            onClick={() => handleExport(exportMonth, exportSelectedProjects)}
                             disabled={exportSelectedProjects.length === 0}
-                            className="btn-primary flex-1 py-3 shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             Generate & Export
                         </button>
@@ -491,7 +491,7 @@ const ProjectListPage = () => {
 
     return (
         <div className="space-y-8">
-            <div className="animate-slide-in space-y-8">
+            <div className="animate-fade-in space-y-8">
                 <PageTitleBar 
                     title="Project Portfolio" 
                     sticky

@@ -323,7 +323,7 @@ const UserManagementPage = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
+                    <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-slide-in flex flex-col max-h-[90vh]">
                         <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 shrink-0 min-h-[58px]">
                             <h2 className="text-xl font-bold text-slate-900 dark:text-white leading-tight my-0">
                                 {editingUser ? 'Edit User' : 'Add User'}
@@ -464,9 +464,9 @@ const UserManagementPage = () => {
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex gap-3 pt-2">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 shadow-blue-600/20">{editingUser ? 'Edit User' : 'Add User'}</button>
+                            <div className="flex justify-end gap-2.5 pt-2">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">Cancel</button>
+                                <button type="submit" className="btn-primary">{editingUser ? 'Edit User' : 'Add User'}</button>
                             </div>
                         </form>
                     </div>

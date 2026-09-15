@@ -8,7 +8,7 @@ from .views import (
     DepartmentViewSet, RoleViewSet, ProjectViewSet,
     RiskCategoryViewSet, SubRiskViewSet, RiskEntryViewSet,
     UserProfileViewSet, DashboardViewSet, AuditLogViewSet,
-    AzureLoginView, NotificationSettingViewSet, NotificationTriggerViewSet, UserViewSet,
+    AzureLoginView, UserViewSet,
     ProjectAttachmentViewSet, CheckUserView, DigiVerseCheckUserView,
     InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView, EnterpriseRiskViewSet, LogoutView,
     ForgotPasswordView, ResetPasswordView, ValidateResetTokenView, EscalationSettingViewSet
@@ -25,8 +25,6 @@ router.register(r'risks', RiskEntryViewSet, basename='risk')
 router.register(r'profiles', UserProfileViewSet)
 router.register(r'dashboard', DashboardViewSet, basename='dashboard')
 router.register(r'audit-logs', AuditLogViewSet, basename='auditlog')
-router.register(r'notification-settings', NotificationSettingViewSet)
-router.register(r'notification-triggers', NotificationTriggerViewSet)
 router.register(r'escalation-settings', EscalationSettingViewSet)
 router.register(r'users', UserViewSet)
 router.register(r'project-attachments', ProjectAttachmentViewSet)

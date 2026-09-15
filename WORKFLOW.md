@@ -38,7 +38,6 @@ exception path found in the current code (`backend/risk/views.py`,
 | `RiskChangeRequest` | CREATE/UPDATE proposal queue | `payload`/`old_payload` JSON, PENDING/APPROVED/REJECTED |
 | `RiskEscalation` | Record of an escalation email having been sent | Drives the 45-day re-escalation cooldown |
 | `AuditLog` | Generic activity log | Written by most (not all) mutating actions |
-| `NotificationTrigger`/`NotificationSetting` | Legacy subscriber-based notification config | Used by `notify_risk_creation`/`notify_project_change` |
 | `EscalationSetting` | Extra escalation recipients (global or per-project) | — |
 | `ProjectAttachment` | File uploads on a project | No type/size validation in the view |
 | `InAppNotification` | Bell-icon notification | `group_key` dedup |
@@ -350,10 +349,12 @@ must log in again. The 7-day refresh cookie is set but effectively unused today.
   for change requests still pointing at the deleted risk at deletion time (see the
   approve-flow crash below).
 
-### 5.7 `notification-triggers/`, `notification-settings/`, `escalation-settings/`
+### 5.7 `escalation-settings/`
 
-- Standard `HasModuleAccess`-gated CRUD. `NotificationTriggerViewSet` has no audit
-  logging; the other two log `CREATE`/`UPDATE`/`DELETE`.
+- Standard `HasModuleAccess`-gated CRUD, logs `CREATE`/`UPDATE`/`DELETE`.
+- The old `notification-triggers/`/`notification-settings/` endpoints (a
+  subscriber-config UI with no working email path behind it) were removed —
+  the daily/weekly digest and escalation emails below are the only email flow.
 
 ### 5.8 `in-app-notifications/` — `InAppNotificationViewSet`
 
@@ -617,7 +618,7 @@ Key nuances already covered above but worth restating as a checklist:
 
 - `reset_and_seed` is a **manual/destructive dev tool**, not scheduled — wipes
   `RiskChangeRequest`, `RiskEntry`, `RiskSnapshot`, `InAppNotification`,
-  `ProjectAttachment`, `NotificationSetting`, `Project`, then reseeds from three
+  `ProjectAttachment`, `Project`, then reseeds from three
   bundled Excel workbooks. Should never be run against production data casually.
 - **Production incident, fixed**: `docker-entrypoint.sh` exported cron's
   environment (`/etc/environment`) via an *allow-list* of var-name prefixes
@@ -682,12 +683,13 @@ Key nuances already covered above but worth restating as a checklist:
 - **Hardcoded escape hatch**: `notify_overdue_assessments()` always includes
   usernames `Raj`/`Swatantra` (and lowercase variants) as recipients regardless of
   department/project, in addition to superusers — not config-driven.
-- **Legacy subscriber path**: `notify_risk_creation()` / `notify_project_change()`
-  use the older `NotificationTrigger`/`NotificationSetting` subscriber model
-  (`RISK_CREATED`, `RISK_UPDATED`, `PROJECT_CREATED`, `PROJECT_UPDATED`,
-  `ALL_CHANGES` trigger codes, global or project-scoped settings) — a parallel
-  system to the newer in-app + digest notifications, both currently active
-  simultaneously.
+- `notify_risk_creation()` / `notify_project_change()` are both no-op stubs
+  (`return False`) — individual create/update emails are disabled by design,
+  consolidated into the 6PM daily digest instead. The `NotificationTrigger`/
+  `NotificationSetting` subscriber model they used to call into had no other
+  caller either, so both the models and the admin UI to configure them were
+  removed; the only email flow is the daily/weekly digest and escalation
+  emails described elsewhere in this section.
 
 ---
 

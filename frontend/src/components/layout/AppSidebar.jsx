@@ -47,7 +47,7 @@ const AppSidebar = () => {
       onMouseLeave={() => setIsHovered(false)}
       className={clsx(
         "hidden fixed left-0 top-14 bottom-10 z-20 shrink-0 border-r border-[var(--border-light)] bg-white dark:bg-slate-900 transition-all duration-300 lg:flex lg:flex-col shadow-xl",
-        collapsed ? "w-14" : "w-56",
+        collapsed ? "w-14" : "w-52",
       )}
     >
 

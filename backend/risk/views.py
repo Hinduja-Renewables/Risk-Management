@@ -31,14 +31,14 @@ logger = logging.getLogger(__name__)
 
 from .models import (
     Department, Role, UserProfile, Project,
-    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
+    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog,
     ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation,
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
     ProjectSerializer, RiskCategorySerializer, SubRiskSerializer,
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
-    AuditLogSerializer, NotificationSettingSerializer, NotificationTriggerSerializer,
+    AuditLogSerializer,
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
 )
@@ -1642,31 +1642,6 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         else:
             instance.delete()
             create_audit_log(self.request.user, "DELETE", "Risk", details, self.request)
-
-class NotificationTriggerViewSet(viewsets.ModelViewSet):
-    queryset = NotificationTrigger.objects.all()
-    serializer_class = NotificationTriggerSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'notifications'
-
-class NotificationSettingViewSet(viewsets.ModelViewSet):
-    queryset = NotificationSetting.objects.all()
-    serializer_class = NotificationSettingSerializer
-    permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
-    module_name = 'notifications'
-
-    def perform_create(self, serializer):
-        instance = serializer.save()
-        create_audit_log(self.request.user, "CREATE", "Notification", f"Created notification rule: {instance}", self.request)
-
-    def perform_update(self, serializer):
-        instance = serializer.save()
-        create_audit_log(self.request.user, "UPDATE", "Notification", f"Updated notification rule: {instance}", self.request)
-
-    def perform_destroy(self, instance):
-        name = str(instance)
-        instance.delete()
-        create_audit_log(self.request.user, "DELETE", "Notification", f"Deleted notification rule: {name}", self.request)
 
 class EscalationSettingViewSet(viewsets.ModelViewSet):
     queryset = EscalationSetting.objects.all()

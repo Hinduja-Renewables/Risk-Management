@@ -2,7 +2,7 @@ import datetime
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from risk.models import Project, RiskEntry, RiskSnapshot, RiskChangeRequest, InAppNotification, ProjectAttachment, NotificationSetting
+from risk.models import Project, RiskEntry, RiskSnapshot, RiskChangeRequest, InAppNotification, ProjectAttachment
 from seed_risk_data import seed_data
 
 
@@ -39,8 +39,7 @@ class Command(BaseCommand):
             RiskSnapshot.objects.all().delete()
             InAppNotification.objects.all().delete()
             ProjectAttachment.objects.all().delete()
-            NotificationSetting.objects.all().delete()
-            
+
             deleted_count, _ = Project.objects.all().delete()
             self.stdout.write(f"Deleted {deleted_count} rows from the project tree.")
 

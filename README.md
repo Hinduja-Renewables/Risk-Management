@@ -60,7 +60,7 @@ docker-compose.yml    db + backend + frontend for local/prod-like runs
 - **RiskSnapshot** — point-in-time archive of a `RiskEntry`, produced monthly by `auto_create_snapshots`.
 - **RiskEscalation** — record of a manual or automatic escalation email.
 - **AuditLog** — every mutating action, with `risk_entry`/`change_request` FKs (nullable, `SET_NULL`) set at write time so exports don't have to reverse-engineer context from free text.
-- **InAppNotification / NotificationSetting / NotificationTrigger / EscalationSetting / EmailLog** — in-app + email notification plumbing, with `EmailLog` throttling repeat sends to once/user/day.
+- **InAppNotification / EscalationSetting / EmailLog** — in-app + email notification plumbing, with `EmailLog` throttling repeat sends to once/user/day.
 - **EnterpriseRisk** — separate top-level (non-project) enterprise risk register, same portal.
 
 ### Access control

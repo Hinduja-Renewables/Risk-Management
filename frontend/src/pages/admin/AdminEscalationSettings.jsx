@@ -103,13 +103,13 @@ const AdminEscalationSettings = () => {
                             onClick={() => toggleItem(listName, u.id)}
                             className={clsx(
                                 "flex items-center justify-between p-2 rounded-lg transition-all cursor-pointer group",
-                                isSelected ? "bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-500/30 shadow-sm" : "hover:bg-white/50 dark:hover:bg-slate-800/50 border border-transparent"
+                                isSelected ? "bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 shadow-sm" : "hover:bg-white/50 dark:hover:bg-slate-800/50 border border-transparent"
                             )}
                         >
                             <div className="flex items-center gap-2">
                                 <div className={clsx(
                                     "w-7 h-7 rounded flex items-center justify-center font-bold text-[11px] transition-all",
-                                    isSelected ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-500"
+                                    isSelected ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-500"
                                 )}>
                                     {u.username[0].toUpperCase()}
                                 </div>
@@ -120,7 +120,7 @@ const AdminEscalationSettings = () => {
                             </div>
                             <div className={clsx(
                                 "h-4 w-4 rounded flex items-center justify-center transition-all",
-                                isSelected ? "bg-emerald-600 text-white shadow-sm" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                                isSelected ? "bg-blue-600 text-white shadow-sm" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
                             )}>
                                 {isSelected && <Check size={10} strokeWidth={4} />}
                             </div>
@@ -221,7 +221,7 @@ const AdminEscalationSettings = () => {
 
             {isModalOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
+                    <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 animate-slide-in">
                         <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{editingSetting ? 'Edit escalation rule' : 'New escalation rule'}</h2>
@@ -233,14 +233,14 @@ const AdminEscalationSettings = () => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <div className="space-y-4">
                                     <label className="field-label flex items-center gap-2">
-                                        <Users size={14} className="text-emerald-600" /> Recipients (To)
+                                        <Users size={14} className="text-blue-600" /> Recipients (To)
                                     </label>
                                     {renderUserChecklist('recipients', Users)}
                                 </div>
 
                                 <div className="space-y-4">
                                     <label className="field-label flex items-center gap-2">
-                                        <UserCog size={14} className="text-emerald-600" /> CC Recipients
+                                        <UserCog size={14} className="text-blue-600" /> CC Recipients
                                     </label>
                                     {renderUserChecklist('cc_recipients', UserCog)}
                                 </div>
@@ -260,13 +260,13 @@ const AdminEscalationSettings = () => {
                                                     onClick={() => toggleItem('projects', p.id)}
                                                     className={clsx(
                                                         "flex items-center justify-between gap-2 p-2 rounded-lg transition-all cursor-pointer",
-                                                        isSelected ? "bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-500/30 shadow-sm" : "hover:bg-white/50 dark:hover:bg-slate-800/50 border border-transparent"
+                                                        isSelected ? "bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 shadow-sm" : "hover:bg-white/50 dark:hover:bg-slate-800/50 border border-transparent"
                                                     )}
                                                 >
                                                     <span className="text-[12px] font-bold text-slate-900 dark:text-white truncate">{p.code}</span>
                                                     <div className={clsx(
                                                         "h-4 w-4 shrink-0 rounded flex items-center justify-center transition-all",
-                                                        isSelected ? "bg-emerald-600 text-white shadow-sm" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                                                        isSelected ? "bg-blue-600 text-white shadow-sm" : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
                                                     )}>
                                                         {isSelected && <Check size={10} strokeWidth={4} />}
                                                     </div>
@@ -294,9 +294,9 @@ const AdminEscalationSettings = () => {
                                 </div>
                             </div>
 
-                            <div className="flex gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary flex-1 py-2.5 text-sm font-bold">Cancel</button>
-                                <button type="submit" className="btn-primary flex-1 py-2.5 text-sm font-bold shadow-emerald-600/20">Save</button>
+                            <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">Cancel</button>
+                                <button type="submit" className="btn-primary">Save</button>
                             </div>
                         </form>
                     </div>

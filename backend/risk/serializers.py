@@ -2,7 +2,7 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project,
-    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog, NotificationSetting, NotificationTrigger,
+    RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog,
     ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
 )
 
@@ -437,20 +437,6 @@ class RiskSnapshotSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RiskSnapshot
-        fields = '__all__'
-
-class NotificationTriggerSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = NotificationTrigger
-        fields = '__all__'
-
-class NotificationSettingSerializer(serializers.ModelSerializer):
-    project_details = ProjectSerializer(source='project', read_only=True)
-    trigger_details = NotificationTriggerSerializer(source='triggers', many=True, read_only=True)
-    recipient_details = UserSerializer(source='recipients', many=True, read_only=True)
-
-    class Meta:
-        model = NotificationSetting
         fields = '__all__'
 
 class EscalationSettingSerializer(serializers.ModelSerializer):

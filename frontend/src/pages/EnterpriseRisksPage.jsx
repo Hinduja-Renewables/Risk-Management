@@ -477,7 +477,7 @@ const EnterpriseRisksPage = () => {
     <div className="w-full flex-1 flex flex-col gap-4 animate-fade-in min-h-0">
       {/* Page Title & Actions */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <PageTitleBar title="Enterprise Risk Register" />
+        <PageTitleBar title="Enterprise Risk Register" sticky />
         
         {canEdit('enterprise_risk') && (
           <div className="flex items-center gap-3 shrink-0 w-full sm:w-auto">
@@ -490,7 +490,7 @@ const EnterpriseRisksPage = () => {
             
             <button 
               onClick={handleOpenAddModal}
-              className="btn-primary h-10 flex-1 sm:flex-initial flex items-center justify-center gap-2 text-white font-bold bg-emerald-600 hover:bg-emerald-700"
+              className="btn-primary h-10 flex-1 sm:flex-initial flex items-center justify-center gap-2 text-white font-bold"
             >
               <Plus size={16} /> Add Risk Entry
             </button>
@@ -880,7 +880,7 @@ const EnterpriseRisksPage = () => {
             </button>
             <button
               type="submit"
-              className="btn-primary h-10 px-6 font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="btn-primary h-10 px-6 font-bold text-white"
             >
               {editingRisk ? "Save Changes" : "Create Entry"}
             </button>
@@ -904,7 +904,6 @@ const EnterpriseRisksPage = () => {
             isOpen={isAddEditModalOpen}
             onClose={() => setIsAddEditModalOpen(false)}
             title={editingRisk ? `Edit Enterprise Risk: ${formData.risk_code}` : "Add New Enterprise Risk"}
-            widthClass="max-w-4xl"
           >
             {formEl}
           </Modal>
@@ -920,7 +919,34 @@ const EnterpriseRisksPage = () => {
           setImportStatus(null);
         }} 
         title="Import Enterprise Risk Register Excel"
-        widthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setIsImportModalOpen(false);
+                setImportFile(null);
+                setImportStatus(null);
+              }}
+              className="btn-secondary h-9 px-4 text-xs font-bold"
+              disabled={importLoading}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleImportExcelSubmit}
+              className="btn-primary h-9 px-4 text-xs font-bold disabled:opacity-50"
+              disabled={!importFile || importLoading}
+            >
+              {importLoading ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Importing...
+                </>
+              ) : "Start Import"}
+            </button>
+          </>
+        }
       >
         <div className="space-y-4 py-2">
           <p className="text-xs text-slate-500 leading-relaxed">
@@ -977,33 +1003,6 @@ const EnterpriseRisksPage = () => {
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <button 
-              type="button" 
-              onClick={() => {
-                setIsImportModalOpen(false);
-                setImportFile(null);
-                setImportStatus(null);
-              }}
-              className="btn-secondary h-9 px-4 text-xs font-bold"
-              disabled={importLoading}
-            >
-              Cancel
-            </button>
-            <button 
-              type="button" 
-              onClick={handleImportExcelSubmit}
-              className="btn-primary h-9 px-4 text-xs font-bold bg-emerald-600 text-white disabled:opacity-50"
-              disabled={!importFile || importLoading}
-            >
-              {importLoading ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" /> Importing...
-                </>
-              ) : "Start Import"}
-            </button>
-          </div>
         </div>
       </Modal>
 
@@ -1012,7 +1011,18 @@ const EnterpriseRisksPage = () => {
         isOpen={!!viewingRisk}
         onClose={() => setViewingRisk(null)}
         title={viewingRisk?.risk_title}
-        widthClass="max-w-2xl"
+        footer={viewingRisk && (
+          <>
+            {canEdit('enterprise_risk') && (
+              <button type="button" onClick={() => openEditForRisk(viewingRisk)} className="btn-primary">
+                <Edit size={16} /> Edit
+              </button>
+            )}
+            <button type="button" onClick={() => setViewingRisk(null)} className="btn-secondary">
+              Close
+            </button>
+          </>
+        )}
       >
         {viewingRisk && (
           <div className="space-y-6">
@@ -1057,16 +1067,6 @@ const EnterpriseRisksPage = () => {
                 <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Remarks</span>
                 <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.remarks || '-'}</p>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 pt-5">
-              {canEdit('enterprise_risk') && (
-                <button type="button" onClick={() => openEditForRisk(viewingRisk)} className="btn-primary">
-                  <Edit size={16} /> Edit
-                </button>
-              )}
-              <button type="button" onClick={() => setViewingRisk(null)} className="btn-secondary">
-                Close
-              </button>
             </div>
           </div>
         )}

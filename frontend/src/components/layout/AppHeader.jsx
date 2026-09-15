@@ -212,16 +212,19 @@ const AppHeader = () => {
   return (
     <header className="sticky top-0 z-20 h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
       <div className="flex h-full w-full items-center justify-between gap-4 px-5">
-        <div className="flex h-full min-w-0 items-center gap-3">
-          <Link to="/" className="flex items-center shrink-0">
+        <div className="flex h-full min-w-0 items-center">
+          {/* Fixed width matches the sidebar's expanded width (w-52) minus this
+              header's own left padding (px-5), so the separator below lines up
+              exactly with the sidebar's right edge. */}
+          <Link to="/" className="flex items-center shrink-0 lg:w-[188px]">
             <img
               src={darkMode ? CompanyLogoDark : CompanyLogoLight}
               alt="HR"
               className="h-8 object-contain shrink-0 mr-2"
             />
           </Link>
-          <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-800 lg:block mx-3" />
-          <div className="flex min-w-0 flex-col justify-center">
+          <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-800 lg:block" />
+          <div className="flex min-w-0 flex-col justify-center ml-3">
             <span className="hidden lg:block truncate text-[16px] font-bold tracking-tight text-slate-900 dark:text-white">
               Portfolio Risk Register
             </span>
@@ -330,10 +333,7 @@ const AppHeader = () => {
                                   {new Date(group.latest).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                               </div>
-                              <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400 break-words">
-                                {isOverdue ? overdueSummary(group.items) : latest.message}
-                              </p>
-                              <div className="flex items-center gap-2 mt-2">
+                              <div className="flex items-center gap-2 mt-1">
                                 <span className="text-[9px] font-black text-slate-300 dark:text-slate-600">
                                   {new Date(group.latest).toLocaleDateString()}
                                 </span>

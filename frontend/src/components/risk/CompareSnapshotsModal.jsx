@@ -94,7 +94,7 @@ const CompareSnapshotsModal = ({ isOpen, onClose, projects }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Compare Snapshots" widthClass="max-w-6xl">
+    <Modal isOpen={isOpen} onClose={onClose} title="Compare Snapshots">
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:flex-wrap">
           <div>
@@ -122,7 +122,7 @@ const CompareSnapshotsModal = ({ isOpen, onClose, projects }) => {
             type="button"
             disabled={!canCompare || loading}
             onClick={handleCompare}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2.5 text-[12px] font-bold text-white shadow-sm"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2.5 text-[12px] font-bold text-white shadow-sm"
           >
             {loading ? 'Comparing...' : 'Compare'}
           </button>

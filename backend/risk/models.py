@@ -323,35 +323,6 @@ class AuditLog(models.Model):
     def __str__(self):
         return f"{self.user} - {self.action} - {self.timestamp}"
 
-class NotificationTrigger(models.Model):
-    SCOPE_CHOICES = [
-        ('GLOBAL', 'Global System'),
-        ('PROJECT', 'Project-specific'),
-    ]
-    name = models.CharField(max_length=255)
-    code = models.CharField(max_length=100, unique=True)
-    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES, default='GLOBAL')
-    description = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-
-    def __str__(self):
-        return f"{self.name} ({self.code})"
-
-class NotificationSetting(models.Model):
-    triggers = models.ManyToManyField(NotificationTrigger, related_name='settings')
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='notification_settings')
-    recipients = models.ManyToManyField(User, related_name='notification_settings')
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        project_str = f" (Project {self.project.code})" if self.project else " (Global)"
-        # Show first recipient name and count if multiple
-        recipient_list = self.recipients.all()
-        first_recipient = recipient_list[0].username if recipient_list else "No Recipients"
-        count_str = f" (+{len(recipient_list)-1})" if len(recipient_list) > 1 else ""
-        return f"{first_recipient}{count_str}{project_str}"
-
 class EscalationSetting(models.Model):
     # Empty (no projects attached) means Global -- applies to every project.
     projects = models.ManyToManyField(Project, blank=True, related_name='escalation_settings')

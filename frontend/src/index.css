@@ -5,9 +5,9 @@
 @tailwind utilities;
 
 :root {
-  /* Emerald Green Enterprise Palette */
-  --primary: #10b981;
-  --primary-hover: #059669;
+  /* Blue Enterprise Palette (matches sidebar active state) */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --secondary: #64748b;
   --success: #10b981;
   --warning: #f59e0b;
@@ -153,7 +153,7 @@
 
 @layer components {
   .btn-primary {
-    @apply h-10 px-5 bg-[var(--primary)] text-white font-semibold rounded-lg shadow-md shadow-emerald-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 disabled:opacity-50 text-sm;
+    @apply h-10 px-5 bg-[var(--primary)] text-white font-semibold rounded-lg shadow-md shadow-blue-500/10 hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 disabled:opacity-50 text-sm;
   }
 
   .btn-secondary {

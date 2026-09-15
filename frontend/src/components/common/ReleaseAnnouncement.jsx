@@ -39,7 +39,7 @@ const ReleaseAnnouncement = () => {
   };
 
   return (
-    <Modal isOpen={show} onClose={dismiss} title="What's new" widthClass="max-w-md">
+    <Modal isOpen={show} onClose={dismiss} title="What's new">
       {step === 0 ? (
         <>
           <p className="text-sm">{RELEASE_NOTE}</p>

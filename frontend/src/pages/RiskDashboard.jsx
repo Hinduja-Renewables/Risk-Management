@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { loadXlsx } from '../utils/lazyXlsx';
 import PageTitleBar from '../components/common/PageTitleBar';
-import SectionCard from '../components/common/SectionCard';
+import GraphCard from '../components/common/GraphCard';
 import Skeleton from '../components/common/Skeleton';
 import DataTable from '../components/common/DataTable';
 import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download, Clock, Award } from 'lucide-react';
@@ -1581,12 +1581,10 @@ const RiskDashboard = () => {
     const totalRiskValue = data.total_risks_count || 0;
 
     return (
-        <div className={clsx(
-            "space-y-6 flex flex-col h-full pb-8 transition-all duration-500 ease-in-out",
-            isFetching ? "opacity-60 scale-[0.985] filter blur-[0.4px]" : "opacity-100 scale-100"
-        )}>
+        <div className="flex flex-col h-full">
             <PageTitleBar
                 title="Dashboard"
+                sticky
                 forceRow
                 rightNode={
                     <div className={clsx(
@@ -1611,6 +1609,15 @@ const RiskDashboard = () => {
                     </div>
                 }
             />
+
+            {/* isFetching dims/blurs this wrapper (not the sticky header above) -- a
+                persistent transform/opacity<1 here would trap the header's z-index
+                inside a new stacking context, letting the sidebar's hover overlay
+                paint over it. */}
+            <div className={clsx(
+                "space-y-6 flex flex-col pb-8 transition-all duration-500 ease-in-out",
+                isFetching ? "opacity-60 scale-[0.985] filter blur-[0.4px]" : "opacity-100"
+            )}>
 
             {data.reporting_summary && (data.reporting_summary.highest_category || data.reporting_summary.highest_department || data.reporting_summary.total_financial_exposure_cr > 0) && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
@@ -1698,7 +1705,7 @@ const RiskDashboard = () => {
 
             {/* Likelihood vs Impact Heatmap & System-Wide Risk Profile */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden min-h-[500px]"
                     title={
                         <div className="py-1">
@@ -1712,9 +1719,9 @@ const RiskDashboard = () => {
                     }
                 >
                     <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
-                </SectionCard>
+                </GraphCard>
 
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
                     title={
                         <div className="py-1">
@@ -1742,12 +1749,12 @@ const RiskDashboard = () => {
                     }
                 >
                     <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
-                </SectionCard>
+                </GraphCard>
             </div>
 
             {/* Portfolio Health & Distribution */}
             <div className="grid grid-cols-1 gap-8">
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
                     title={
                         <div className="py-1">
@@ -1793,13 +1800,12 @@ const RiskDashboard = () => {
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={portfolioView} onChange={setPortfolioView} showTrend={true} mobile />
                     </div>
-                </SectionCard>
+                </GraphCard>
             </div>
 
             {/* Category Intensity & Department Historical — stacked vertically */}
             <div className="grid grid-cols-1 gap-8">
-                <SectionCard
-                    centerTitle
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[550px]"
                     title={
                         <div className="py-1">
@@ -1835,16 +1841,15 @@ const RiskDashboard = () => {
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} mobile />
                     </div>
-                </SectionCard>
+                </GraphCard>
 
                 {/* Category exposure by project stage, e.g. "3 of 10 Under Construction
                     projects have a High+ risk in this category" */}
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-blue min-h-[500px]"
                     title={
                         <div className="py-1">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Category Exposure by Stage</h3>
-                            <p className="text-xs text-slate-400 font-medium mt-0.5">Projects with a High or Critical risk in each category, out of all projects at that stage</p>
                         </div>
                     }
                     rightNode={
@@ -1878,10 +1883,10 @@ const RiskDashboard = () => {
                     }
                 >
                     <CategoryStageExposureTable data={data.category_stage_exposure} stage={exposureStage} />
-                </SectionCard>
+                </GraphCard>
 
                 {/* Department Level Risks Curve */}
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-indigo min-h-[550px]"
                     title={
                         <div className="py-1">
@@ -1929,12 +1934,12 @@ const RiskDashboard = () => {
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={deptView} onChange={setDeptView} showTrend={true} mobile />
                     </div>
-                </SectionCard>
+                </GraphCard>
             </div>
 
             {/* Risk Watchlist: aging, biggest movers, all-time highs */}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
                     title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Aging Risks</h3></div>}
                     rightNode={
@@ -1975,9 +1980,9 @@ const RiskDashboard = () => {
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={agingView} onChange={setAgingView} mobile />
                     </div>
-                </SectionCard>
+                </GraphCard>
 
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-rose min-h-[500px]"
                     title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Score Delta</h3></div>}
                     rightNode={
@@ -2023,9 +2028,9 @@ const RiskDashboard = () => {
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={deltaView} onChange={setDeltaView} mobile />
                     </div>
-                </SectionCard>
+                </GraphCard>
 
-                <SectionCard
+                <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-emerald min-h-[500px]"
                     title={<div className="py-1"><h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Highest Scores To Date</h3></div>}
                     rightNode={
@@ -2066,13 +2071,13 @@ const RiskDashboard = () => {
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={highestEverView} onChange={setHighestEverView} mobile />
                     </div>
-                </SectionCard>
+                </GraphCard>
             </div>
 
             {/* Rating Category Popup Modal */}
             {activeModalRating && createPortal(
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
                         <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -2121,7 +2126,7 @@ const RiskDashboard = () => {
             )}
             {activeModalDept && createPortal(
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
                         <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -2168,6 +2173,7 @@ const RiskDashboard = () => {
                 </div>,
                 document.body
             )}
+            </div>
         </div>
     );
 };

@@ -1523,7 +1523,7 @@ const ProjectRiskSheet = () => {
                                 type="button"
                                 onClick={submitBulkApproval}
                                 disabled={bulkApproving}
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-emerald-700 transition shadow-sm disabled:opacity-60"
+                                className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-blue-700 transition shadow-sm disabled:opacity-60"
                             >
                                 <Check size={14} /> {bulkApproving ? 'Approving...' : `Approve Selected (${selectedApprovalIds.length})`}
                             </button>
@@ -1632,7 +1632,7 @@ const ProjectRiskSheet = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => handleApproval(approval.id, 'approve')}
-                                                        className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-emerald-700 transition shadow-sm"
+                                                        className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-2 text-[12px] font-bold text-white hover:bg-blue-700 transition shadow-sm"
                                                     >
                                                         <Check size={14} /> Approve
                                                     </button>
@@ -2038,31 +2038,38 @@ const ProjectRiskSheet = () => {
 
             {/* Desktop only: view opens as a modal over the matrix instead of the mobile subpage. */}
             {isDesktop && detailRisk && (
-                <Modal isOpen={true} onClose={() => setDetailRisk(null)} title={detailRisk.sub_risk || 'Risk Entry'} widthClass="max-w-2xl" hideCloseButton>
+                <Modal
+                    isOpen={true}
+                    onClose={() => setDetailRisk(null)}
+                    title={detailRisk.sub_risk || 'Risk Entry'}
+                    hideCloseButton
+                    footer={
+                        <>
+                            {canEditApprovals() && (
+                                <button
+                                    type="button"
+                                    onClick={() => { const riskId = detailRisk.risk.id; setDetailRisk(null); handleEscalateRisk(riskId); }}
+                                    className="h-10 px-5 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-all duration-200 active:scale-95"
+                                >
+                                    <AlertTriangle size={16} /> Escalate
+                                </button>
+                            )}
+                            {canEditRow(detailRisk.risk) && (
+                                <button
+                                    type="button"
+                                    onClick={() => openEditForRisk(detailRisk.risk)}
+                                    className="btn-primary"
+                                >
+                                    <Edit2 size={16} /> Edit
+                                </button>
+                            )}
+                            <button type="button" onClick={() => setDetailRisk(null)} className="btn-secondary">
+                                Close
+                            </button>
+                        </>
+                    }
+                >
                     {renderRiskDetailBody(detailRisk)}
-                    <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 pt-5">
-                        {canEditApprovals() && (
-                            <button
-                                type="button"
-                                onClick={() => { const riskId = detailRisk.risk.id; setDetailRisk(null); handleEscalateRisk(riskId); }}
-                                className="h-10 px-5 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-all duration-200 active:scale-95"
-                            >
-                                <AlertTriangle size={16} /> Escalate
-                            </button>
-                        )}
-                        {canEditRow(detailRisk.risk) && (
-                            <button
-                                type="button"
-                                onClick={() => openEditForRisk(detailRisk.risk)}
-                                className="btn-primary"
-                            >
-                                <Edit2 size={16} /> Edit
-                            </button>
-                        )}
-                        <button type="button" onClick={() => setDetailRisk(null)} className="btn-secondary">
-                            Close
-                        </button>
-                    </div>
                 </Modal>
             )}
 
@@ -2572,10 +2579,10 @@ const ProjectRiskSheet = () => {
                                     in-flow at the bottom of the height-bounded form otherwise (the
                                     edit subpage and the Add modal both bound the form's height). */}
                                 <div className={clsx(
-                                    "flex gap-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900",
+                                    "flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900",
                                     editingRisk && !isEditRoute
-                                        ? "sticky bottom-[-13px] pt-4 pb-3 -mx-4 px-6 z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"
-                                        : "p-6 bg-slate-50/30 dark:bg-slate-800/20 shrink-0"
+                                        ? "sticky bottom-[-13px] py-4 -mx-4 px-6 z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"
+                                        : "px-6 py-4 bg-slate-50/30 dark:bg-slate-800/20 shrink-0"
                                 )}>
                                     <button
                                         type="button"
@@ -2588,11 +2595,11 @@ const ProjectRiskSheet = () => {
                                                 setIsAddModalOpen(false);
                                             }
                                         }}
-                                        className="btn-secondary flex-1 py-3"
+                                        className="btn-secondary"
                                     >
                                         Cancel
                                     </button>
-                                    <button type="submit" disabled={saving || !isRowEditable} className="btn-primary flex-1 py-3 shadow-blue-600/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <button type="submit" disabled={saving || !isRowEditable} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                                         {saving ? <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : (editingRisk ? <Save size={18} /> : <Plus size={18} />)}
                                         {saving ? 'Processing...' : (editingRisk ? 'Update Entry' : 'Create Entry')}
                                     </button>
@@ -2613,7 +2620,7 @@ const ProjectRiskSheet = () => {
 
                 if (editingRisk) {
                     return (
-                        <Modal isOpen={true} onClose={() => setEditingRisk(null)} title={`Update Risk Entry: ${editingRisk.sub_risk_details?.name || ''}`} widthClass="max-w-2xl" hideCloseButton noPadding>
+                        <Modal isOpen={true} onClose={() => setEditingRisk(null)} title={`Update Risk Entry: ${editingRisk.sub_risk_details?.name || ''}`} hideCloseButton noPadding>
                             {formEl}
                         </Modal>
                     );
@@ -2621,7 +2628,7 @@ const ProjectRiskSheet = () => {
 
                 return (
                     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                        <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
+                        <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in">
                             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50 min-h-[58px]">
                                 <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight my-0">New Risk Entry</h2>
                                 <button
@@ -2641,7 +2648,7 @@ const ProjectRiskSheet = () => {
 
             {escalateModal && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
+                    <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
                         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight my-0">Escalate Risk</h2>
@@ -2725,13 +2732,13 @@ const ProjectRiskSheet = () => {
                                 );
                             })}
                         </div>
-                        <div className="flex gap-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 p-6 shrink-0">
-                            <button type="button" onClick={() => setEscalateModal(null)} className="btn-secondary flex-1 py-3">Cancel</button>
+                        <div className="flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 px-6 py-4 shrink-0">
+                            <button type="button" onClick={() => setEscalateModal(null)} className="btn-secondary">Cancel</button>
                             <button
                                 type="button"
                                 disabled={escalateSending}
                                 onClick={sendEscalation}
-                                className="btn-primary flex-1 py-3 shadow-blue-600/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {escalateSending ? <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <AlertTriangle size={16} />}
                                 {escalateSending ? 'Sending...' : 'Send Escalation Email'}
@@ -2804,8 +2811,8 @@ const ProjectRiskSheet = () => {
             {/* Premium details preview modal for approval requests */}
             {selectedApproval && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-                    <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
-                        <div className="py-5 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                    <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
+                        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                             <div>
                                 <h2 className="text-lg font-normal text-slate-900 dark:text-white">
                                     {selectedApproval.risk_entry_details?.sub_risk_details?.name || selectedApproval.payload?.sub_risk_name || 'Risk Details'}
@@ -3651,46 +3658,46 @@ const ProjectRiskSheet = () => {
                                     </span>
                                 </div>
                                 {isEditingApproval ? (
-                                    <div className="flex gap-4">
-                                        <button 
+                                    <div className="flex justify-end gap-2.5">
+                                        <button
                                             type="button"
                                             onClick={handleCancelApprovalEdit}
-                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-normal shadow-sm"
+                                            className="btn-secondary"
                                         >
                                             <X size={16} /> Cancel
                                         </button>
-                                        <button 
+                                        <button
                                             type="button"
                                             onClick={handleSaveApprovalEdit}
                                             disabled={saving}
-                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white py-3 text-sm font-normal shadow-md disabled:opacity-50"
+                                            className="h-10 px-5 inline-flex items-center justify-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md disabled:opacity-50"
                                         >
                                             <Save size={16} /> {saving ? 'Saving...' : 'Save Changes'}
                                         </button>
                                     </div>
                                 ) : (
-                                    <div className="flex gap-4">
-                                        <button 
-                                            type="button" 
+                                    <div className="flex justify-end gap-2.5">
+                                        <button
+                                            type="button"
                                             onClick={async () => {
                                                 const ok = await handleApproval(selectedApproval.id, 'reject');
                                                 if (ok) setSelectedApproval(null);
-                                            }} 
-                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-white border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 py-3 text-sm font-normal shadow-sm"
+                                            }}
+                                            className="btn-secondary"
                                         >
                                             <X size={16} /> Reject Request
                                         </button>
-                                        
+
                                         {selectedApproval.status === 'PENDING' && (
-                                            <button 
-                                                type="button" 
+                                            <button
+                                                type="button"
                                                 onClick={handleStartApprovalEdit}
-                                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:border-indigo-800/50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 py-3 text-sm font-normal shadow-sm"
+                                                className="h-10 px-5 inline-flex items-center justify-center gap-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:border-indigo-800/50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 font-semibold text-sm shadow-sm"
                                             >
                                                 <Edit2 size={16} /> Edit Proposed
                                             </button>
                                         )}
-                                        
+
                                         <button
                                             type="button"
                                             onClick={async () => {
@@ -3701,7 +3708,7 @@ const ProjectRiskSheet = () => {
                                                 });
                                                 if (ok) setSelectedApproval(null);
                                             }}
-                                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md py-3 text-sm font-normal shadow-md shadow-emerald-250 dark:shadow-none bg-emerald-600 text-white hover:bg-emerald-700"
+                                            className="btn-primary"
                                         >
                                             <Check size={16} /> Approve Request
                                         </button>
@@ -3718,38 +3725,33 @@ const ProjectRiskSheet = () => {
                 isOpen={rejectionModalOpen}
                 onClose={() => setRejectionModalOpen(false)}
                 title="Reason for Rejection"
-                widthClass="max-w-md"
-            >
-                <div className="space-y-4">
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                            Please provide a reason for rejecting this request:
-                        </label>
-                        <textarea
-                            autoFocus
-                            className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-                            placeholder="Type rejection comment here..."
-                            value={rejectionReason}
-                            onChange={(e) => setRejectionReason(e.target.value)}
-                        />
-                    </div>
-                    <div className="flex gap-3">
-                        <button
-                            type="button"
-                            onClick={() => setRejectionModalOpen(false)}
-                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-enterprise-line rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                        >
+                footer={
+                    <>
+                        <button type="button" onClick={() => setRejectionModalOpen(false)} className="btn-secondary">
                             Cancel
                         </button>
                         <button
                             type="button"
                             onClick={submitRejection}
                             disabled={saving || !rejectionReason.trim()}
-                            className="flex-1 px-4 py-2 text-xs font-bold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition disabled:opacity-50"
+                            className="h-10 px-5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition disabled:opacity-50"
                         >
                             {saving ? 'Rejecting...' : 'Confirm Rejection'}
                         </button>
-                    </div>
+                    </>
+                }
+            >
+                <div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                        Please provide a reason for rejecting this request:
+                    </label>
+                    <textarea
+                        autoFocus
+                        className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                        placeholder="Type rejection comment here..."
+                        value={rejectionReason}
+                        onChange={(e) => setRejectionReason(e.target.value)}
+                    />
                 </div>
             </Modal>
 
@@ -3758,38 +3760,28 @@ const ProjectRiskSheet = () => {
                 isOpen={approvalNoteModalOpen}
                 onClose={() => setApprovalNoteModalOpen(false)}
                 title="Approve Request"
-                widthClass="max-w-md"
-            >
-                <div className="space-y-4">
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                            Add a note explaining this approval (optional):
-                        </label>
-                        <textarea
-                            autoFocus
-                            className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-                            placeholder="Type approval comment here (optional)..."
-                            value={approvalNote}
-                            onChange={(e) => setApprovalNote(e.target.value)}
-                        />
-                    </div>
-                    <div className="flex gap-3">
-                        <button
-                            type="button"
-                            onClick={() => setApprovalNoteModalOpen(false)}
-                            className="flex-1 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-enterprise-line rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                        >
+                footer={
+                    <>
+                        <button type="button" onClick={() => setApprovalNoteModalOpen(false)} className="btn-secondary">
                             Cancel
                         </button>
-                        <button
-                            type="button"
-                            onClick={submitApproval}
-                            disabled={saving}
-                            className="flex-1 px-4 py-2 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition disabled:opacity-50"
-                        >
+                        <button type="button" onClick={submitApproval} disabled={saving} className="btn-primary disabled:opacity-50">
                             {saving ? 'Approving...' : 'Confirm Approval'}
                         </button>
-                    </div>
+                    </>
+                }
+            >
+                <div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                        Add a note explaining this approval (optional):
+                    </label>
+                    <textarea
+                        autoFocus
+                        className="w-full min-h-[100px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                        placeholder="Type approval comment here (optional)..."
+                        value={approvalNote}
+                        onChange={(e) => setApprovalNote(e.target.value)}
+                    />
                 </div>
             </Modal>
         </>

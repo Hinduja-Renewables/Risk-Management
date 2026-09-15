@@ -136,8 +136,8 @@ const HistoricalRepositoryPage = () => {
   }, [snapshots]);
 
   return (
-    <div className="space-y-4 animate-slide-in h-full flex flex-col pb-4 min-h-0">
-      <PageTitleBar title="Historical Repository"/>
+    <div className="space-y-4 animate-fade-in h-full flex flex-col pb-4 min-h-0">
+      <PageTitleBar title="Historical Repository" sticky />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 shrink-0">
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <p className="text-[11px] font-bold text-slate-400">Projects</p>
@@ -241,7 +241,11 @@ const HistoricalRepositoryPage = () => {
         isOpen={!!viewingSnapshot}
         onClose={() => setViewingSnapshot(null)}
         title={viewingSnapshot?.sub_risk_details?.name || 'Snapshot'}
-        widthClass="max-w-2xl"
+        footer={
+          <button type="button" onClick={() => setViewingSnapshot(null)} className="btn-secondary">
+            Close
+          </button>
+        }
       >
         {viewingSnapshot && (
           <div className="space-y-6">
@@ -260,11 +264,6 @@ const HistoricalRepositoryPage = () => {
                 <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation action</span>
                 <p className="text-[12px] text-slate-500 dark:text-slate-400">{viewingSnapshot.mitigation_action || '-'}</p>
               </div>
-            </div>
-            <div className="flex justify-end border-t border-enterprise-line dark:border-slate-800 pt-5">
-              <button type="button" onClick={() => setViewingSnapshot(null)} className="btn-secondary">
-                Close
-              </button>
             </div>
           </div>
         )}
