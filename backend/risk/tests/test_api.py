@@ -406,7 +406,9 @@ class MitigationTimelineReasonTest(APITestCase):
 
     def test_unrelated_field_change_does_not_require_reason(self):
         self.client.force_authenticate(user=self.admin)
-        response = self.client.patch(f'/api/risks/{self.risk.id}/', {'description': 'Updated text'})
+        # description is Master-Data-only; justification is the stand-in for "some
+        # field that has nothing to do with the mitigation timeline".
+        response = self.client.patch(f'/api/risks/{self.risk.id}/', {'justification': 'Updated text'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_department_user_change_request_requires_reason(self):
