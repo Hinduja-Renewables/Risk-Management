@@ -177,8 +177,10 @@ class UserManagementNotificationTest(TestCase):
         superuser = User.objects.create_superuser(username="super_user", email="super@example.com", password="Password123")
         self.client.force_authenticate(user=superuser)
         
+        # description is Master-Data-only, so edit a score field instead -- this
+        # test is about the notification firing, not about which field changed.
         response = self.client.patch(f'/api/risks/{risk.id}/', {
-            'description': 'Updated beta risk description'
+            'likelihood': 4
         })
         
         self.assertEqual(response.status_code, 200)

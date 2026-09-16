@@ -1210,6 +1210,13 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 data = data.copy()
                 for field in locked:
                     data.pop(field, None)
+                # Stripping everything would otherwise sail on and file a change
+                # request with an empty payload -- a blank row in the approval
+                # queue that an approver can't act on meaningfully.
+                if not any(k for k in data if k != 'mitigation_timeline_reason'):
+                    raise drf_serializers.ValidationError({
+                        'description': 'Category, sub-risk and description can only be changed from Master Data.'
+                    })
                 request._full_data = data
         return super().update(request, *args, **kwargs)
 

@@ -121,7 +121,9 @@ class AuditLogExportTest(APITestCase):
         risk.save()
 
         self.client.force_authenticate(user=dept_user)
-        response = self.client.patch(f'/api/risks/{risk.id}/', {'description': 'New desc'})
+        # description is Master-Data-only, so use a score field to exercise the
+        # old -> new diff rendering this test is actually about.
+        response = self.client.patch(f'/api/risks/{risk.id}/', {'likelihood': 3})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         self.client.force_authenticate(user=self.admin)
@@ -130,7 +132,7 @@ class AuditLogExportTest(APITestCase):
         self.assertEqual(len(request_rows), 1)
         target_risk, proposed_changes = request_rows[0][5], request_rows[0][6]
         self.assertEqual(target_risk, "[P1] S1")
-        self.assertIn("Description: Old desc ➔ New desc", proposed_changes)
+        self.assertIn("Likelihood: 2 ➔ 3", proposed_changes)
 
     def test_delete_has_no_target_risk_but_details_preserved(self):
         risk = RiskEntry.objects.create(
