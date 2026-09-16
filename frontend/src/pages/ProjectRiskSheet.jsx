@@ -826,7 +826,7 @@ const ProjectRiskSheet = () => {
                 title: isDeptLevel ? 'Submitted' : 'Success',
                 message: isDeptLevel
                     ? 'Risk entry sent for admin approval.'
-                    : 'Risk entry added.'
+                    : 'Risk entry added to every project.'
             });
             setIsAddModalOpen(false);
             fetchData(true);
@@ -3676,7 +3676,7 @@ const ProjectRiskSheet = () => {
                                     <ShieldCheck size={14} className="mt-0.5 shrink-0" />
                                     <span>
                                         {selectedApproval.request_type === 'CREATE'
-                                            ? 'Approving will add this risk to this project only.'
+                                            ? 'Approving will add this risk to every project.'
                                             : 'Approving will apply this change to this project only.'}
                                     </span>
                                 </div>

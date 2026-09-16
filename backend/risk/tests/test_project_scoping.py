@@ -49,7 +49,9 @@ class RiskProjectScopingTest(APITestCase):
         self.r2.refresh_from_db()
         self.assertEqual(self.r2.description, "changed")
 
-    def test_create_stays_on_its_project(self):
+    def test_create_always_reaches_every_project(self):
+        # A new risk is portfolio-wide even when added from a single project's
+        # risk sheet (no apply_to_all_projects flag). Only later edits stay local.
         other = SubRisk.objects.create(category=self.category, name="S2")
         resp = self.client.post(
             "/api/risks/",
@@ -58,7 +60,10 @@ class RiskProjectScopingTest(APITestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 201, resp.data)
-        self.assertEqual(RiskEntry.objects.filter(sub_risk=other).count(), 1)
+        self.assertEqual(
+            set(RiskEntry.objects.filter(sub_risk=other).values_list("project_id", flat=True)),
+            {self.p1.id, self.p2.id},
+        )
 
     def test_delete_stays_on_its_project(self):
         resp = self.client.delete(f"/api/risks/{self.r1.id}/")
