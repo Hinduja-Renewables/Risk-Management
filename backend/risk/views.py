@@ -1213,13 +1213,6 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
                 request._full_data = data
         return super().update(request, *args, **kwargs)
 
-    def _sync_superuser_risk_across_projects(self, source_risk, *, previous_sub_risk_id=None, delete=False):
-        return sync_risk_across_projects(
-            source_risk,
-            previous_sub_risk_id=previous_sub_risk_id,
-            delete=delete,
-        )
-
     def get_serializer_class(self):
         """Use restricted serializer for department-level users on write operations."""
         access = get_effective_risk_access_level(self.request.user)
@@ -1429,18 +1422,18 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
             _maybe_ack_owner(risk, self.request.user)
-            if self.request.user.is_superuser and wants_all_projects(self.request):
-                sync_result = self._sync_superuser_risk_across_projects(risk)
-                create_audit_log(
-                    self.request.user,
-                    "CREATE",
-                    "Risk",
-                    f"Created risk in all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
-                    self.request,
-                    risk_entry=risk,
-                )
-            else:
-                create_audit_log(self.request.user, "CREATE", "Risk", f"Added risk to project {risk.project.code}: {risk.sub_risk.name}", self.request, risk_entry=risk)
+            # A new risk is portfolio-wide by definition: it lands on every project
+            # regardless of which sheet it was added from or who added it. Only
+            # later *changes* to it stay scoped to the project they were made on.
+            sync_result = sync_risk_across_projects(risk)
+            create_audit_log(
+                self.request.user,
+                "CREATE",
+                "Risk",
+                f"Created risk in all projects from {risk.project.code}: {risk.sub_risk.name} (updated {sync_result['updated']} and created {sync_result['created']} mirror entries)",
+                self.request,
+                risk_entry=risk,
+            )
             try:
                 notify_risk_creation(risk)
             except Exception as e:
@@ -1604,7 +1597,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             risk = serializer.save(updated_by=self.request.user)
             _maybe_ack_owner(risk, self.request.user)
             if self.request.user.is_superuser and wants_all_projects(self.request):
-                sync_result = self._sync_superuser_risk_across_projects(
+                sync_result = sync_risk_across_projects(
                     risk,
                     previous_sub_risk_id=previous_sub_risk_id
                 )
@@ -1665,7 +1658,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         details = f"Deleted risk for project {instance.project.code}: {instance.sub_risk.name}"
         if self.request.user.is_superuser and wants_all_projects(self.request):
             with transaction.atomic():
-                sync_result = self._sync_superuser_risk_across_projects(instance, previous_sub_risk_id=instance.sub_risk_id, delete=True)
+                sync_result = sync_risk_across_projects(instance, previous_sub_risk_id=instance.sub_risk_id, delete=True)
                 create_audit_log(
                     self.request.user,
                     "DELETE",
@@ -1801,12 +1794,6 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         if change.status != 'PENDING':
             return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        has_system_approvals = False
-        try:
-            has_system_approvals = bool(request.user.profile.role and request.user.profile.role.module_permissions.get('system_approvals'))
-        except Exception:
-            has_system_approvals = False
-
         if change.request_type == 'CREATE' and not is_admin_or_approver(request.user):
             return Response(
                 {'error': 'New risk proposals require project or system approval.'},
@@ -1909,7 +1896,9 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
 
             sync_result = None
 
-            if (request.user.is_superuser or has_system_approvals) and wants_all_projects(request):
+            # Approving a new-risk proposal creates it everywhere, same as adding one
+            # directly. Approving an update only touches its own project.
+            if change.request_type == 'CREATE':
                 sync_result = sync_risk_across_projects(
                     risk,
                     previous_sub_risk_id=previous_sub_risk_id
