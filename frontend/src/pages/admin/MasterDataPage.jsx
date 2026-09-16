@@ -73,7 +73,7 @@ const MasterDataPage = () => {
     const handleDelete = async (id) => {
         if (!window.confirm("Are you sure you want to delete this risk from ALL projects?")) return;
         try {
-            await axios.delete(`/api/risks/${id}/`);
+            await axios.delete(`/api/risks/${id}/?apply_to_all_projects=true`);
             pushToast({ type: 'success', title: 'Success', message: "Risk deleted successfully from all projects" });
             fetchData();
         } catch (err) {
@@ -86,7 +86,7 @@ const MasterDataPage = () => {
             if (editingRisk) {
                 // UPDATE
                 // We patch the existing risk, which triggers sync_superuser_risk_across_projects
-                await axios.patch(`/api/risks/${editingRisk.id}/`, data);
+                await axios.patch(`/api/risks/${editingRisk.id}/`, { ...data, apply_to_all_projects: true });
                 pushToast({ type: 'success', title: 'Success', message: "Risk updated across all projects" });
             } else {
                 // CREATE
@@ -97,6 +97,7 @@ const MasterDataPage = () => {
                 }
                 const payload = {
                     ...data,
+                    apply_to_all_projects: true,
                     project: projects[0].id,
                     likelihood: 1, // Default required fields
                     impact: 1,

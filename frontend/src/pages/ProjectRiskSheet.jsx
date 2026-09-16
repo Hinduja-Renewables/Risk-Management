@@ -826,9 +826,7 @@ const ProjectRiskSheet = () => {
                 title: isDeptLevel ? 'Submitted' : 'Success',
                 message: isDeptLevel
                     ? 'Risk entry sent for admin approval.'
-                    : user?.user?.is_superuser
-                        ? 'Risk entry synced across all projects.'
-                        : 'Risk entry added.'
+                    : 'Risk entry added.'
             });
             setIsAddModalOpen(false);
             fetchData(true);
@@ -863,9 +861,7 @@ const ProjectRiskSheet = () => {
                 title: isDeptLevel ? 'Submitted' : 'Success',
                 message: isDeptLevel
                     ? 'Change sent for admin approval.'
-                    : user?.user?.is_superuser
-                        ? 'Risk updated across all projects.'
-                        : 'Risk updated successfully.'
+                    : 'Risk updated successfully.'
             });
             setEditingRisk(null);
             fetchData(true);
@@ -3651,10 +3647,8 @@ const ProjectRiskSheet = () => {
                                     <ShieldCheck size={14} className="mt-0.5 shrink-0" />
                                     <span>
                                         {selectedApproval.request_type === 'CREATE'
-                                            ? (canSystemApprove() || user?.user?.is_superuser
-                                                ? 'System approval required. New risk proposals will be reflected across all projects.'
-                                                : 'Project approval required. Approving will add this risk to this project only; it will not be reflected across other projects.')
-                                            : 'System approval active. Approving this request will update all projects.'}
+                                            ? 'Approving will add this risk to this project only.'
+                                            : 'Approving will apply this change to this project only.'}
                                     </span>
                                 </div>
                                 {isEditingApproval ? (

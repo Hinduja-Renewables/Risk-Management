@@ -319,6 +319,22 @@ def sync_risk_across_projects(source_risk, *, previous_sub_risk_id=None, delete=
     return {'deleted': 0, 'updated': updated_count, 'created': created_count}
 
 
+def wants_all_projects(request):
+    """
+    Whether this write should fan out to every project.
+
+    Propagation is opt-in per request, not implied by being a superuser. The
+    Master Data page (the central risk repository) sets the flag; the per-project
+    risk sheet and the approval queue don't -- an admin editing one project's
+    risk must not silently rewrite that risk on all the others.
+    """
+    raw = getattr(request, 'data', None) or {}
+    val = raw.get('apply_to_all_projects') if hasattr(raw, 'get') else None
+    if val is None:
+        val = request.query_params.get('apply_to_all_projects')
+    return str(val).lower() in ('true', '1')
+
+
 class LoginSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         from django.contrib.auth import authenticate
@@ -1395,7 +1411,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
             _maybe_ack_owner(risk, self.request.user)
-            if self.request.user.is_superuser:
+            if self.request.user.is_superuser and wants_all_projects(self.request):
                 sync_result = self._sync_superuser_risk_across_projects(risk)
                 create_audit_log(
                     self.request.user,
@@ -1569,7 +1585,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             risk = serializer.save(updated_by=self.request.user)
             _maybe_ack_owner(risk, self.request.user)
-            if self.request.user.is_superuser:
+            if self.request.user.is_superuser and wants_all_projects(self.request):
                 sync_result = self._sync_superuser_risk_across_projects(
                     risk,
                     previous_sub_risk_id=previous_sub_risk_id
@@ -1629,7 +1645,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     
     def perform_destroy(self, instance):
         details = f"Deleted risk for project {instance.project.code}: {instance.sub_risk.name}"
-        if self.request.user.is_superuser:
+        if self.request.user.is_superuser and wants_all_projects(self.request):
             with transaction.atomic():
                 sync_result = self._sync_superuser_risk_across_projects(instance, previous_sub_risk_id=instance.sub_risk_id, delete=True)
                 create_audit_log(
@@ -1875,7 +1891,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
 
             sync_result = None
 
-            if request.user.is_superuser or has_system_approvals:
+            if (request.user.is_superuser or has_system_approvals) and wants_all_projects(request):
                 sync_result = sync_risk_across_projects(
                     risk,
                     previous_sub_risk_id=previous_sub_risk_id
@@ -1908,7 +1924,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                 except Exception as e:
                     logger.error(f"Failed to send risk edit notification: {e}")
 
-            if request.user.is_superuser or has_system_approvals:
+            if sync_result:
                 create_audit_log(
                     request.user,
                     "APPROVE",
