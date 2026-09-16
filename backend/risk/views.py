@@ -1195,6 +1195,24 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     module_name = 'risks'
     filterset_fields = ['project', 'sub_risk__category']
 
+    # Category, sub-risk and description are taxonomy: the risk sheet renders them
+    # read-only when editing and tells the user they can only be changed from
+    # Master Data. Enforce that here instead of trusting the form to honour it --
+    # the sheet used to post the whole form back, so an untouched description rode
+    # along with every score edit and turned it into a full-row change request.
+    LOCKED_ON_UPDATE = ('description', 'category_id', 'sub_risk_name', 'sub_risk')
+
+    def update(self, request, *args, **kwargs):
+        if not wants_all_projects(request):
+            data = request.data
+            locked = [f for f in self.LOCKED_ON_UPDATE if f in data]
+            if locked:
+                data = data.copy()
+                for field in locked:
+                    data.pop(field, None)
+                request._full_data = data
+        return super().update(request, *args, **kwargs)
+
     def _sync_superuser_risk_across_projects(self, source_risk, *, previous_sub_risk_id=None, delete=False):
         return sync_risk_across_projects(
             source_risk,

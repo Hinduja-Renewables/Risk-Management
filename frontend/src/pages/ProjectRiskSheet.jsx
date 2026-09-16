@@ -850,10 +850,39 @@ const ProjectRiskSheet = () => {
 
         setSaving(true);
         try {
-            const payload = sanitizeRiskPayload({ ...riskFormData });
-            delete payload.category_id;
-            delete payload.sub_risk_name;
-            delete payload.sub_risk;
+            const full = sanitizeRiskPayload({ ...riskFormData });
+            delete full.category_id;
+            delete full.sub_risk_name;
+            delete full.sub_risk;
+
+            // Send only what actually changed. Posting the whole form back made
+            // every score edit look like a full-row rewrite -- description and
+            // owner rode along untouched, so the approval queue rendered them as
+            // "proposed" changes and the request read like a new risk entry.
+            const unchanged = (key, val) => {
+                const before = editingRisk[key];
+                if (before === null || before === undefined) {
+                    return val === null || val === undefined || val === '';
+                }
+                if (val === null || val === undefined) return false;
+                const a = Number(before);
+                const b = Number(val);
+                if (before !== '' && val !== '' && Number.isFinite(a) && Number.isFinite(b)) {
+                    return a === b;
+                }
+                return String(before) === String(val);
+            };
+            const payload = Object.fromEntries(
+                Object.entries(full).filter(
+                    ([k, v]) => k === 'mitigation_timeline_reason' || !unchanged(k, v)
+                )
+            );
+
+            if (Object.keys(payload).every(k => k === 'mitigation_timeline_reason')) {
+                pushToast({ type: 'success', title: 'No changes', message: 'Nothing was changed.' });
+                setEditingRisk(null);
+                return;
+            }
 
             await axios.patch(`/api/risks/${riskId}/`, payload);
             pushToast({
