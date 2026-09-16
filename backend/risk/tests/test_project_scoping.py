@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
 
-from risk.models import Project, RiskCategory, SubRisk, RiskEntry
+from risk.models import Department, Project, RiskCategory, SubRisk, RiskEntry
 
 
 class RiskProjectScopingTest(APITestCase):
@@ -26,14 +26,17 @@ class RiskProjectScopingTest(APITestCase):
         )
 
     def test_edit_stays_on_its_project(self):
+        # owner is one of the fields sync_risk_across_projects copies onto every
+        # mirror entry, so it's the right canary for accidental fan-out.
+        dept = Department.objects.create(name="Finance")
         resp = self.client.patch(
-            f"/api/risks/{self.r1.id}/", {"description": "changed"}, format="json",
+            f"/api/risks/{self.r1.id}/", {"owner": dept.id}, format="json",
         )
         self.assertEqual(resp.status_code, 200, resp.data)
         self.r1.refresh_from_db()
         self.r2.refresh_from_db()
-        self.assertEqual(self.r1.description, "changed")
-        self.assertEqual(self.r2.description, "orig")
+        self.assertEqual(self.r1.owner_id, dept.id)
+        self.assertIsNone(self.r2.owner_id)
         self.assertEqual(RiskEntry.objects.count(), 2)
 
     def test_master_data_edit_still_propagates(self):
@@ -69,3 +72,40 @@ class RiskProjectScopingTest(APITestCase):
         )
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(RiskEntry.objects.filter(sub_risk=self.sub_risk).exists())
+
+
+class RiskDescriptionLockedOnUpdateTest(APITestCase):
+    """Description/taxonomy are Master-Data-only. A score edit that echoes the
+    current description back must not record it as a proposed change."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(username="admin2", password="pw")
+        self.client.force_authenticate(self.admin)
+        category = RiskCategory.objects.create(name="C1")
+        self.sub_risk = SubRisk.objects.create(category=category, name="S1")
+        self.project = Project.objects.create(name="P1", code="P1", stage="Pipeline")
+        self.risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=self.sub_risk, description="orig",
+            likelihood=3, impact=3, weightage=1.0,
+        )
+
+    def test_score_edit_cannot_change_description(self):
+        resp = self.client.patch(
+            f"/api/risks/{self.risk.id}/",
+            {"likelihood": 5, "description": "sneaky rewrite"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.risk.refresh_from_db()
+        self.assertEqual(self.risk.likelihood, 5)
+        self.assertEqual(self.risk.description, "orig")
+
+    def test_master_data_can_still_change_description(self):
+        resp = self.client.patch(
+            f"/api/risks/{self.risk.id}/",
+            {"description": "renamed", "apply_to_all_projects": True},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.risk.refresh_from_db()
+        self.assertEqual(self.risk.description, "renamed")
