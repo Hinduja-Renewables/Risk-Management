@@ -9,10 +9,12 @@ import { useToast } from '../contexts/ToastContext';
 import { isRemote, useLiveRefresh, useRealtime } from '../contexts/RealtimeContext';
 import { Edit2, Trash2, X, ChevronRight, ChevronLeft, Save, Plus, AlertCircle, AlertTriangle, TrendingUp, TrendingDown, Minus, Paperclip, FileText, Download, ExternalLink, Check, ShieldCheck, Filter, ChevronDown, ChevronUp, Calendar, Search, Crown } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
+import MultiSelect from '../components/common/MultiSelect';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
 import useIsDesktop from '../hooks/useIsDesktop';
 import { loadXlsx } from '../utils/lazyXlsx';
+import { matchesRiskFilters } from '../utils/riskFilters';
 import { loadDocxPreview } from '../utils/lazyDocxPreview';
 
 const CXO_EMAILS = new Set([
@@ -466,6 +468,11 @@ const ProjectRiskSheet = () => {
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [riskView, setRiskView] = useState('cards');
+    // Risk matrix filters. Empty array = no filter on that facet.
+    const [intensityFilter, setIntensityFilter] = useState([]);
+    const [scoreFilter, setScoreFilter] = useState([]);
+    const [deptFilter, setDeptFilter] = useState([]);
+    const [categoryFilter, setCategoryFilter] = useState([]);
     const [viewerUrl, setViewerUrl] = useState(null);
     const [escalateModal, setEscalateModal] = useState(null);
     const [escalateSending, setEscalateSending] = useState(false);
@@ -1374,13 +1381,41 @@ const ProjectRiskSheet = () => {
     // with pending-approval risks sorted first within each category.
     // Not memoised: this block sits after the loading / not-found early returns,
     // and a hook there changes hook order between renders.
-    const matrixRows = (() => {
+    const allMatrixRows = (() => {
         const byPendingFirst = (list) => [...list].sort((a, b) => Number(isPendingApproval(b)) - Number(isPendingApproval(a)));
         const ordered = categories.flatMap(cat => byPendingFirst(risks.filter(r => r.sub_risk_details?.category === cat.id)));
         const seen = new Set(ordered.map(r => r.id));
         const all = [...ordered, ...byPendingFirst(risks.filter(r => !seen.has(r.id)))];
         return all.map((risk, idx) => toDetailRow(risk, idx));
     })();
+
+    // Filter options come from the rows actually on this sheet, so a facet never
+    // offers a value that would filter everything away.
+    const uniqueSorted = (values, compare) => [...new Set(values.filter(Boolean))].sort(compare);
+    const categoryOptions = uniqueSorted(allMatrixRows.map(r => r.category)).map(v => ({ id: v, label: v }));
+    const deptOptions = uniqueSorted(allMatrixRows.map(r => r.owner)).map(v => ({ id: v, label: v }));
+    // ponytail: exact scores present, not buckets -- intensity already covers the
+    // banded view, and buckets would duplicate it.
+    const scoreOptions = uniqueSorted(
+        allMatrixRows.map(r => (Number.isFinite(r.score) ? r.score.toFixed(1) : null)),
+        (a, b) => Number(b) - Number(a),
+    ).map(v => ({ id: v, label: v }));
+    const INTENSITIES = ['Critical', 'High', 'Medium', 'Low'];
+    const intensityOptions = INTENSITIES.filter(i => allMatrixRows.some(r => r.intensity === i)).map(v => ({ id: v, label: v }));
+
+    const activeFilterCount = intensityFilter.length + scoreFilter.length + deptFilter.length + categoryFilter.length;
+    const matrixRows = allMatrixRows.filter(row => matchesRiskFilters(row, {
+        intensity: intensityFilter,
+        score: scoreFilter,
+        dept: deptFilter,
+        category: categoryFilter,
+    }));
+    const clearFilters = () => {
+        setIntensityFilter([]);
+        setScoreFilter([]);
+        setDeptFilter([]);
+        setCategoryFilter([]);
+    };
 
     // Cards view groups consecutive rows by category (matrixRows is already
     // ordered by taxonomy category) so each category reads as its own section.
@@ -1808,7 +1843,7 @@ const ProjectRiskSheet = () => {
                         <span className="flex items-center gap-2.5">
                             <span className="text-base font-bold text-slate-900 dark:text-white">Risk Matrix Data</span>
                             <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-xs leading-none">
-                                {risks.length} {risks.length === 1 ? 'risk' : 'risks'}
+                                {matrixRows.length}{activeFilterCount > 0 && ` of ${allMatrixRows.length}`} {matrixRows.length === 1 ? 'risk' : 'risks'}
                             </span>
                         </span>
                     }
@@ -1836,8 +1871,32 @@ const ProjectRiskSheet = () => {
                     className="border border-enterprise-line shadow-sm rounded-md !overflow-visible relative"
                 >
 
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 border-b border-enterprise-line px-4 py-3">
+                        <div className="w-44">
+                            <MultiSelect options={intensityOptions} selected={intensityFilter} onChange={setIntensityFilter} placeholder="All Severities" />
+                        </div>
+                        <div className="w-40">
+                            <MultiSelect options={scoreOptions} selected={scoreFilter} onChange={setScoreFilter} placeholder="All Scores" columns={2} />
+                        </div>
+                        <div className="w-52">
+                            <MultiSelect options={deptOptions} selected={deptFilter} onChange={setDeptFilter} placeholder="All Departments" />
+                        </div>
+                        <div className="w-52">
+                            <MultiSelect options={categoryOptions} selected={categoryFilter} onChange={setCategoryFilter} placeholder="All Categories" />
+                        </div>
+                        {activeFilterCount > 0 && (
+                            <button
+                                type="button"
+                                onClick={clearFilters}
+                                className="inline-flex items-center gap-1 text-[12px] font-bold text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition"
+                            >
+                                <X size={14} /> Clear ({activeFilterCount})
+                            </button>
+                        )}
+                    </div>
+
                     {riskView === 'viz' ? (
-                        <RiskHeatmap risks={risks} />
+                        <RiskHeatmap risks={matrixRows.map((row) => row.risk)} />
                     ) : (
                         <div className="overflow-x-auto">
                             {matrixRows.length === 0 ? (
@@ -2013,7 +2072,7 @@ const ProjectRiskSheet = () => {
             )}
 
             {routeRiskId && !isEditRoute && (() => {
-                const row = matrixRows.find((r) => String(r.id) === routeRiskId);
+                const row = allMatrixRows.find((r) => String(r.id) === routeRiskId);
                 if (!row) {
                     return (
                         <div className="space-y-4 animate-slide-in pb-4">
