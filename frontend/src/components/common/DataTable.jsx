@@ -228,7 +228,8 @@ const DataTable = ({
   const [fitPageSize, setFitPageSize] = useState(null);
   useEffect(() => {
     const el = bodyRef.current;
-    if (serverMode || !el) return;
+    // No ResizeObserver (jsdom, older browsers): keep the given page size.
+    if (serverMode || !el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       const body = el.querySelector('tbody');
       const count = body?.rows.length || 0;
