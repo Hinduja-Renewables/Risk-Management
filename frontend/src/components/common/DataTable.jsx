@@ -218,12 +218,42 @@ const DataTable = ({
   const isAllSelected = selectable && filteredRows.length > 0 && selectedRows.length === filteredRows.length;
   const totalColumnCount = columns.length + (selectable ? 1 : 0) + (renderExpanded ? 1 : 0);
 
+  // A paginated table shouldn't also scroll: page size is the number of rows
+  // that actually fit the scroll box, so the only way down is the next-page
+  // button. Server mode keeps the given pageSize - the parent fetches by it.
+  // ponytail: average rendered row height; a row that wraps taller than the
+  // rest can leave one row's worth of slack.
+  const bodyRef = useRef(null);
+  const lastBoxHeight = useRef(0);
+  const [fitPageSize, setFitPageSize] = useState(null);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (serverMode || !el) return;
+    const measure = () => {
+      const body = el.querySelector('tbody');
+      const count = body?.rows.length || 0;
+      const rowHeight = count ? body.offsetHeight / count : 0;
+      if (!rowHeight) return;
+      const chrome = (el.querySelector('thead')?.offsetHeight || 0) + (el.querySelector('tfoot')?.offsetHeight || 0);
+      const fits = Math.max(1, Math.floor((el.clientHeight - chrome) / rowHeight));
+      // Only shrink, unless the box itself got taller: where the container is
+      // sized by its own rows, letting it grow back would flap forever.
+      const grew = el.clientHeight > lastBoxHeight.current;
+      lastBoxHeight.current = el.clientHeight;
+      setFitPageSize((prev) => (grew || prev === null ? fits : Math.min(prev, fits)));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [serverMode]);
+  const effectivePageSize = serverMode ? pageSize : (fitPageSize ?? pageSize);
+
   const recordCount = serverMode ? (totalRows ?? rows.length) : filteredRows.length;
-  const totalPages = Math.max(1, Math.ceil(recordCount / pageSize));
+  const totalPages = Math.max(1, Math.ceil(recordCount / effectivePageSize));
   const safePage = serverMode ? (controlledPage ?? 1) : Math.min(page, totalPages);
   const pagedRows = useMemo(
-    () => (serverMode ? rows : filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize)),
-    [serverMode, rows, filteredRows, safePage, pageSize]
+    () => (serverMode ? rows : filteredRows.slice((safePage - 1) * effectivePageSize, safePage * effectivePageSize)),
+    [serverMode, rows, filteredRows, safePage, effectivePageSize]
   );
 
   useEffect(() => {
@@ -371,7 +401,7 @@ const DataTable = ({
       {/* No vh-based max-height: viewport units inside the app's zoomed root
           render at 0.8x, so a calc(100vh - ...) cap left every table ~20%
           short of the space it had, with dead white space underneath. */}
-      <div className={clsx('table-container custom-scrollbar grow min-h-0', loading && 'opacity-60')}>
+      <div ref={bodyRef} className={clsx('table-container custom-scrollbar grow min-h-0', loading && 'opacity-60')}>
         <table className="enterprise-table mobile-cards min-w-full" style={minWidth ? { minWidth } : undefined}>
           <thead>
             <tr>
@@ -540,7 +570,7 @@ const DataTable = ({
         totalPages={totalPages}
         onPageChange={serverMode ? (onPageChange ?? setPage) : setPage}
         total={recordCount}
-        pageSize={pageSize}
+        pageSize={effectivePageSize}
       />
     </div>
   );

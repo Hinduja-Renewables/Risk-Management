@@ -55,7 +55,8 @@ const GraphCard = ({ title, rightNode, children, className, ...rest }) => {
                 </button>
               </div>
             </div>
-            <div className="flex-1 min-h-0 overflow-auto p-6 flex flex-col">
+            {/* first child is the chart/table; stretch it so fullscreen actually fills */}
+            <div className="flex-1 min-h-0 overflow-auto p-6 flex flex-col [&>*:first-child]:flex-1 [&>*:first-child]:min-h-0">
               {children}
             </div>
           </div>
