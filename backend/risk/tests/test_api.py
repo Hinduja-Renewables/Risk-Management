@@ -596,3 +596,41 @@ class LoginAxesLockoutTest(APITestCase):
         response = self.client.post('/api/auth/login/', {'username': 'axes_target', 'password': 'CorrectPass123'})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+
+
+class RiskOwnerAcknowledgeTest(APITestCase):
+    """POST /api/risks/<id>/acknowledge/ resets aging for owners only."""
+
+    def setUp(self):
+        self.dept = Department.objects.create(name="Finance")
+        other_dept = Department.objects.create(name="Legal")
+        role = Role.objects.create(name="Member", department=self.dept, module_permissions={"risks": "department", "projects": "view"})
+        self.project = Project.objects.create(name="P1", code="P1", stage="Pipeline")
+        self.owner = User.objects.create_user(username="owner", password="password")
+        self.outsider = User.objects.create_user(username="outsider", password="password")
+        for user, dept in ((self.owner, self.dept), (self.outsider, other_dept)):
+            user.profile.departments.set([dept])
+            user.profile.role = role
+            user.profile.save()
+            user.profile.assigned_projects.add(self.project)
+        category = RiskCategory.objects.create(name="C1")
+        self.risk = RiskEntry.objects.create(
+            project=self.project, sub_risk=SubRisk.objects.create(category=category, name="S1"),
+            owner=self.dept, likelihood=3, impact=3, weightage=1.0, description="R1",
+        )
+        RiskEntry.objects.filter(id=self.risk.id).update(updated_at=timezone.now() - timedelta(days=60))
+
+    def test_owner_acknowledge_resets_aging(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post(f'/api/risks/{self.risk.id}/acknowledge/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['aging_days'], 0)
+        self.risk.refresh_from_db()
+        self.assertIsNotNone(self.risk.owner_last_acknowledged_at)
+
+    def test_non_owner_cannot_acknowledge(self):
+        self.client.force_authenticate(self.outsider)
+        response = self.client.post(f'/api/risks/{self.risk.id}/acknowledge/')
+        self.assertIn(response.status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND))
+        self.risk.refresh_from_db()
+        self.assertIsNone(self.risk.owner_last_acknowledged_at)

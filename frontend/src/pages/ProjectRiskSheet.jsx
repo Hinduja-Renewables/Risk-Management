@@ -550,6 +550,10 @@ const ProjectRiskSheet = () => {
         (riskAccess !== 'department' && riskAccess !== 'all_edit_own') || isOwnDepartmentRisk(risk)
     );
     const canEditRiskDetails = !selectedMonth && canEditApprovals();
+    // Mirrors backend _maybe_ack_owner: only the owning department/role can vouch for a risk.
+    const canAcknowledge = (risk) => canEditRisks && (
+        isOwnDepartmentRisk(risk) || (risk?.owner_role != null && String(risk.owner_role) === String(user?.role))
+    );
     const editCategory = categories.find((cat) => String(cat.id) === String(riskFormData.category_id));
     const editSubRisks = editCategory?.sub_risks || [];
 
@@ -749,6 +753,17 @@ const ProjectRiskSheet = () => {
             setDetailRisk(toDetailRow(risk));
         }
     }, [loading, highlightRiskId, risks, isDesktop]);
+
+    const handleAcknowledgeRisk = async (riskId) => {
+        try {
+            const { data } = await axios.post(`/api/risks/${riskId}/acknowledge/`);
+            setDetailRisk((prev) => (prev && prev.id === riskId ? toDetailRow(data, prev.s_no - 1) : prev));
+            pushToast({ type: 'success', title: 'Acknowledged', message: 'Assessment confirmed; aging reset.' });
+            fetchData(true);
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to acknowledge risk.' });
+        }
+    };
 
     const handleEscalateRisk = async (riskId) => {
         try {
@@ -2103,6 +2118,16 @@ const ProjectRiskSheet = () => {
                                     <AlertTriangle size={16} /> Escalate
                                 </button>
                             )}
+                            {canAcknowledge(risk) && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleAcknowledgeRisk(risk.id)}
+                                    title="Confirm the current assessment still holds -- resets aging without editing"
+                                    className="btn-secondary"
+                                >
+                                    <Check size={16} /> Acknowledge
+                                </button>
+                            )}
                             {canEditRow(risk) && (
                                 <button
                                     type="button"
@@ -2136,6 +2161,16 @@ const ProjectRiskSheet = () => {
                                     className="h-10 px-5 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-all duration-200 active:scale-95"
                                 >
                                     <AlertTriangle size={16} /> Escalate
+                                </button>
+                            )}
+                            {canAcknowledge(detailRisk.risk) && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleAcknowledgeRisk(detailRisk.risk.id)}
+                                    title="Confirm the current assessment still holds -- resets aging without editing"
+                                    className="btn-secondary"
+                                >
+                                    <Check size={16} /> Acknowledge
                                 </button>
                             )}
                             {canEditRow(detailRisk.risk) && (

@@ -225,6 +225,7 @@ def _maybe_ack_owner(risk, user):
     if is_owner:
         risk.owner_last_acknowledged_at = timezone.now()
         risk.save(update_fields=['owner_last_acknowledged_at'])
+    return bool(is_owner)
 
 
 def _set_auth_cookies(response, request, access_token, refresh_token):
@@ -1233,6 +1234,23 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk.is_justification_acknowledged = True
         risk.save()
         return Response({'status': 'justification acknowledged'})
+
+    @action(detail=True, methods=['post'])
+    def acknowledge(self, request, pk=None):
+        """Owner confirms the current assessment still holds without editing it,
+        resetting the aging clock -- same stamp an owner's own edit would leave."""
+        risk = self.get_object()
+        if not _maybe_ack_owner(risk, request.user):
+            return Response(
+                {'detail': "Only members of the risk's owning department or role can acknowledge it."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        create_audit_log(
+            request.user, "ACKNOWLEDGE", "Risk",
+            f"Acknowledged current assessment for project {risk.project.code}: {risk.sub_risk.name}",
+            request, risk_entry=risk,
+        )
+        return Response(self.get_serializer(self.get_object()).data)
 
     @action(detail=True, methods=['get'])
     def escalate_preview(self, request, pk=None):
