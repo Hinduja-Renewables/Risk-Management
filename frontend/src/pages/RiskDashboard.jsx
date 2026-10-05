@@ -452,7 +452,7 @@ const renderCustomizedPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, 
     );
 };
 
-const RiskDonutChart = ({ data, onSliceClick }) => {
+const RiskCountHistogram = ({ data, onSliceClick }) => {
     if (!data || data.length === 0) return null;
 
     const total = data.reduce((sum, d) => sum + d.value, 0);
@@ -462,20 +462,12 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
         <div className="flex-1 min-h-[440px] w-full px-2 py-4 flex flex-col items-center justify-center">
             <div className="flex-1 min-h-[340px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                    <Pie
-                        data={enrichedData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={112}
-                        outerRadius={160}
-                        paddingAngle={8}
-                        dataKey="value"
-                        label={renderCustomizedPieLabel}
-                        labelLine={false}
-                        animationBegin={0}
-                        animationDuration={1500}
-                    >
+                <BarChart data={enrichedData} margin={{ top: 24, right: 16, left: 0, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light)" />
+                    <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fontWeight: 700, fill: 'var(--text-muted)' }} />
+                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: 'var(--text-muted)' }} />
+                    <Tooltip cursor={{ fill: 'transparent' }} content={<RiskDonutChartTooltip />} />
+                    <Bar dataKey="value" radius={[8, 8, 0, 0]} animationBegin={0} animationDuration={1500} label={{ position: 'top', fontSize: 12, fontWeight: 900, fill: 'var(--text-main)' }}>
                         {enrichedData.map((entry, index) => (
                             <Cell
                                 key={`cell-${index}`}
@@ -484,9 +476,8 @@ const RiskDonutChart = ({ data, onSliceClick }) => {
                                 className="cursor-pointer hover:opacity-80 transition-opacity"
                             />
                         ))}
-                    </Pie>
-                    <Tooltip content={<RiskDonutChartTooltip />} />
-                </PieChart>
+                    </Bar>
+                </BarChart>
             </ResponsiveContainer>
             </div>
             <div className="flex flex-wrap justify-center gap-8 mt-4">
@@ -1740,7 +1731,7 @@ const RiskDashboard = () => {
                         </span>
                     }
                 >
-                    <RiskDonutChart data={data.risk_distribution} onSliceClick={setActiveModalRating} />
+                    <RiskCountHistogram data={data.risk_distribution} onSliceClick={setActiveModalRating} />
                 </GraphCard>
             </div>
 

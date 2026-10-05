@@ -17,6 +17,7 @@ const RiskDashboard = lazy(() => import("../pages/RiskDashboard"));
 const ProjectListPage = lazy(() => import("../pages/ProjectListPage"));
 const ProjectConfigurationPage = lazy(() => import("../pages/ProjectConfigurationPage"));
 const ProjectRiskSheet = lazy(() => import("../pages/ProjectRiskSheet"));
+const FinancialExposurePage = lazy(() => import("../pages/FinancialExposurePage"));
 const AdminSettingsPage = lazy(() => import("../pages/AdminSettingsPage"));
 const MasterDataPage = lazy(() => import("../pages/admin/MasterDataPage"));
 const AuditLogsPage = lazy(() => import("../pages/AuditLogsPage"));
@@ -61,6 +62,7 @@ const AppRouter = () => {
           <Route path={ROUTES.ENTERPRISE_RISKS} element={<EnterpriseRisksPage />} />
           <Route path="/enterprise-risks/:id" element={<EnterpriseRiskDetailPage />} />
           <Route path="/enterprise-risks/:id/edit" element={<EnterpriseRisksPage />} />
+          <Route path={ROUTES.FINANCIAL_EXPOSURE} element={<FinancialExposurePage />} />
           <Route path={ROUTES.PROJECT_CONFIG} element={<DesktopOnly><ProjectConfigurationPage /></DesktopOnly>} />
           <Route path="/projects/:id/risks" element={<ProjectRiskSheet />} />
           <Route path="/projects/:id/risks/:riskId" element={<ProjectRiskSheet />} />
