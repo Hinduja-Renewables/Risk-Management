@@ -11,6 +11,7 @@ import {
   FolderCog,
   Archive,
   Database,
+  BarChart3,
   Building2 as HeadIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -30,6 +31,7 @@ const iconMap = {
   "folder-cog": FolderCog,
   "archive": Archive,
   "database": Database,
+  "bar-chart-3": BarChart3,
 };
 
 const AppSidebar = () => {
