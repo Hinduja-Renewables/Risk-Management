@@ -533,8 +533,8 @@ const ProjectRiskSheet = () => {
         return String(proposed) !== String(current || '');
     };
 
-    // A change to any of these fields warrants showing the admin the full row, not just the changed fields.
-    const showFullRiskRow = isFieldEdited('existing_control') || isFieldEdited('justification') || isFieldEdited('mitigation_action');
+    // Admin should see the complete row context for all proposed changes with edits highlighted.
+    const showFullRiskRow = true;
 
     const riskAccess = getRiskAccess();
     const isProjectApprovalOnly = canProjectApprove() && !canSystemApprove();
@@ -1144,13 +1144,19 @@ const ProjectRiskSheet = () => {
 
     const handleStartApprovalEdit = () => {
         if (!selectedApproval) return;
-        setApprovalEditPayload({ ...(selectedApproval.payload || {}) });
+        setApprovalEditPayload({
+            ...(selectedApproval.risk_entry_details || {}),
+            ...(selectedApproval.payload || {})
+        });
         setIsEditingApproval(true);
     };
 
     const handleCancelApprovalEdit = () => {
         setIsEditingApproval(false);
-        setApprovalEditPayload({ ...(selectedApproval?.payload || {}) });
+        setApprovalEditPayload({
+            ...(selectedApproval?.risk_entry_details || {}),
+            ...(selectedApproval?.payload || {})
+        });
     };
 
     const handleSaveApprovalEdit = async () => {
@@ -2932,10 +2938,24 @@ const ProjectRiskSheet = () => {
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
                     <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-md shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-in border border-slate-200 dark:border-slate-800">
                         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-                            <div>
-                                <h2 className="text-lg font-normal text-slate-900 dark:text-white">
-                                    {selectedApproval.risk_entry_details?.sub_risk_details?.name || selectedApproval.payload?.sub_risk_name || 'Risk Details'}
-                                </h2>
+                            <div className="flex items-center gap-3">
+                                <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                                            {selectedApproval.risk_entry_details?.sub_risk_details?.name || selectedApproval.payload?.sub_risk_name || 'Risk Details'}
+                                        </h2>
+                                        <span className={clsx(
+                                            "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
+                                            selectedApproval.request_type === 'CREATE' ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                        )}>
+                                            {selectedApproval.request_type === 'CREATE' ? 'New Risk Proposal' : 'Risk Change Proposal'}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                        Category: <strong className="text-slate-700 dark:text-slate-300">{selectedApproval.risk_entry_details?.category_name || getCategoryNameBySubRisk(selectedApproval.payload?.sub_risk || selectedApproval.payload?.sub_risk_id) || '-'}</strong>
+                                        {project?.code ? ` • Project: ${project.code}` : ''}
+                                    </p>
+                                </div>
                             </div>
                             <div className="flex items-center gap-2">
                                 <button
@@ -3319,33 +3339,49 @@ const ProjectRiskSheet = () => {
                                 </div>
                             ) : (
                                 <div className="space-y-5">
-                                    <div className="flex items-center gap-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800/40 rounded-lg text-xs text-indigo-800 dark:text-indigo-300">
-                                        <AlertCircle size={14} className="shrink-0" />
-                                        <span>{showFullRiskRow ? 'A control, justification or mitigation change was requested — showing the full row for context:' : 'Showing requested modifications compared to current values:'}</span>
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3.5 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/40 rounded-xl text-xs text-indigo-900 dark:text-indigo-200 shadow-xs">
+                                        <div className="flex items-center gap-2">
+                                            <AlertCircle size={15} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
+                                            <span className="font-semibold">Complete Risk Profile: Current active values alongside proposed changes (modifications highlighted).</span>
+                                        </div>
+                                        {selectedApproval.requested_by_name && (
+                                            <div className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                                                Proposed by <strong className="text-slate-700 dark:text-slate-200">{selectedApproval.requested_by_name}</strong>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="space-y-5">
                                         {(isFieldEdited('description') || showFullRiskRow) && (
                                             <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-200 dark:border-slate-700 text-[10px] font-normal text-slate-400">
-                                                    Risk Description
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Risk Description</span>
+                                                    {isFieldEdited('description') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.description || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <p className={clsx("leading-relaxed", isFieldEdited('description') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.description || <span className="italic opacity-50">Empty</span>}
+                                                        </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('description') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <textarea
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                                                 rows={2}
-                                                                value={approvalEditPayload.description || ''}
+                                                                value={approvalEditPayload.description ?? selectedApproval.risk_entry_details?.description ?? ''}
                                                                 onChange={e => setApprovalEditPayload({ ...approvalEditPayload, description: e.target.value })}
                                                             />
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.description || <span className="italic opacity-50">Empty</span>}</p>
+                                                            <p className={clsx("font-normal leading-relaxed", isFieldEdited('description') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.description !== undefined ? selectedApproval.payload.description : selectedApproval.risk_entry_details?.description) || <span className="italic opacity-50">Empty</span>}
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3355,20 +3391,27 @@ const ProjectRiskSheet = () => {
                                         {/* Owner / Department comparison */}
                                         {(isFieldEdited('owner') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Owner / Department
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Owner / Department</span>
+                                                    {isFieldEdited('owner') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{getDeptName(selectedApproval.risk_entry_details?.owner)}</p>
+                                                        <p className={clsx("leading-relaxed", isFieldEdited('owner') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {getDeptName(selectedApproval.risk_entry_details?.owner)}
+                                                        </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('owner') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <select
                                                                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1 text-xs text-slate-800 dark:text-slate-200"
-                                                                value={approvalEditPayload.owner || ''}
+                                                                value={approvalEditPayload.owner ?? selectedApproval.risk_entry_details?.owner ?? ''}
                                                                 onChange={e => {
                                                                     const newOwner = e.target.value;
                                                                     const existingCross = (approvalEditPayload.cross_function_departments || []).map(String);
@@ -3385,7 +3428,9 @@ const ProjectRiskSheet = () => {
                                                                 ))}
                                                             </select>
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{getDeptName(selectedApproval.payload.owner)}</p>
+                                                            <p className={clsx("font-normal leading-relaxed", isFieldEdited('owner') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {getDeptName(selectedApproval.payload?.owner !== undefined ? selectedApproval.payload.owner : selectedApproval.risk_entry_details?.owner)}
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3395,8 +3440,13 @@ const ProjectRiskSheet = () => {
                                         {/* Cross-function Departments comparison */}
                                         {(isFieldEdited('cross_function_departments') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Cross Function Departments
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Cross Function Departments</span>
+                                                    {isFieldEdited('cross_function_departments') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
@@ -3413,7 +3463,7 @@ const ProjectRiskSheet = () => {
                                                             )}
                                                         </div>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('cross_function_departments') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <div className="space-y-1.5">
@@ -3461,11 +3511,11 @@ const ProjectRiskSheet = () => {
                                                             </div>
                                                         ) : (
                                                             <div className="flex flex-wrap gap-1 mt-1">
-                                                                {(selectedApproval.payload.cross_function_departments || []).length === 0 ? (
+                                                                {((selectedApproval.payload?.cross_function_departments !== undefined ? selectedApproval.payload.cross_function_departments : selectedApproval.risk_entry_details?.cross_function_departments) || []).length === 0 ? (
                                                                     <span className="text-xs text-slate-400 italic">None</span>
                                                                 ) : (
-                                                                    selectedApproval.payload.cross_function_departments.map(id => (
-                                                                        <span key={id} className="text-[10px] font-normal text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                                                    (selectedApproval.payload?.cross_function_departments !== undefined ? selectedApproval.payload.cross_function_departments : selectedApproval.risk_entry_details?.cross_function_departments).map(id => (
+                                                                        <span key={id} className={clsx("text-[10px] px-2 py-0.5 rounded border", isFieldEdited('cross_function_departments') ? "text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 font-semibold" : "text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 font-normal")}>
                                                                             {getDeptName(id)}
                                                                         </span>
                                                                     ))
@@ -3480,25 +3530,34 @@ const ProjectRiskSheet = () => {
                                         {/* Justification comparison */}
                                         {(isFieldEdited('justification') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Justification
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Justification</span>
+                                                    {isFieldEdited('justification') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.justification || <span className="italic opacity-50">Empty</span>}</div>
+                                                        <div className={clsx("leading-relaxed", isFieldEdited('justification') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.justification || <span className="italic opacity-50">Empty</span>}
+                                                        </div>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('justification') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <textarea
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                                                 rows={2}
-                                                                value={approvalEditPayload.justification || ''}
+                                                                value={approvalEditPayload.justification ?? selectedApproval.risk_entry_details?.justification ?? ''}
                                                                 onChange={e => setApprovalEditPayload({ ...approvalEditPayload, justification: e.target.value })}
                                                             />
                                                         ) : (
-                                                            <div className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.justification || <span className="italic opacity-50">Empty</span>}</div>
+                                                            <div className={clsx("font-normal leading-relaxed", isFieldEdited('justification') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.justification !== undefined ? selectedApproval.payload.justification : selectedApproval.risk_entry_details?.justification) || <span className="italic opacity-50">Empty</span>}
+                                                            </div>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3508,25 +3567,34 @@ const ProjectRiskSheet = () => {
                                         {/* Existing Controls comparison */}
                                         {(isFieldEdited('existing_control') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Existing Controls
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Existing Controls</span>
+                                                    {isFieldEdited('existing_control') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.existing_control || <span className="italic opacity-50">Empty</span>}</div>
+                                                        <div className={clsx("leading-relaxed", isFieldEdited('existing_control') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.existing_control || <span className="italic opacity-50">Empty</span>}
+                                                        </div>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('existing_control') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <textarea
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                                                 rows={2}
-                                                                value={approvalEditPayload.existing_control || ''}
+                                                                value={approvalEditPayload.existing_control ?? selectedApproval.risk_entry_details?.existing_control ?? ''}
                                                                 onChange={e => setApprovalEditPayload({ ...approvalEditPayload, existing_control: e.target.value })}
                                                             />
                                                         ) : (
-                                                            <div className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.existing_control || <span className="italic opacity-50">Empty</span>}</div>
+                                                            <div className={clsx("font-normal leading-relaxed", isFieldEdited('existing_control') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.existing_control !== undefined ? selectedApproval.payload.existing_control : selectedApproval.risk_entry_details?.existing_control) || <span className="italic opacity-50">Empty</span>}
+                                                            </div>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3536,25 +3604,34 @@ const ProjectRiskSheet = () => {
                                         {/* Mitigation Action comparison */}
                                         {(isFieldEdited('mitigation_action') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Mitigation Action
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Mitigation Action</span>
+                                                    {isFieldEdited('mitigation_action') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.mitigation_action || <span className="italic opacity-50">Empty</span>}</div>
+                                                        <div className={clsx("leading-relaxed", isFieldEdited('mitigation_action') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.mitigation_action || <span className="italic opacity-50">Empty</span>}
+                                                        </div>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('mitigation_action') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <textarea
                                                                 className="w-full text-xs p-1.5 border border-amber-200 dark:border-amber-900/50 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
                                                                 rows={2}
-                                                                value={approvalEditPayload.mitigation_action || ''}
+                                                                value={approvalEditPayload.mitigation_action ?? selectedApproval.risk_entry_details?.mitigation_action ?? ''}
                                                                 onChange={e => setApprovalEditPayload({ ...approvalEditPayload, mitigation_action: e.target.value })}
                                                             />
                                                         ) : (
-                                                            <div className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.mitigation_action || <span className="italic opacity-50">Empty</span>}</div>
+                                                            <div className={clsx("font-normal leading-relaxed", isFieldEdited('mitigation_action') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.mitigation_action !== undefined ? selectedApproval.payload.mitigation_action : selectedApproval.risk_entry_details?.mitigation_action) || <span className="italic opacity-50">Empty</span>}
+                                                            </div>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3564,20 +3641,27 @@ const ProjectRiskSheet = () => {
                                         {/* Trend comparison */}
                                         {(isFieldEdited('trend') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Trend
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Trend</span>
+                                                    {isFieldEdited('trend') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <div className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.trend || 'new'}</div>
+                                                        <div className={clsx("leading-relaxed capitalize", isFieldEdited('trend') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.trend || 'new'}
+                                                        </div>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('trend') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <select
-                                                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1 text-xs text-slate-800 dark:text-slate-200"
-                                                                value={approvalEditPayload.trend || 'new'}
+                                                                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-1 text-xs text-slate-800 dark:text-slate-200 capitalize"
+                                                                value={approvalEditPayload.trend ?? selectedApproval.risk_entry_details?.trend ?? 'new'}
                                                                 onChange={e => setApprovalEditPayload({ ...approvalEditPayload, trend: e.target.value })}
                                                             >
                                                                 <option value="new">New</option>
@@ -3586,7 +3670,9 @@ const ProjectRiskSheet = () => {
                                                                 <option value="deteriorating">Deteriorating</option>
                                                             </select>
                                                         ) : (
-                                                            <div className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.trend || 'new'}</div>
+                                                            <div className={clsx("leading-relaxed capitalize", isFieldEdited('trend') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.trend !== undefined ? selectedApproval.payload.trend : selectedApproval.risk_entry_details?.trend) || 'new'}
+                                                            </div>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3596,28 +3682,36 @@ const ProjectRiskSheet = () => {
                                         {/* Financial Impact comparison */}
                                         {(isFieldEdited('financial_impact') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Quantum of Risk (VaR / PBT Impact, INR Cr)
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Quantum of Risk (VaR / PBT Impact, INR Cr)</span>
+                                                    {isFieldEdited('financial_impact') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">
+                                                        <p className={clsx("leading-relaxed", isFieldEdited('financial_impact') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
                                                             {selectedApproval.risk_entry_details?.financial_impact !== undefined && selectedApproval.risk_entry_details?.financial_impact !== null && selectedApproval.risk_entry_details?.financial_impact !== '' ? `INR ${selectedApproval.risk_entry_details.financial_impact} Cr` : <span className="italic opacity-50">Empty</span>}
                                                         </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('financial_impact') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <input 
                                                                 type="number" step="0.01" min="0"
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-normal" 
-                                                                value={approvalEditPayload.financial_impact !== undefined && approvalEditPayload.financial_impact !== null ? approvalEditPayload.financial_impact : ''}
+                                                                value={approvalEditPayload.financial_impact !== undefined && approvalEditPayload.financial_impact !== null ? approvalEditPayload.financial_impact : (selectedApproval.risk_entry_details?.financial_impact ?? '')}
                                                                 onChange={e => setApprovalEditPayload({...approvalEditPayload, financial_impact: e.target.value})}
                                                             />
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">
-                                                                {selectedApproval.payload.financial_impact !== undefined && selectedApproval.payload.financial_impact !== null && selectedApproval.payload.financial_impact !== '' ? `INR ${selectedApproval.payload.financial_impact} Cr` : <span className="italic opacity-50">Empty</span>}
+                                                            <p className={clsx("leading-relaxed", isFieldEdited('financial_impact') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(() => {
+                                                                    const val = selectedApproval.payload?.financial_impact !== undefined ? selectedApproval.payload.financial_impact : selectedApproval.risk_entry_details?.financial_impact;
+                                                                    return (val !== undefined && val !== null && val !== '') ? `INR ${val} Cr` : <span className="italic opacity-50">Empty</span>;
+                                                                })()}
                                                             </p>
                                                         )}
                                                     </div>
@@ -3628,28 +3722,33 @@ const ProjectRiskSheet = () => {
                                         {/* Other Subjective Impact comparison */}
                                         {(isFieldEdited('other_impact') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Other Subjective Impact
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Other Subjective Impact</span>
+                                                    {isFieldEdited('other_impact') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">
+                                                        <p className={clsx("leading-relaxed", isFieldEdited('other_impact') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
                                                             {selectedApproval.risk_entry_details?.other_impact || <span className="italic opacity-50">Empty</span>}
                                                         </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('other_impact') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
-                                        {isEditingApproval ? (
+                                                        {isEditingApproval ? (
                                                             <input
                                                                 type="text"
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                                                                value={approvalEditPayload.other_impact || ''}
+                                                                value={approvalEditPayload.other_impact ?? selectedApproval.risk_entry_details?.other_impact ?? ''}
                                                                 onChange={e => setApprovalEditPayload({...approvalEditPayload, other_impact: e.target.value})}
                                                             />
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">
-                                                                {selectedApproval.payload.other_impact || <span className="italic opacity-50">Empty</span>}
+                                                            <p className={clsx("leading-relaxed", isFieldEdited('other_impact') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.other_impact !== undefined ? selectedApproval.payload.other_impact : selectedApproval.risk_entry_details?.other_impact) || <span className="italic opacity-50">Empty</span>}
                                                             </p>
                                                         )}
                                                     </div>
@@ -3665,28 +3764,33 @@ const ProjectRiskSheet = () => {
                                             { field: 'mitigation_delta_measure', label: '% Delta', type: 'number' },
                                         ].map(({ field, label, type }) => (isFieldEdited(field) || showFullRiskRow) && (
                                             <div key={field} className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    {label}
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>{label}</span>
+                                                    {isFieldEdited(field) ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">
+                                                        <p className={clsx("leading-relaxed", isFieldEdited(field) ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
                                                             {selectedApproval.risk_entry_details?.[field] ?? <span className="italic opacity-50">Empty</span>}
                                                         </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited(field) ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <input
                                                                 type={type} step={type === 'number' ? '0.01' : undefined}
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-normal"
-                                                                value={approvalEditPayload[field] !== undefined && approvalEditPayload[field] !== null ? approvalEditPayload[field] : ''}
+                                                                value={approvalEditPayload[field] !== undefined && approvalEditPayload[field] !== null ? approvalEditPayload[field] : (selectedApproval.risk_entry_details?.[field] ?? '')}
                                                                 onChange={e => setApprovalEditPayload({...approvalEditPayload, [field]: e.target.value})}
                                                             />
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">
-                                                                {selectedApproval.payload[field] ?? <span className="italic opacity-50">Empty</span>}
+                                                            <p className={clsx("leading-relaxed", isFieldEdited(field) ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.[field] !== undefined ? selectedApproval.payload[field] : selectedApproval.risk_entry_details?.[field]) ?? <span className="italic opacity-50">Empty</span>}
                                                             </p>
                                                         )}
                                                     </div>
@@ -3694,7 +3798,7 @@ const ProjectRiskSheet = () => {
                                             </div>
                                         ))}
 
-                                        {isFieldEdited('mitigation_timeline') && selectedApproval.payload.mitigation_timeline_reason && (
+                                        {isFieldEdited('mitigation_timeline') && selectedApproval.payload?.mitigation_timeline_reason && (
                                             <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/10 p-4">
                                                 <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block mb-1 uppercase tracking-wide">Reason for timeline change</span>
                                                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{selectedApproval.payload.mitigation_timeline_reason}</p>
@@ -3703,25 +3807,34 @@ const ProjectRiskSheet = () => {
 
                                         {(isFieldEdited('mitigation_linked_to_bplan') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Linked to overall B-Plan
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Linked to overall B-Plan</span>
+                                                    {isFieldEdited('mitigation_linked_to_bplan') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.mitigation_linked_to_bplan ? 'Yes' : 'No'}</p>
+                                                        <p className={clsx("leading-relaxed", isFieldEdited('mitigation_linked_to_bplan') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.mitigation_linked_to_bplan ? 'Yes' : 'No'}
+                                                        </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('mitigation_linked_to_bplan') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <input
                                                                 type="checkbox"
                                                                 className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
-                                                                checked={!!approvalEditPayload.mitigation_linked_to_bplan}
+                                                                checked={approvalEditPayload.mitigation_linked_to_bplan !== undefined ? !!approvalEditPayload.mitigation_linked_to_bplan : !!selectedApproval.risk_entry_details?.mitigation_linked_to_bplan}
                                                                 onChange={e => setApprovalEditPayload({...approvalEditPayload, mitigation_linked_to_bplan: e.target.checked})}
                                                             />
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.mitigation_linked_to_bplan ? 'Yes' : 'No'}</p>
+                                                            <p className={clsx("leading-relaxed", isFieldEdited('mitigation_linked_to_bplan') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.mitigation_linked_to_bplan !== undefined ? selectedApproval.payload.mitigation_linked_to_bplan : selectedApproval.risk_entry_details?.mitigation_linked_to_bplan) ? 'Yes' : 'No'}
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>
@@ -3730,25 +3843,34 @@ const ProjectRiskSheet = () => {
 
                                         {(isFieldEdited('owner_position') || showFullRiskRow) && (
                                             <div className="border border-slate-100 dark:border-slate-800 rounded-lg overflow-hidden">
-                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-normal text-slate-400">
-                                                    Owner Position
+                                                <div className="bg-slate-50 dark:bg-slate-800 px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                                                    <span>Owner Position</span>
+                                                    {isFieldEdited('owner_position') ? (
+                                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">MODIFIED</span>
+                                                    ) : (
+                                                        <span className="text-[8px] text-slate-400 font-medium">UNCHANGED</span>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 text-xs">
                                                     <div className="p-4 bg-slate-50/50 dark:bg-slate-900/30">
                                                         <span className="text-[9px] font-normal text-slate-400 block mb-1">Current</span>
-                                                        <p className="text-slate-500 line-through leading-relaxed">{selectedApproval.risk_entry_details?.owner_position || <span className="italic opacity-50">Empty</span>}</p>
+                                                        <p className={clsx("leading-relaxed", isFieldEdited('owner_position') ? "text-slate-500 line-through" : "text-slate-700 dark:text-slate-300")}>
+                                                            {selectedApproval.risk_entry_details?.owner_position || <span className="italic opacity-50">Empty</span>}
+                                                        </p>
                                                     </div>
-                                                    <div className="p-4 bg-amber-50/20 dark:bg-amber-950/10">
+                                                    <div className={clsx("p-4", isFieldEdited('owner_position') ? "bg-amber-50/20 dark:bg-amber-950/10" : "bg-white dark:bg-slate-900")}>
                                                         <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400 block mb-1">Proposed</span>
                                                         {isEditingApproval ? (
                                                             <input
                                                                 type="text"
                                                                 className="w-full text-xs p-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                                                                value={approvalEditPayload.owner_position || ''}
+                                                                value={approvalEditPayload.owner_position ?? selectedApproval.risk_entry_details?.owner_position ?? ''}
                                                                 onChange={e => setApprovalEditPayload({...approvalEditPayload, owner_position: e.target.value})}
                                                             />
                                                         ) : (
-                                                            <p className="text-slate-800 dark:text-slate-200 font-normal leading-relaxed">{selectedApproval.payload.owner_position || <span className="italic opacity-50">Empty</span>}</p>
+                                                            <p className={clsx("leading-relaxed", isFieldEdited('owner_position') ? "text-slate-800 dark:text-slate-200 font-semibold" : "text-slate-600 dark:text-slate-400")}>
+                                                                {(selectedApproval.payload?.owner_position !== undefined ? selectedApproval.payload.owner_position : selectedApproval.risk_entry_details?.owner_position) || <span className="italic opacity-50">Empty</span>}
+                                                            </p>
                                                         )}
                                                     </div>
                                                 </div>

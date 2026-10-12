@@ -7,7 +7,7 @@ import GraphCard from '../components/common/GraphCard';
 import Skeleton from '../components/common/Skeleton';
 import DataTable from '../components/common/DataTable';
 import { AlertCircle, TrendingUp, TrendingDown, Minus, ArrowRight, ShieldAlert, Zap, Layers, PieChart as PieChartIcon, LayoutGrid, Users, Loader2, ChevronUp, ChevronDown, Download, Clock, Award } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { useLiveRefresh } from '../contexts/RealtimeContext';
 import { BarChart, Bar, ComposedChart, LabelList, LineChart, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend, PieChart, Pie, Treemap } from 'recharts';
@@ -167,13 +167,15 @@ const ViewToggle = ({ view, onChange, showTrend = false, mobile = false }) => {
     );
 };
 
-const PortfolioStackedBar = ({ data }) => {
+const PortfolioStackedBar = ({ data, onProjectClick }) => {
     if (!data || data.length === 0) return null;
 
     const chartData = [...data]
         .sort((a, b) => b.avg_score - a.avg_score)
         .map(p => ({
+            id: p.id,
             name: p.name.length > 15 ? p.name.substring(0, 12) + '...' : p.name,
+            fullName: p.name,
             'Critical': p.critical_count,
             'High': p.high_count,
             'Medium': p.med_count
@@ -214,12 +216,36 @@ const PortfolioStackedBar = ({ data }) => {
                         <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: '20px', fontSize: '11px', fontWeight: 600 }} />
                         <Bar dataKey="Medium" stackId="a" fill="#eab308" radius={[0, 0, 0, 0]} barSize={24}>
                             <LabelList dataKey="Medium" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                            {chartData.map((entry, index) => (
+                                <Cell
+                                    key={`cell-med-${index}`}
+                                    fill="#eab308"
+                                    onClick={() => onProjectClick && onProjectClick(entry.id)}
+                                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                                />
+                            ))}
                         </Bar>
                         <Bar dataKey="High" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} barSize={24}>
                             <LabelList dataKey="High" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                            {chartData.map((entry, index) => (
+                                <Cell
+                                    key={`cell-high-${index}`}
+                                    fill="#f97316"
+                                    onClick={() => onProjectClick && onProjectClick(entry.id)}
+                                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                                />
+                            ))}
                         </Bar>
                         <Bar dataKey="Critical" stackId="a" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24}>
                             <LabelList dataKey="Critical" position="center" formatter={(v) => v > 0 ? v : ''} style={{ fill: '#fff', fontSize: 10, fontWeight: 700 }} />
+                            {chartData.map((entry, index) => (
+                                <Cell
+                                    key={`cell-crit-${index}`}
+                                    fill="#ef4444"
+                                    onClick={() => onProjectClick && onProjectClick(entry.id)}
+                                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                                />
+                            ))}
                         </Bar>
                     </BarChart>
                 </ResponsiveContainer>
@@ -242,7 +268,7 @@ const scoreBadgeClass = (score) => clsx(
                 "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
 );
 
-const PortfolioTable = ({ data }) => {
+const PortfolioTable = ({ data, onProjectClick }) => {
     if (!data || data.length === 0) return null;
 
     const rows = data.map((p) => {
@@ -255,8 +281,9 @@ const PortfolioTable = ({ data }) => {
             key: 'name',
             label: 'Project Name',
             render: (val, proj) => (
-                <Link to={`/projects/${proj.id}/risks`} title={val} className="block max-w-[200px] truncate font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <Link to={`/projects/${proj.id}/risks`} title={val} className="block max-w-[200px] truncate font-bold text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                     {val}
+                    <span className="block text-[10px] text-slate-400 font-semibold">{proj.code}</span>
                 </Link>
             ),
         },
@@ -501,9 +528,10 @@ const RiskCountHistogram = ({ data, onSliceClick }) => {
     );
 };
 
-const CategoryIntensityChart = ({ data }) => {
+const CategoryIntensityChart = ({ data, onCategoryClick }) => {
     if (!data || data.length === 0) return null;
     const chartData = data.map(c => ({
+        fullName: c.name,
         name: c.name.replace(' Risk', ''),
         'Score': Number(c.avg_score)
     }));
@@ -540,7 +568,14 @@ const CategoryIntensityChart = ({ data }) => {
                             if (val >= 3.5) color = '#ef4444'; // Red (>= 3.5)
                             else if (val >= 2.8) color = '#f97316'; // Orange (>= 2.8)
                             else if (val >= 2.0) color = '#eab308'; // Yellow (>= 2.0)
-                            return <Cell key={`cell-${index}`} fill={color} />;
+                            return (
+                                <Cell
+                                    key={`cell-${index}`}
+                                    fill={color}
+                                    onClick={() => onCategoryClick && onCategoryClick(entry.fullName || entry.name)}
+                                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                                />
+                            );
                         })}
                     </Bar>
                 </BarChart>
@@ -549,9 +584,15 @@ const CategoryIntensityChart = ({ data }) => {
     );
 };
 
-const AgingRisksChart = ({ data }) => {
+const AgingRisksChart = ({ data, onRiskClick }) => {
     if (!data || data.length === 0) return null;
-    const chartData = data.map(r => ({ name: r.risk_name, code: r.project_code, Days: r.aging_days })).slice(0, 10).reverse();
+    const chartData = data.map(r => ({
+        risk_id: r.risk_id,
+        project_id: r.project_id,
+        name: r.risk_name,
+        code: r.project_code,
+        Days: r.aging_days
+    })).slice(0, 10).reverse();
 
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
@@ -574,6 +615,14 @@ const AgingRisksChart = ({ data }) => {
                     />
                     <Bar dataKey="Days" fill="#f59e0b" radius={[0, 6, 6, 0]} maxBarSize={22}>
                         <LabelList dataKey="Days" position="right" offset={8} formatter={(v) => `${v}d`} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
+                        {chartData.map((entry, index) => (
+                            <Cell
+                                key={`cell-${index}`}
+                                fill="#f59e0b"
+                                onClick={() => onRiskClick && onRiskClick(entry)}
+                                className="cursor-pointer hover:opacity-80 transition-opacity"
+                            />
+                        ))}
                     </Bar>
                 </BarChart>
             </ResponsiveContainer>
@@ -581,9 +630,15 @@ const AgingRisksChart = ({ data }) => {
     );
 };
 
-const ScoreDeltaChart = ({ data }) => {
+const ScoreDeltaChart = ({ data, onRiskClick }) => {
     if (!data || data.length === 0) return null;
-    const chartData = data.map(r => ({ name: r.risk_name, code: r.project_code, 'Delta': r.delta })).slice(0, 10).reverse();
+    const chartData = data.map(r => ({
+        risk_id: r.risk_id,
+        project_id: r.project_id,
+        name: r.risk_name,
+        code: r.project_code,
+        'Delta': r.delta
+    })).slice(0, 10).reverse();
 
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
@@ -608,7 +663,12 @@ const ScoreDeltaChart = ({ data }) => {
                     <Bar dataKey="Delta" radius={[0, 6, 6, 0]} maxBarSize={22}>
                         <LabelList dataKey="Delta" position="right" offset={8} formatter={(v) => (v > 0 ? '+' : '') + v.toFixed(1)} style={{ fill: 'var(--graph-text)', fontSize: 10, fontWeight: 700 }} />
                         {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.Delta > 0 ? '#ef4444' : '#10b981'} />
+                            <Cell
+                                key={`cell-${index}`}
+                                fill={entry.Delta > 0 ? '#ef4444' : '#10b981'}
+                                onClick={() => onRiskClick && onRiskClick(entry)}
+                                className="cursor-pointer hover:opacity-80 transition-opacity"
+                            />
                         ))}
                     </Bar>
                 </BarChart>
@@ -622,11 +682,11 @@ const scoreSeverityColor = (val) => (
 );
 
 const HighestEverTreemapCell = (props) => {
-    const { x, y, width, height, name, score } = props;
+    const { x, y, width, height, name, score, onRiskClick, project_id, risk_id } = props;
     if (!width || !height || width <= 0 || height <= 0 || score === undefined) return null;
     const showLabel = width > 55 && height > 34;
     return (
-        <g>
+        <g onClick={() => onRiskClick && onRiskClick({ project_id, risk_id })} className="cursor-pointer hover:opacity-85 transition-opacity">
             <rect x={x} y={y} width={width} height={height} style={{ fill: scoreSeverityColor(score), stroke: 'var(--bg-card)', strokeWidth: 2 }} />
             {showLabel && (
                 <>
@@ -640,14 +700,21 @@ const HighestEverTreemapCell = (props) => {
     );
 };
 
-const HighestEverChart = ({ data }) => {
+const HighestEverChart = ({ data, onRiskClick }) => {
     if (!data || data.length === 0) return null;
-    const chartData = data.slice(0, 10).map(r => ({ name: r.risk_name, code: r.project_code, score: r.score, size: Math.max(r.score, 0.1) }));
+    const chartData = data.slice(0, 10).map(r => ({
+        risk_id: r.risk_id,
+        project_id: r.project_id,
+        name: r.risk_name,
+        code: r.project_code,
+        score: r.score,
+        size: Math.max(r.score, 0.1)
+    }));
 
     return (
         <div className="flex-1 min-h-[400px] w-full px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
-                <Treemap data={chartData} dataKey="size" stroke="var(--bg-card)" content={<HighestEverTreemapCell />}>
+                <Treemap data={chartData} dataKey="size" stroke="var(--bg-card)" content={<HighestEverTreemapCell onRiskClick={onRiskClick} />}>
                     <Tooltip
                         formatter={(_v, _n, p) => [p.payload.score?.toFixed(1) ?? '-', p.payload.code]}
                         labelFormatter={(_l, p) => p?.[0]?.payload?.name}
@@ -659,11 +726,23 @@ const HighestEverChart = ({ data }) => {
     );
 };
 
-const CategoryIntensityTable = ({ data }) => {
+const CategoryIntensityTable = ({ data, onCategoryClick }) => {
     if (!data || data.length === 0) return null;
 
     const columns = [
-        { key: 'name', label: 'Taxonomy Category', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        {
+            key: 'name',
+            label: 'Taxonomy Category',
+            render: (val, row) => (
+                <button
+                    type="button"
+                    onClick={() => onCategoryClick && onCategoryClick(row.name)}
+                    className="font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:underline text-left cursor-pointer transition-colors"
+                >
+                    {val}
+                </button>
+            ),
+        },
         { key: 'exposed_projects', label: 'Exposed Projects', className: 'text-center', render: (val) => <span className="text-slate-600 dark:text-slate-400 font-bold">{val}</span> },
         {
             key: 'intensity',
@@ -697,12 +776,24 @@ const CategoryIntensityTable = ({ data }) => {
     );
 };
 
-const CategoryStageExposureTable = ({ data, stage }) => {
+const CategoryStageExposureTable = ({ data, stage, onCategoryClick }) => {
     const rows = (data || []).filter((r) => r.stage === stage);
     if (rows.length === 0) return <p className="p-4 text-slate-400 text-sm">No categories have a High+ risk across any {stage} project.</p>;
 
     const columns = [
-        { key: 'category', label: 'Taxonomy Category', render: (val) => <span className="font-semibold text-slate-700 dark:text-slate-300">{val}</span> },
+        {
+            key: 'category',
+            label: 'Taxonomy Category',
+            render: (val) => (
+                <button
+                    type="button"
+                    onClick={() => onCategoryClick && onCategoryClick(val)}
+                    className="font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:underline text-left cursor-pointer transition-colors"
+                >
+                    {val}
+                </button>
+            ),
+        },
         {
             key: 'high_risk_projects',
             label: 'High+ Risk Projects',
@@ -1476,6 +1567,14 @@ const RiskDashboard = () => {
     const [highestEverView, setHighestEverView] = useState('table');
     const [activeModalRating, setActiveModalRating] = useState(null);
     const [activeModalDept, setActiveModalDept] = useState(null);
+    const [activeModalCategory, setActiveModalCategory] = useState(null);
+    const navigate = useNavigate();
+
+    const handleRiskNavigate = (r) => {
+        if (r?.project_id) {
+            navigate(`/projects/${r.project_id}/risks${r.risk_id ? `?highlight=${r.risk_id}` : ''}`);
+        }
+    };
 
     const getStageCapacity = (stageName) => {
         if (!data || !data.portfolio_summary || !data.project_capacities) return 0;
@@ -1804,14 +1903,14 @@ const RiskDashboard = () => {
                     }
                 >
                     {categoryView === 'graph' ? (
-                        <CategoryIntensityChart data={data.category_intensity} />
+                        <CategoryIntensityChart data={data.category_intensity} onCategoryClick={setActiveModalCategory} />
                     ) : categoryView === 'trend' ? (
                         <div className="flex flex-col gap-6 w-full">
                             <CategoryHistoricalChart data={data.category_historical} />
                             <CategoryTrendTable data={data.category_historical} />
                         </div>
                     ) : (
-                        <CategoryIntensityTable data={data.category_intensity} />
+                        <CategoryIntensityTable data={data.category_intensity} onCategoryClick={setActiveModalCategory} />
                     )}
                     <div className="flex lg:hidden justify-center pt-4">
                         <ViewToggle view={categoryView} onChange={setCategoryView} showTrend={true} mobile />
@@ -1853,7 +1952,7 @@ const RiskDashboard = () => {
                         </div>
                     }
                 >
-                    <CategoryStageExposureTable data={data.category_stage_exposure} stage={exposureStage} />
+                    <CategoryStageExposureTable data={data.category_stage_exposure} stage={exposureStage} onCategoryClick={setActiveModalCategory} />
                 </GraphCard>
 
                 {/* Department Level Risks Curve */}
@@ -1904,7 +2003,19 @@ const RiskDashboard = () => {
                 </GraphCard>
             </div>
 
-            {/* Risk Watchlist: aging, biggest movers, all-time highs */}
+            {/* Risk Watchlist Section Header & Row */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-6 pb-2 border-b border-slate-200/60 dark:border-slate-800/80">
+                <div>
+                    <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                        <ShieldAlert size={20} className="text-rose-500" />
+                        Highest Priority & Key Risk Movers
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        Critical watchlist: highest aging ownership reviews, largest score movements, and highest risk scores to date vs last snapshot
+                    </p>
+                </div>
+            </div>
+
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                 <GraphCard
                     className="border border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden bg-tint-amber min-h-[500px]"
@@ -1926,13 +2037,13 @@ const RiskDashboard = () => {
                     }
                 >
                     {agingView === 'graph' ? (
-                        <AgingRisksChart data={data.top_aging_risks} />
+                        <AgingRisksChart data={data.top_aging_risks} onRiskClick={handleRiskNavigate} />
                     ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px] max-h-[400px] overflow-y-auto">
                             {(!data.top_aging_risks || data.top_aging_risks.length === 0) ? (
                                 <p className="p-4 text-slate-400 text-sm">No risks are overdue for owner review.</p>
                             ) : data.top_aging_risks.map((r, i) => (
-                                <Link key={i} to={`/projects/${r.project_id}/risks`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                <Link key={i} to={`/projects/${r.project_id}/risks${r.risk_id ? `?highlight=${r.risk_id}` : ''}`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                     <div className="min-w-0">
                                         <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">{r.risk_name}</p>
                                         <p className="text-[11px] text-slate-400">{r.project_code}</p>
@@ -1970,16 +2081,16 @@ const RiskDashboard = () => {
                     }
                 >
                     {deltaView === 'graph' ? (
-                        <ScoreDeltaChart data={data.top_score_deltas} />
+                        <ScoreDeltaChart data={data.top_score_deltas} onRiskClick={handleRiskNavigate} />
                     ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px] max-h-[400px] overflow-y-auto">
                             {(!data.top_score_deltas || data.top_score_deltas.length === 0) ? (
                                 <p className="p-4 text-slate-400 text-sm">No risk score changes since the last snapshot.</p>
                             ) : data.top_score_deltas.map((r, i) => (
-                                <Link key={i} to={`/projects/${r.project_id}/risks`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                <Link key={i} to={`/projects/${r.project_id}/risks${r.risk_id ? `?highlight=${r.risk_id}` : ''}`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                     <div className="min-w-0">
                                         <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">{r.risk_name}</p>
-                                        <p className="text-[11px] text-slate-400">{r.project_code} &middot; {r.previous_score.toFixed(1)} &rarr; {r.score.toFixed(1)}</p>
+                                        <p className="text-[11px] text-slate-400">{r.project_code} &middot; {r.previous_score != null ? r.previous_score.toFixed(1) : '-'} &rarr; {r.score.toFixed(1)}</p>
                                     </div>
                                     <span className={clsx(
                                         "shrink-0 inline-flex items-center gap-1 rounded-full text-[11px] font-bold px-2.5 py-1",
@@ -2008,6 +2119,9 @@ const RiskDashboard = () => {
                                     'Project': r.project_code,
                                     'Risk': r.risk_name,
                                     'Score': r.score,
+                                    'Last Snapshot Score': r.last_snapshot_score,
+                                    'Last Snapshot Date': r.last_snapshot_date,
+                                    'Delta vs Last Snapshot': r.delta_vs_last_snapshot,
                                     'Previous High': r.previous_high
                                 })),
                                 'Highest_Scores_To_Date',
@@ -2017,20 +2131,37 @@ const RiskDashboard = () => {
                     }
                 >
                     {highestEverView === 'graph' ? (
-                        <HighestEverChart data={data.top_highest_ever_risks} />
+                        <HighestEverChart data={data.top_highest_ever_risks} onRiskClick={handleRiskNavigate} />
                     ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/50 text-[12px] max-h-[400px] overflow-y-auto">
                             {(!data.top_highest_ever_risks || data.top_highest_ever_risks.length === 0) ? (
-                                <p className="p-4 text-slate-400 text-sm">No risks at an all-time high right now.</p>
+                                <p className="p-4 text-slate-400 text-sm">No risks recorded yet.</p>
                             ) : data.top_highest_ever_risks.map((r, i) => (
-                                <Link key={i} to={`/projects/${r.project_id}/risks`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                <Link key={i} to={`/projects/${r.project_id}/risks${r.risk_id ? `?highlight=${r.risk_id}` : ''}`} className="flex items-center justify-between gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                     <div className="min-w-0">
                                         <p className="font-semibold text-slate-700 dark:text-slate-300 truncate">{r.risk_name}</p>
-                                        <p className="text-[11px] text-slate-400">{r.project_code}</p>
+                                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                                            <span className="font-bold text-slate-500 dark:text-slate-400">{r.project_code}</span>
+                                            <span>&middot;</span>
+                                            <span>Last snapshot: <strong className="text-slate-600 dark:text-slate-300 font-medium">{r.last_snapshot_score != null ? Number(r.last_snapshot_score).toFixed(1) : '-'}</strong>{r.last_snapshot_date ? ` (${r.last_snapshot_date})` : ''}</span>
+                                        </div>
                                     </div>
-                                    <span className={scoreBadgeClass(r.score)}>
-                                        <Award size={11} className="inline mr-1 -mt-0.5" />{r.score.toFixed(1)}
-                                    </span>
+                                    <div className="shrink-0 flex items-center gap-2">
+                                        {r.delta_vs_last_snapshot != null && r.delta_vs_last_snapshot !== 0 && (
+                                            <span className={clsx(
+                                                "text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5",
+                                                r.delta_vs_last_snapshot > 0 
+                                                    ? "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400" 
+                                                    : "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                            )}>
+                                                {r.delta_vs_last_snapshot > 0 ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
+                                                {r.delta_vs_last_snapshot > 0 ? `+${Number(r.delta_vs_last_snapshot).toFixed(1)}` : Number(r.delta_vs_last_snapshot).toFixed(1)}
+                                            </span>
+                                        )}
+                                        <span className={scoreBadgeClass(r.score)}>
+                                            <Award size={11} className="inline mr-1 -mt-0.5" />{r.score.toFixed(1)}
+                                        </span>
+                                    </div>
                                 </Link>
                             ))}
                         </div>
@@ -2134,6 +2265,62 @@ const RiskDashboard = () => {
                                     ))
                             ) : (
                                 <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found for this department.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+            {/* Category Risks Popup Modal */}
+            {activeModalCategory && createPortal(
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in">
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span className="h-3.5 w-3.5 rounded-full bg-blue-500 animate-pulse" />
+                                    {activeModalCategory} Category Risks
+                                </h3>
+                            </div>
+                            <button
+                                onClick={() => setActiveModalCategory(null)}
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="my-4 overflow-y-auto max-h-[60vh] pr-2 space-y-3">
+                            {data.all_risks && data.all_risks.filter(r => 
+                                (r.category_name && r.category_name.toLowerCase().trim() === activeModalCategory.toLowerCase().trim()) ||
+                                (r.category_name && r.category_name.replace(/ Risk$/i, '').trim().toLowerCase() === activeModalCategory.replace(/ Risk$/i, '').trim().toLowerCase())
+                            ).length > 0 ? (
+                                [...data.all_risks]
+                                    .filter(r => 
+                                        (r.category_name && r.category_name.toLowerCase().trim() === activeModalCategory.toLowerCase().trim()) ||
+                                        (r.category_name && r.category_name.replace(/ Risk$/i, '').trim().toLowerCase() === activeModalCategory.replace(/ Risk$/i, '').trim().toLowerCase())
+                                    )
+                                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                                    .map((risk, idx) => (
+                                        <Link
+                                            key={idx}
+                                            to={`/projects/${risk.project_id}/risks${risk.id ? `?highlight=${risk.id}` : ''}`}
+                                            onClick={() => setActiveModalCategory(null)}
+                                            className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate group-hover/risk:text-blue-600 dark:group-hover/risk:text-blue-400 transition-colors">{risk.risk_name}</h4>
+                                                <p className="text-xs text-slate-400 font-bold mt-1 truncate">{risk.project_name} ({risk.project_code})</p>
+                                            </div>
+                                            <span className="text-sm font-black text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-3.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm min-w-[58px] text-center ml-4 shrink-0">
+                                                {risk.score}
+                                            </span>
+                                        </Link>
+                                    ))
+                            ) : (
+                                <p className="text-center text-sm font-bold text-slate-400 py-8">No risks found for this category.</p>
                             )}
                         </div>
                     </div>
