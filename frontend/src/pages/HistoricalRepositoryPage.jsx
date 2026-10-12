@@ -178,9 +178,9 @@ const HistoricalRepositoryPage = () => {
           <button
             type="button"
             onClick={() => setCompareOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md bg-slate-900 dark:bg-slate-100 px-4 py-2.5 text-[12px] font-bold text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition shadow-sm shrink-0"
+            className="inline-flex items-center gap-2 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border dark:border-slate-700 px-4 py-2.5 text-[12px] font-bold text-white dark:text-slate-100 transition shadow-sm shrink-0"
           >
-            <GitCompare size={14} /> Compare Snapshots
+            <GitCompare size={14} className="text-blue-500 dark:text-blue-400" /> Compare Snapshots
           </button>
         </div>
 

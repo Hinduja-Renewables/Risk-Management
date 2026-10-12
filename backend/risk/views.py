@@ -225,6 +225,7 @@ def _maybe_ack_owner(risk, user):
     if is_owner:
         risk.owner_last_acknowledged_at = timezone.now()
         risk.save(update_fields=['owner_last_acknowledged_at'])
+    return bool(is_owner)
 
 
 def _set_auth_cookies(response, request, access_token, refresh_token):
@@ -934,8 +935,6 @@ class ProjectViewSet(viewsets.ModelViewSet):
         date_a_str = request.query_params.get('date_a')
         date_b_str = request.query_params.get('date_b')
 
-        if not project_id:
-            return Response({'project': 'This field is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if not date_a_str or not date_b_str:
             return Response({'detail': 'Both date_a and date_b are required.'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -945,21 +944,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
         except ValueError:
             return Response({'detail': 'Dates must use YYYY-MM-DD format.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        project = get_object_or_404(self.get_queryset(), pk=project_id)
+        visible_projects = self.get_queryset()
+        if project_id and project_id != 'all':
+            target_projects = visible_projects.filter(pk=project_id)
+            if not target_projects.exists():
+                return Response({'project': 'Project not found.'}, status=status.HTTP_404_NOT_FOUND)
+            single_project = target_projects.first()
+        else:
+            target_projects = visible_projects
+            single_project = None
 
         compare_fields = [
             'likelihood', 'impact', 'weightage', 'risk_score',
             'financial_impact', 'other_impact', 'justification', 'mitigation_action',
         ]
 
-        def snapshots_by_sub_risk(snap_date):
-            rows = RiskSnapshot.objects.select_related('sub_risk__category').filter(
-                project=project, snapshot_date=snap_date
+        def snapshots_by_key(snap_date):
+            rows = RiskSnapshot.objects.select_related('project', 'sub_risk__category').filter(
+                project__in=target_projects, snapshot_date=snap_date
             )
-            return {row.sub_risk_id: row for row in rows}
+            return {(row.project_id, row.sub_risk_id): row for row in rows}
 
-        snaps_a = snapshots_by_sub_risk(date_a)
-        snaps_b = snapshots_by_sub_risk(date_b)
+        snaps_a = snapshots_by_key(date_a)
+        snaps_b = snapshots_by_key(date_b)
 
         def field_value(snapshot, field):
             value = getattr(snapshot, field)
@@ -974,10 +981,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 return old_val != new_val
 
         results = []
-        for sub_risk_id in set(snaps_a.keys()) | set(snaps_b.keys()):
-            row_a = snaps_a.get(sub_risk_id)
-            row_b = snaps_b.get(sub_risk_id)
-            sub_risk = (row_a or row_b).sub_risk
+        for key in set(snaps_a.keys()) | set(snaps_b.keys()):
+            row_a = snaps_a.get(key)
+            row_b = snaps_b.get(key)
+            sample_row = row_a or row_b
+            sub_risk = sample_row.sub_risk
+            proj = sample_row.project
 
             if row_a and not row_b:
                 status_label = 'removed'
@@ -997,19 +1006,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 changed_fields = compare_fields
 
             results.append({
-                'sub_risk_id': sub_risk_id,
+                'project_id': proj.id,
+                'project_code': proj.code,
+                'project_name': proj.name,
+                'sub_risk_id': sub_risk.id,
                 'sub_risk_name': sub_risk.name,
-                'category_name': sub_risk.category.name,
+                'category_name': sub_risk.category.name if sub_risk.category else 'Uncategorized',
                 'status': status_label,
                 'changed_fields': changed_fields,
                 'old': old_data,
                 'new': new_data,
             })
 
-        results.sort(key=lambda r: (r['category_name'], r['sub_risk_name']))
+        results.sort(key=lambda r: (r['project_code'], r['category_name'], r['sub_risk_name']))
 
         return Response({
-            'project': project.id,
+            'project': single_project.id if single_project else 'all',
+            'project_name': single_project.name if single_project else 'All Projects',
             'date_a': date_a.isoformat(),
             'date_b': date_b.isoformat(),
             'results': results,
@@ -1233,6 +1246,23 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         risk.is_justification_acknowledged = True
         risk.save()
         return Response({'status': 'justification acknowledged'})
+
+    @action(detail=True, methods=['post'])
+    def acknowledge(self, request, pk=None):
+        """Owner confirms the current assessment still holds without editing it,
+        resetting the aging clock -- same stamp an owner's own edit would leave."""
+        risk = self.get_object()
+        if not _maybe_ack_owner(risk, request.user):
+            return Response(
+                {'detail': "Only members of the risk's owning department or role can acknowledge it."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        create_audit_log(
+            request.user, "ACKNOWLEDGE", "Risk",
+            f"Acknowledged current assessment for project {risk.project.code}: {risk.sub_risk.name}",
+            request, risk_entry=risk,
+        )
+        return Response(self.get_serializer(self.get_object()).data)
 
     @action(detail=True, methods=['get'])
     def escalate_preview(self, request, pk=None):
@@ -2652,6 +2682,8 @@ class DashboardViewSet(viewsets.ViewSet):
                 'project_id': entry.project.id,
                 'project_name': entry.project.name,
                 'project_code': entry.project.code,
+                'category_name': entry.sub_risk.category.name if entry.sub_risk and entry.sub_risk.category else 'Uncategorized',
+                'category_id': entry.sub_risk.category_id if entry.sub_risk else None,
                 'risk_name': entry.sub_risk.name,
                 'rating': rating,
                 'score': round(score, 1),
@@ -2672,6 +2704,7 @@ class DashboardViewSet(viewsets.ViewSet):
             aging_days = (now_dt - reference).days
             if aging_days >= AGING_THRESHOLD_DAYS:
                 aging_candidates.append({
+                    'risk_id': entry.id,
                     'project_id': entry.project_id,
                     'project_name': entry.project.name,
                     'project_code': entry.project.code,
@@ -2702,29 +2735,35 @@ class DashboardViewSet(viewsets.ViewSet):
             score = float(entry.risk_score)
 
             prior = latest_snapshot_by_risk.get(key)
+            prior_score = round(float(prior.risk_score), 1) if prior else None
+            prior_max = historical_max_by_risk.get(key)
+
             if prior:
                 delta = round(score - float(prior.risk_score), 1)
                 if delta != 0:
                     delta_candidates.append({
+                        'risk_id': entry.id,
                         'project_id': entry.project_id,
                         'project_name': entry.project.name,
                         'project_code': entry.project.code,
                         'risk_name': entry.sub_risk.name,
                         'score': round(score, 1),
-                        'previous_score': round(float(prior.risk_score), 1),
+                        'previous_score': prior_score,
                         'delta': delta,
                     })
 
-            prior_max = historical_max_by_risk.get(key)
-            if prior_max is None or score >= prior_max:
-                highest_ever_candidates.append({
-                    'project_id': entry.project_id,
-                    'project_name': entry.project.name,
-                    'project_code': entry.project.code,
-                    'risk_name': entry.sub_risk.name,
-                    'score': round(score, 1),
-                    'previous_high': round(prior_max, 1) if prior_max is not None else None,
-                })
+            highest_ever_candidates.append({
+                'risk_id': entry.id,
+                'project_id': entry.project_id,
+                'project_name': entry.project.name,
+                'project_code': entry.project.code,
+                'risk_name': entry.sub_risk.name,
+                'score': round(score, 1),
+                'last_snapshot_score': prior_score,
+                'last_snapshot_date': prior.snapshot_date.isoformat() if prior else None,
+                'previous_high': round(prior_max, 1) if prior_max is not None else None,
+                'delta_vs_last_snapshot': round(score - prior_score, 1) if prior_score is not None else None,
+            })
 
         delta_candidates.sort(key=lambda r: abs(r['delta']), reverse=True)
         top_score_deltas = delta_candidates[:10]
