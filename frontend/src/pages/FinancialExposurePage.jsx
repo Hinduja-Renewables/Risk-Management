@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Too
 import { X } from 'lucide-react';
 import PageTitleBar from '../components/common/PageTitleBar';
 import MultiSelect from '../components/common/MultiSelect';
+import { useAuth } from '../contexts/AuthContext';
 import { matchesRiskFilters } from '../utils/riskFilters';
 import { EXPOSURE_BANDS, exposureBandFor } from '../utils/financialExposure';
 
@@ -16,6 +17,7 @@ const uniqueSorted = (values, compare = (a, b) => String(a).localeCompare(String
   [...new Set(values.filter(Boolean))].sort(compare).map((v) => ({ id: v, label: v }));
 
 const FinancialExposurePage = () => {
+  const { canView } = useAuth();
   const [risks, setRisks] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,13 +27,17 @@ const FinancialExposurePage = () => {
   const [categoryFilter, setCategoryFilter] = useState([]);
 
   useEffect(() => {
+    if (!canView('financial_exposure')) {
+      setLoading(false);
+      return;
+    }
     Promise.all([axios.get('/api/risks/'), axios.get('/api/projects/')])
       .then(([riskRes, projectRes]) => {
         setRisks(riskRes.data);
         setProjects(projectRes.data);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [canView]);
 
   const rows = useMemo(() => {
     const projectById = new Map(projects.map((p) => [String(p.id), p]));
@@ -83,6 +89,23 @@ const FinancialExposurePage = () => {
     name: band.label,
     count: filtered.filter((r) => r.band === band.label).length,
   }));
+
+  if (!canView('financial_exposure')) {
+    return (
+      <div className="space-y-6 pb-8">
+        <PageTitleBar
+          title="Financial Exposure"
+          subtitle="Quantified risks across all projects, by potential liability"
+        />
+        <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 rounded-md border border-enterprise-line">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Access Denied</h2>
+          <p className="text-slate-600 dark:text-slate-400">
+            You do not have the required permissions to view Financial Exposure. Please contact your system administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-8">

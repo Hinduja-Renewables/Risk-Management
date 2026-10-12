@@ -49,6 +49,13 @@ class HasModuleAccess(permissions.BasePermission):
                     return is_admin_or_approver(request.user)
                 return system_approvals
 
+            # If requesting read-only access to projects or risks, financial_exposure view permission also grants it
+            if module_name in ('projects', 'risks') and request.method in permissions.SAFE_METHODS:
+                fin_perms = permissions_map.get('financial_exposure', {})
+                has_fin_view = (fin_perms.get('view', False) if isinstance(fin_perms, dict) else fin_perms in ('view', 'edit'))
+                if has_fin_view:
+                    return True
+
             perms = permissions_map.get(module_name, {})
 
             # Handle the risks module special format.
