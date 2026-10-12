@@ -444,7 +444,7 @@ const ProjectRiskSheet = () => {
     // Desktop-only: view opens as a modal over the matrix instead of navigating
     // to the mobile subpage route.
     const [detailRisk, setDetailRisk] = useState(null);
-    const { canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, user } = useAuth();
+    const { canView, canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -1734,7 +1734,7 @@ const ProjectRiskSheet = () => {
                     </SectionCard>
                 )}
 
-                {showReportingSummary && (reportingSummary.highestCategory || reportingSummary.highestDepartment || reportingSummary.totalFinancialExposure > 0) && (
+                {showReportingSummary && (reportingSummary.highestCategory || reportingSummary.highestDepartment || (canView('financial_exposure') && reportingSummary.totalFinancialExposure > 0)) && (
                     <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                         {reportingSummary.highestCategory && (
                             <>Highest risk category: <strong className="text-slate-900 dark:text-slate-100">{reportingSummary.highestCategory.name}</strong> ({reportingSummary.highestCategory.avg.toFixed(1)}). </>
@@ -1742,7 +1742,9 @@ const ProjectRiskSheet = () => {
                         {reportingSummary.highestDepartment && (
                             <>Highest risk department: <strong className="text-slate-900 dark:text-slate-100">{reportingSummary.highestDepartment.name}</strong> ({reportingSummary.highestDepartment.avg.toFixed(1)}). </>
                         )}
-                        Total financial exposure: <strong className="text-slate-900 dark:text-slate-100">₹{reportingSummary.totalFinancialExposure.toLocaleString()} Cr</strong>.
+                        {canView('financial_exposure') && (
+                            <>Total financial exposure: <strong className="text-slate-900 dark:text-slate-100">₹{reportingSummary.totalFinancialExposure.toLocaleString()} Cr</strong>.</>
+                        )}
                     </div>
                 )}
 

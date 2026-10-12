@@ -126,10 +126,22 @@ describe('AuthContext object-shaped module permissions', () => {
     expect(result.current.canEdit('notifications')).toBe(false);
   });
 
+  it('correctly evaluates financial_exposure permissions', async () => {
+    const granted = await withUser({ financial_exposure: { view: true, edit: false } });
+    expect(granted.current.canView('financial_exposure')).toBe(true);
+
+    const denied = await withUser({ financial_exposure: { view: false, edit: false } });
+    expect(denied.current.canView('financial_exposure')).toBe(false);
+
+    const wildcard = await withUser({ all: 'edit' });
+    expect(wildcard.current.canView('financial_exposure')).toBe(true);
+  });
+
   it('treats a missing module key as no access', async () => {
     const result = await withUser({});
     expect(result.current.canView('notifications')).toBe(false);
     expect(result.current.canEdit('notifications')).toBe(false);
+    expect(result.current.canView('financial_exposure')).toBe(false);
   });
 });
 

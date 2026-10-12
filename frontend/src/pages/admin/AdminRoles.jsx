@@ -25,6 +25,7 @@ const AdminRoles = () => {
         { id: 'dashboard', label: 'Dashboard', noEdit: true },
         { id: 'projects', label: 'Projects' },
         { id: 'enterprise_risk', label: 'Enterprise Risks' },
+        { id: 'financial_exposure', label: 'Financial Exposure', noEdit: true },
         { id: 'system_settings', label: 'System Settings' },
         { id: 'audit_logs', label: 'Audit Logs', noEdit: true },
     ];

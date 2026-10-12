@@ -61,6 +61,8 @@ const AuthProvider = ({ children }) => {
     // Check permissions
     const canView = (moduleName) => {
         if (user?.user?.is_superuser) return true;
+        const allPerm = user?.role_details?.module_permissions?.all;
+        if (allPerm === 'edit' || allPerm === 'view') return true;
         const perm = user?.role_details?.module_permissions?.[moduleName];
         if (moduleName.endsWith('_approvals') && user?.role_details?.module_permissions?.system_approvals) {
             return true;
@@ -76,6 +78,8 @@ const AuthProvider = ({ children }) => {
 
     const canEdit = (moduleName) => {
         if (user?.user?.is_superuser) return true;
+        const allPerm = user?.role_details?.module_permissions?.all;
+        if (allPerm === 'edit') return true;
         const perm = user?.role_details?.module_permissions?.[moduleName];
         if (moduleName.endsWith('_approvals') && user?.role_details?.module_permissions?.system_approvals) {
             return true;
