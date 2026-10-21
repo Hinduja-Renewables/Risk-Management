@@ -9,6 +9,7 @@ import { Plus, X, Edit2, Trash2, Filter, Activity, Zap, Layers, Calendar, Upload
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import clsx from 'clsx';
+import { loadXlsx } from '../utils/lazyXlsx';
 
 const MonthPicker = ({ value, onChange }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -135,6 +136,11 @@ const ProjectConfigurationPage = () => {
     const [importMonth, setImportMonth] = useState('');
     const [importFile, setImportFile] = useState(null);
     const [isImporting, setIsImporting] = useState(false);
+    // 'snapshot' = monthly HREPL register; 'psp' = PSP (Beta) template into one project
+    const [importMode, setImportMode] = useState('snapshot');
+    const [importProjectId, setImportProjectId] = useState('');
+    const [importSheets, setImportSheets] = useState([]);
+    const [importSheet, setImportSheet] = useState('');
 
     const [formData, setFormData] = useState({ 
         name: '', 
@@ -146,6 +152,7 @@ const ProjectConfigurationPage = () => {
         taken_type: '',
         installation_type: '',
         capacity_mw: '',
+        is_psp: false,
         next_review_date: '',
         assessment_date: ''
     });
@@ -212,6 +219,7 @@ const ProjectConfigurationPage = () => {
             technology: 'Solar',
             taken_type: '',
             capacity_mw: '',
+            is_psp: false,
             next_review_date: '',
             assessment_date: ''
         });
@@ -229,6 +237,7 @@ const ProjectConfigurationPage = () => {
             taken_type: project.taken_type || '',
             installation_type: project.installation_type || '',
             capacity_mw: project.capacity_mw || '',
+            is_psp: !!project.is_psp,
             next_review_date: project.next_review_date || '',
             assessment_date: project.assessment_date || ''
         });
@@ -241,14 +250,66 @@ const ProjectConfigurationPage = () => {
         setIsModalOpen(true);
     };
 
-    const openImportModal = () => {
+    const openImportModal = (mode = 'snapshot') => {
+        setImportMode(mode);
         setImportMonth('');
         setImportFile(null);
+        setImportProjectId('');
+        setImportSheets([]);
+        setImportSheet('');
         setIsImportModalOpen(true);
+    };
+
+    const pspProjects = projects.filter(p => p.is_psp);
+
+    // Default the sheet to the one named after the project code, else one named *PSP*, else the first.
+    const pickSheet = (sheets, projectId) => {
+        const code = projects.find(p => String(p.id) === String(projectId))?.code;
+        if (sheets.includes(code)) return code;
+        return sheets.find(name => /psp/i.test(name)) || sheets[0] || '';
+    };
+
+    const handleImportFileChange = async (file) => {
+        setImportFile(file);
+        setImportSheets([]);
+        setImportSheet('');
+        if (!file || importMode !== 'psp') return;
+        try {
+            const XLSX = await loadXlsx();
+            const sheets = XLSX.read(await file.arrayBuffer(), { bookSheets: true }).SheetNames;
+            setImportSheets(sheets);
+            setImportSheet(pickSheet(sheets, importProjectId));
+        } catch {
+            pushToast({ type: 'error', title: 'Unreadable file', message: 'Could not read sheets from this workbook.' });
+        }
+    };
+
+    const handlePspImportSubmit = async () => {
+        if (!importProjectId || !importFile) {
+            pushToast({ type: 'error', title: 'Missing fields', message: 'Please select a PSP project and upload an Excel file.' });
+            return;
+        }
+        setIsImporting(true);
+        try {
+            const formDataObj = new FormData();
+            formDataObj.append('file', importFile);
+            formDataObj.append('sheet', importSheet);
+            const res = await axios.post(`/api/projects/${importProjectId}/import_psp/`, formDataObj, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            pushToast({ type: 'success', title: 'Import Successful', message: res.data.message });
+            setIsImportModalOpen(false);
+            fetchProjects();
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Import Failed', message: err.response?.data?.detail || 'Failed to import PSP register.' });
+        } finally {
+            setIsImporting(false);
+        }
     };
 
     const handleImportSubmit = async (e) => {
         e.preventDefault();
+        if (importMode === 'psp') return handlePspImportSubmit();
         if (!importMonth || !importFile) {
             pushToast({ type: 'error', title: 'Missing fields', message: 'Please select a month and upload an Excel file.' });
             return;
@@ -298,7 +359,12 @@ const ProjectConfigurationPage = () => {
                         {project.code.substring(0, 2)}
                     </div>
                     <div>
-                        <p className="font-bold !text-black dark:!text-white !mb-0">{project.name}</p>
+                        <p className="font-bold !text-black dark:!text-white !mb-0">
+                            {project.name}
+                            {project.is_psp && (
+                                <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-100 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/20 align-middle">PSP (Beta)</span>
+                            )}
+                        </p>
                         <p className="text-[11px] font-mono text-slate-500 mt-0.5">{project.code} • {project.location || 'No Location'}</p>
                     </div>
                 </div>
@@ -524,6 +590,16 @@ const ProjectConfigurationPage = () => {
                                                 <option value="Roof Top">Roof Top</option>
                                             </select>
                                         </div>
+                                        <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                className="h-4 w-4 rounded border-slate-300"
+                                                checked={formData.is_psp}
+                                                onChange={e => setFormData({...formData, is_psp: e.target.checked})}
+                                            />
+                                            PSP (Beta)
+                                            <span className="text-[11px] font-normal text-slate-400">Risk register follows the PSP Excel template</span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
@@ -640,7 +716,7 @@ const ProjectConfigurationPage = () => {
                     <div className="py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
                         <div>
                             <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                                Import Monthly Snapshot
+                                {importMode === 'psp' ? 'Import PSP Register (Beta)' : 'Import Monthly Snapshot'}
                             </h2>
                         </div>
                         <button 
@@ -654,7 +730,41 @@ const ProjectConfigurationPage = () => {
                     
                     <form onSubmit={handleImportSubmit} className="p-0 flex flex-col">
                         <div className="p-8 space-y-6 overflow-visible">
-                            {/* Month field */}
+                            {importMode === 'psp' ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="field-label">PSP Project</label>
+                                    <select
+                                        className="field-input h-10"
+                                        value={importProjectId}
+                                        onChange={e => {
+                                            setImportProjectId(e.target.value);
+                                            if (importSheets.length) setImportSheet(pickSheet(importSheets, e.target.value));
+                                        }}
+                                        disabled={isImporting}
+                                        required
+                                    >
+                                        <option value="">Select PSP project</option>
+                                        {pspProjects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}
+                                    </select>
+                                    <p className="text-[10px] text-slate-400 mt-1 italic">
+                                        {pspProjects.length ? 'Rated rows are created or updated on this project; unrated rows are skipped.' : 'No projects are flagged PSP (Beta) yet.'}
+                                    </p>
+                                </div>
+                                <div>
+                                    <label className="field-label">Sheet</label>
+                                    <select
+                                        className="field-input h-10"
+                                        value={importSheet}
+                                        onChange={e => setImportSheet(e.target.value)}
+                                        disabled={isImporting || !importSheets.length}
+                                    >
+                                        {!importSheets.length && <option value="">Choose a file first</option>}
+                                        {importSheets.map(name => <option key={name} value={name}>{name}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+                            ) : (
                             <div className="relative z-50">
                                 <label className="field-label">Select Month</label>
                                 <MonthPicker 
@@ -666,6 +776,7 @@ const ProjectConfigurationPage = () => {
                                     All risks will be imported and stamped on the last day of this month.
                                 </p>
                             </div>
+                            )}
 
                             {/* File field */}
                             <div>
@@ -679,7 +790,7 @@ const ProjectConfigurationPage = () => {
                                         accept=".xlsm,.xlsx"
                                         id="import-file-input"
                                         className="hidden"
-                                        onChange={e => setImportFile(e.target.files[0] || null)}
+                                        onChange={e => handleImportFileChange(e.target.files[0] || null)}
                                         disabled={isImporting}
                                         required
                                     />
@@ -729,7 +840,7 @@ const ProjectConfigurationPage = () => {
                                 ) : (
                                     <>
                                         <Upload size={16} />
-                                        <span>Import Snapshot</span>
+                                        <span>{importMode === 'psp' ? 'Import Register' : 'Import Snapshot'}</span>
                                     </>
                                 )}
                             </button>
@@ -750,7 +861,10 @@ const ProjectConfigurationPage = () => {
                     rightNode={
                         canSystemApprove() && (
                             <div className="flex gap-3">
-                                <button onClick={openImportModal} className="btn-secondary flex items-center gap-2">
+                                <button onClick={() => openImportModal('psp')} className="btn-secondary flex items-center gap-2">
+                                    <Upload size={18} /> Import PSP Register (Beta)
+                                </button>
+                                <button onClick={() => openImportModal('snapshot')} className="btn-secondary flex items-center gap-2">
                                     <Upload size={18} /> Import Monthly Snapshot
                                 </button>
                                 <button onClick={openCreateModal} className="btn-primary flex items-center gap-2">

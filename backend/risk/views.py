@@ -1141,6 +1141,50 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 os.unlink(tmp_path)
             return Response({'detail': f'Error importing excel data: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
 
+    @action(detail=True, methods=['post'], parser_classes=[MultiPartParser])
+    def import_psp(self, request, pk=None):
+        import os
+        import tempfile
+        from .psp_import import import_psp_register
+
+        # Same gate as import_snapshot: writes entries directly, bypassing the approval flow.
+        user = request.user
+        if not (user.is_superuser or (
+            hasattr(user, 'profile') and user.profile.role and
+            user.profile.role.module_permissions.get('system_approvals')
+        )):
+            return Response({'detail': 'Only system approvers can import a PSP register.'}, status=status.HTTP_403_FORBIDDEN)
+
+        project = self.get_object()
+        if not project.is_psp:
+            return Response({'detail': 'Project is not flagged as PSP (Beta).'}, status=status.HTTP_400_BAD_REQUEST)
+        excel_file = request.FILES.get('file')
+        if not excel_file:
+            return Response({'detail': 'Excel file is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
+            for chunk in excel_file.chunks():
+                tmp.write(chunk)
+        try:
+            stats = import_psp_register(project, tmp.name, sheet_name=request.data.get('sheet') or None, user=user)
+        except Exception as e:
+            return Response({'detail': f'Error importing PSP register: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+        finally:
+            os.unlink(tmp.name)
+
+        create_audit_log(
+            user, "IMPORT", "Project",
+            f"Imported PSP register sheet '{stats['sheet']}' into {project.code}: "
+            f"created {stats['created']}, updated {stats['updated']}, unrated {stats['unrated']}",
+            request,
+        )
+        return Response({
+            'status': 'success',
+            'message': f"Imported {stats['created'] + stats['updated']} risks into {project.code} "
+                       f"({stats['created']} new, {stats['updated']} updated, {stats['unrated']} unrated rows kept their rating or defaulted to L1/I1).",
+            'details': stats,
+        })
+
 class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
     serializer_class = ProjectAttachmentSerializer
