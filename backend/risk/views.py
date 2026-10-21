@@ -1182,7 +1182,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return Response({
             'status': 'success',
             'message': f"Imported {stats['created'] + stats['updated']} risks into {project.code} "
-                       f"({stats['created']} new, {stats['updated']} updated, {stats['unrated']} unrated rows kept their rating or defaulted to L1/I1).",
+                       f"({stats['created']} new, {stats['updated']} updated, {stats['unrated']} unrated rows kept their rating or defaulted to L1/I1)."
+                       + (f" {stats['unowned']} risks have no owner department and are hidden from department users"
+                          + (f" (unmatched: {', '.join(stats['unknown_owners'])})" if stats['unknown_owners'] else '')
+                          + '.' if stats['unowned'] else ''),
             'details': stats,
         })
 

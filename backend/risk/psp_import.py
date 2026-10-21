@@ -44,7 +44,8 @@ def import_psp_register(project, file_path, sheet_name=None, user=None):
     if header_row is None:
         raise ValueError(f'Sheet "{ws.title}" does not match the PSP template (no "Sub-Risk" header in column B).')
 
-    stats = {'sheet': ws.title, 'created': 0, 'updated': 0, 'unrated': 0, 'unknown_categories': []}
+    stats = {'sheet': ws.title, 'created': 0, 'updated': 0, 'unrated': 0, 'unknown_categories': [],
+             'unowned': 0, 'unknown_owners': []}
     category = None
     with transaction.atomic():
         for r in range(header_row + 1, ws.max_row + 1):
@@ -80,7 +81,21 @@ def import_psp_register(project, file_path, sheet_name=None, user=None):
             entry.justification = _text(ws.cell(r, 9).value)
             entry.existing_control = _text(ws.cell(r, 10).value)
             entry.mitigation_action = _text(ws.cell(r, 11).value)
-            entry.owner = Department.objects.filter(name__iexact=owner).first() if owner else None
+            # "Projects / Finance" -> first part that names a real department, same split
+            # as the monthly import. Unowned risks are invisible to department-scoped users.
+            entry.owner = next(filter(None, (
+                Department.objects.filter(name__iexact=part.strip()).first()
+                for part in owner.split('/') if part.strip()
+            )), None)
+            if entry.owner is None and not owner:
+                # Blank cell: take the Master Data owner (same sub-risk in another project).
+                master = RiskEntry.objects.filter(sub_risk=sub_risk, owner__isnull=False).exclude(
+                    project=project).select_related('owner').first()
+                entry.owner = master.owner if master else None
+            if entry.owner is None:
+                stats['unowned'] += 1
+                if owner and owner not in stats['unknown_owners']:
+                    stats['unknown_owners'].append(owner)
             entry.owner_legacy = owner
             entry.updated_by = user
             entry.save()

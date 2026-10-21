@@ -20,6 +20,7 @@ def psp_workbook():
     ws['A9'], ws['B9'], ws['C9'], ws['D9'], ws['E9'], ws['F9'] = 'x', 'Market Demand Risk', 'Peak price', 4, 3, 2
     ws['I9'], ws['K9'], ws['L9'] = 'why', 'mitigate', 'Finance'
     ws['A10'], ws['B10'] = 'x', 'Unrated Risk'  # template default: blank ratings
+    ws['L10'] = 'Legal / Finance'  # first matching department wins
     ws['A12'] = 'NOT A REAL CATEGORY'
     ws['B13'], ws['D13'], ws['E13'] = 'Orphan', 2, 2
     buf = io.BytesIO()
@@ -49,6 +50,8 @@ class PspImportTest(APITestCase):
 
         unrated = RiskEntry.objects.get(project=self.psp, sub_risk__name='Unrated Risk')
         self.assertEqual((unrated.likelihood, unrated.impact), (1, 1))
+        self.assertEqual(unrated.owner, self.dept)
+        self.assertEqual(details['unowned'], 0)
         # A blank cell on re-import must not wipe a rating set in the app.
         unrated.likelihood = 4
         unrated.save()
@@ -66,6 +69,20 @@ class PspImportTest(APITestCase):
         self.assertEqual(RiskEntry.objects.filter(project=self.psp).count(), 2)
         unrated.refresh_from_db()
         self.assertEqual(unrated.likelihood, 4)
+
+    def test_blank_owner_falls_back_to_master_data_owner(self):
+        sub = SubRisk.objects.create(category=self.category, name='Market Demand Risk')
+        other = Project.objects.create(name='Solar', code='HRSPL-1', stage='Pipeline')
+        RiskEntry.objects.create(project=other, sub_risk=sub, owner=self.dept)
+        wb = openpyxl.load_workbook(psp_workbook())
+        wb.active['L9'] = None
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = 'psp.xlsx'
+        res = self.client.post(self.url(self.psp), {'file': buf}, format='multipart')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(RiskEntry.objects.get(project=self.psp, sub_risk=sub).owner, self.dept)
 
     def test_rejects_non_psp_project(self):
         other = Project.objects.create(name='Solar', code='HRSPL-1', stage='Pipeline')
