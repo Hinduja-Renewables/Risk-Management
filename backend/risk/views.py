@@ -1133,7 +1133,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 
             return Response({
                 'status': 'success',
-                'message': f'Monthly snapshot for {month_str} imported successfully as of {snapshot_date}.',
+                'message': f'Monthly snapshot for {month_str} imported successfully as of {snapshot_date}; '
+                           f'{stats["live_updated"]} live risks synced.',
                 'details': stats
             })
         except Exception as e:

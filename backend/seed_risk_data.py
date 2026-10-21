@@ -1,3 +1,4 @@
+import calendar
 import os
 import django
 import openpyxl
@@ -162,6 +163,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
     created_count = 0
     skipped_count = 0
     updated_count = 0
+    live_count = 0
 
     for proj_code in project_codes:
         if proj_code not in wb.sheetnames:
@@ -189,6 +191,14 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
         project.save()
         
         current_cat = None
+        # Backfilling an older month must not overwrite newer live values. Only
+        # newer month-ends count -- weekly Friday auto-snapshots don't.
+        sync_live = bool(as_snapshot_date) and not any(
+            d.day == calendar.monthrange(d.year, d.month)[1]
+            for d in RiskSnapshot.objects.filter(
+                project=project, snapshot_date__gt=as_snapshot_date
+            ).values_list('snapshot_date', flat=True).distinct()
+        )
 
         print(f"  Processing {proj_code}...", end=" ")
         p_created = p_skipped = p_updated = 0
@@ -234,7 +244,22 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
                         p_created += 1
                     else:
                         p_updated += 1
-                    continue
+                    if not sync_live:
+                        continue
+                    # Latest snapshot is the live state too. Only the fields the
+                    # snapshot carries; save() recalculates score/trend.
+                    existing = RiskEntry.objects.filter(project=project, sub_risk=sub_risk).first()
+                    if existing:
+                        existing.likelihood = likelihood
+                        existing.impact = impact
+                        existing.weightage = weight
+                        existing.justification = snapshot.justification
+                        existing.mitigation_action = snapshot.mitigation_action
+                        existing.save()
+                        live_count += 1
+                        continue
+                    # No live risk yet: fall through and create it from the full row.
+                    live_count += 1
 
                 existing = RiskEntry.objects.filter(project=project, sub_risk=sub_risk).first()
 
@@ -288,7 +313,9 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
                             'owner_legacy': owner_raw,
                         }
                     )
-                    if existing:
+                    if as_snapshot_date:
+                        pass  # counted in live_count above
+                    elif existing:
                         p_updated += 1
                     else:
                         p_created += 1
@@ -331,7 +358,8 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
     return {
         'created': created_count,
         'updated': updated_count,
-        'skipped': skipped_count
+        'skipped': skipped_count,
+        'live_updated': live_count,
     }
 
 
