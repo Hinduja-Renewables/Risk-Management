@@ -1616,7 +1616,9 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         if get_effective_risk_access_level(self.request.user) in ('department', 'all_edit_own'):
             risk = self.get_object()
 
-            if not (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists()):
+            # Unowned risks are open to any department's proposals (still via change request).
+            unowned = not risk.owner_id and not risk.owner_role_id
+            if not (unowned or (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists())):
                 raise PermissionDenied("You can only edit risks owned by your own department. Cross-functional risks are view-only.")
 
             # Find an existing PENDING UPDATE request for this risk entry

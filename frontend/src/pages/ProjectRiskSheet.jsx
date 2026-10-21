@@ -545,9 +545,11 @@ const ProjectRiskSheet = () => {
     const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly);
     // Whether the user can edit this specific risk row. For 'department' and 'all_edit_own',
     // visibility includes cross-functional risks, but edits are restricted to risks owned
-    // by the user's own department(s) -- cross-functional risks are view-only.
+    // by the user's own department(s) -- cross-functional risks are view-only. Unowned risks
+    // are open to any department until assigned (mirrors RiskEntryViewSet.perform_update).
+    const isUnownedRisk = (risk) => risk?.owner == null && risk?.owner_role == null;
     const canEditRow = (risk) => canEditRisks && (
-        (riskAccess !== 'department' && riskAccess !== 'all_edit_own') || isOwnDepartmentRisk(risk)
+        (riskAccess !== 'department' && riskAccess !== 'all_edit_own') || isOwnDepartmentRisk(risk) || isUnownedRisk(risk)
     );
     const canEditRiskDetails = !selectedMonth && canEditApprovals();
     // Mirrors backend _maybe_ack_owner: only the owning department/role can vouch for a risk.

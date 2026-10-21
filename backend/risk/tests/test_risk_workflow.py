@@ -65,6 +65,15 @@ class RiskChangeRequestWorkflowTest(APITestCase):
         rows = response.data['results'] if isinstance(response.data, dict) else response.data
         self.assertEqual([r['id'] for r in rows], [unowned.id])
 
+    def test_department_user_can_propose_update_to_unowned_risk(self):
+        unowned = RiskEntry.objects.create(project=self.project, sub_risk=self.sub_risk)
+        self.client.force_authenticate(user=self.dept_user)
+        response = self.client.patch(f'/api/risks/{unowned.id}/', {'likelihood': 4}, format='json')
+        self.assertLess(response.status_code, 400, response.data)
+        self.assertTrue(RiskChangeRequest.objects.filter(risk_entry=unowned, status='PENDING').exists())
+        unowned.refresh_from_db()
+        self.assertEqual(unowned.likelihood, 1)  # still goes through approval
+
     def test_department_user_cannot_propose_for_other_department(self):
         other_dept = Department.objects.create(name="Other")
         self.client.force_authenticate(user=self.dept_user)
