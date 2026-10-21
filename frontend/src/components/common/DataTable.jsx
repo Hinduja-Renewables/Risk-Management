@@ -226,14 +226,18 @@ const DataTable = ({
   const bodyRef = useRef(null);
   const lastBoxHeight = useRef(0);
   const [fitPageSize, setFitPageSize] = useState(null);
+  const measureRef = useRef(() => {});
   useEffect(() => {
     const el = bodyRef.current;
     // No ResizeObserver (jsdom, older browsers): keep the given page size.
     if (serverMode || !el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      const body = el.querySelector('tbody');
-      const count = body?.rows.length || 0;
-      const rowHeight = count ? body.offsetHeight / count : 0;
+      // Data rows only: the tall empty-state row (shown while loading) or an
+      // expanded detail row would otherwise pass for the row height.
+      const dataRows = [...el.querySelectorAll('tbody > tr[data-row]')];
+      const rowHeight = dataRows.length
+        ? dataRows.reduce((sum, tr) => sum + tr.offsetHeight, 0) / dataRows.length
+        : 0;
       if (!rowHeight) return;
       const chrome = (el.querySelector('thead')?.offsetHeight || 0) + (el.querySelector('tfoot')?.offsetHeight || 0);
       const fits = Math.max(1, Math.floor((el.clientHeight - chrome) / rowHeight));
@@ -243,10 +247,14 @@ const DataTable = ({
       lastBoxHeight.current = el.clientHeight;
       setFitPageSize((prev) => (grew || prev === null ? fits : Math.min(prev, fits)));
     };
+    measureRef.current = measure;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, [serverMode]);
+  // Rows arriving after load don't resize the box, so the observer won't fire.
+  const hasRows = filteredRows.length > 0;
+  useEffect(() => { if (hasRows) measureRef.current(); }, [hasRows]);
   const effectivePageSize = serverMode ? pageSize : (fitPageSize ?? pageSize);
 
   const recordCount = serverMode ? (totalRows ?? rows.length) : filteredRows.length;
@@ -490,6 +498,7 @@ const DataTable = ({
                 return (
                   <Fragment key={key}>
                     <tr
+                      data-row
                       onClick={onRowClick ? (e) => {
                         if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input') || e.target.closest('select')) return;
                         onRowClick(row);
