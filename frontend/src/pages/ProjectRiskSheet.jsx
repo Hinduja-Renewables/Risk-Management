@@ -2288,7 +2288,7 @@ const ProjectRiskSheet = () => {
                                                         <div className="space-y-4">
                                                             <div className="grid grid-cols-2 gap-6">
                                                                 <div>
-                                                                    <label className="field-label">Category</label>
+                                                                    <label className="field-label">Category<span className="text-rose-500 ml-0.5">*</span></label>
                                                                     <select
                                                                         className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
                                                                         required
@@ -2303,7 +2303,7 @@ const ProjectRiskSheet = () => {
                                                                     </select>
                                                                 </div>
                                                                 <div>
-                                                                    <label className="field-label">Sub-Risk</label>
+                                                                    <label className="field-label">Sub-Risk<span className="text-rose-500 ml-0.5">*</span></label>
                                                                     <input
                                                                         type="text"
                                                                         className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
@@ -2315,9 +2315,10 @@ const ProjectRiskSheet = () => {
                                                                     />
                                                                 </div>
                                                                 <div className="col-span-2">
-                                                                    <label className="field-label">Risk Description</label>
+                                                                    <label className="field-label">Risk Description<span className="text-rose-500 ml-0.5">*</span></label>
                                                                     <textarea
                                                                         className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                                        required
                                                                         rows={3}
                                                                         value={riskFormData.description}
                                                                         onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
