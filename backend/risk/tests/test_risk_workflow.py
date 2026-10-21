@@ -55,6 +55,16 @@ class RiskChangeRequestWorkflowTest(APITestCase):
         log = AuditLog.objects.filter(action='REQUEST_CREATE').latest('id')
         self.assertEqual(log.change_request_id, change.id)
 
+    def test_department_user_sees_unowned_risks_but_not_other_departments(self):
+        other_dept = Department.objects.create(name="Other")
+        unowned = RiskEntry.objects.create(project=self.project, sub_risk=self.sub_risk)
+        RiskEntry.objects.create(project=self.project, sub_risk=SubRisk.objects.create(
+            category=self.category, name="S2"), owner=other_dept)
+        self.client.force_authenticate(user=self.dept_user)
+        response = self.client.get('/api/risks/', {'project': self.project.id})
+        rows = response.data['results'] if isinstance(response.data, dict) else response.data
+        self.assertEqual([r['id'] for r in rows], [unowned.id])
+
     def test_department_user_cannot_propose_for_other_department(self):
         other_dept = Department.objects.create(name="Other")
         self.client.force_authenticate(user=self.dept_user)

@@ -1406,7 +1406,11 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             # departments is the user profile departments
             depts = self.request.user.profile.departments.all()
             if depts.exists():
-                qs = qs.filter(Q(owner__in=depts) | Q(cross_function_departments__in=depts)).distinct()
+                # Unowned risks (e.g. fresh PSP imports) stay visible to every department until assigned.
+                qs = qs.filter(
+                    Q(owner__in=depts) | Q(cross_function_departments__in=depts)
+                    | Q(owner__isnull=True, owner_role__isnull=True)
+                ).distinct()
             else:
                 return qs.none()
 
