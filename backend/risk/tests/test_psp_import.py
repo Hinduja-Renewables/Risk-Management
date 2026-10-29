@@ -8,14 +8,19 @@ from rest_framework.test import APITestCase
 from risk.models import Department, Project, RiskCategory, RiskEntry, SubRisk
 
 
-def psp_workbook():
-    """Mirrors the PSP Risk Register template layout."""
+HEADERS = ['Risk Category', 'Sub-Risk', 'Description', 'Likelihood', 'Impact', 'Weightage', 'Risk Score',
+           'Trend', 'Justification for Rating', 'Existing Control', 'Mitigation Action', 'Owner']
+
+
+def psp_workbook(serial_no=False):
+    """Mirrors the PSP Risk Register template layout; serial_no=True is the Oct-26 layout (S.No in A)."""
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = 'Assam_PSP 05'
     ws['A1'] = 'PROJECT RISK'
     ws.append([])
-    ws['A6'], ws['B6'] = 'Risk Category', 'Sub-Risk'
+    for c, h in enumerate(HEADERS, 1):
+        ws.cell(6, c, h)
     ws['A8'] = 'STRATEGIC & MARKET RISK'
     ws['A9'], ws['B9'], ws['C9'], ws['D9'], ws['E9'], ws['F9'] = 'x', 'Market Demand Risk', 'Peak price', 4, 3, 2
     ws['I9'], ws['K9'], ws['L9'] = 'why', 'mitigate', 'Finance'
@@ -23,6 +28,9 @@ def psp_workbook():
     ws['L10'] = 'Legal / Finance'  # first matching department wins
     ws['A12'] = 'NOT A REAL CATEGORY'
     ws['B13'], ws['D13'], ws['E13'] = 'Orphan', 2, 2
+    if serial_no:
+        ws.insert_cols(1)
+        ws['A6'], ws['A9'], ws['A10'] = 'S.No', 1, 2
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
@@ -69,6 +77,14 @@ class PspImportTest(APITestCase):
         self.assertEqual(RiskEntry.objects.filter(project=self.psp).count(), 2)
         unrated.refresh_from_db()
         self.assertEqual(unrated.likelihood, 4)
+
+    def test_imports_serial_number_layout(self):
+        res = self.client.post(self.url(self.psp), {'file': psp_workbook(serial_no=True)}, format='multipart')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual((res.data['details']['created'], res.data['details']['unrated']), (2, 1))
+        entry = RiskEntry.objects.get(project=self.psp, sub_risk__name='Market Demand Risk')
+        self.assertEqual((entry.likelihood, entry.impact, entry.owner), (4, 3, self.dept))
+        self.assertEqual(entry.mitigation_action, 'mitigate')
 
     def test_blank_owner_falls_back_to_master_data_owner(self):
         sub = SubRisk.objects.create(category=self.category, name='Market Demand Risk')
