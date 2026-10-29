@@ -58,16 +58,21 @@ def import_psp_register(project, file_path, sheet_name=None, user=None):
     def cell(r, key):
         return ws.cell(r, col[key]).value
 
-    stats = {'sheet': ws.title, 'created': 0, 'updated': 0, 'unrated': 0, 'unknown_categories': [],
+    stats = {'sheet': ws.title, 'created': 0, 'updated': 0, 'unrated': 0, 'new_categories': [],
              'unowned': 0, 'unknown_owners': []}
     category = None
     with transaction.atomic():
         for r in range(header_row + 1, ws.max_row + 1):
             a, b = _text(ws.cell(r, sub_col - 1).value), _text(ws.cell(r, sub_col).value)
             if a and not b:
+                # New register categories are created, like new sub-risks below; title-cased to
+                # match existing names ("TECHNICAL RISK" -> "Technical Risk").
                 category = RiskCategory.objects.filter(name__iexact=a).first()
-                if category is None and a not in stats['unknown_categories']:
-                    stats['unknown_categories'].append(a)
+                if category is None:
+                    last = RiskCategory.objects.order_by('-display_order').first()
+                    category = RiskCategory.objects.create(
+                        name=a.title(), display_order=(last.display_order + 1) if last else 0)
+                    stats['new_categories'].append(category.name)
                 continue
             if not b or category is None:
                 continue

@@ -53,13 +53,15 @@ class PspImportTest(APITestCase):
         res = self.client.post(self.url(self.psp), {'file': psp_workbook()}, format='multipart')
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
         details = res.data['details']
-        self.assertEqual((details['created'], details['updated'], details['unrated']), (2, 0, 1))
-        self.assertEqual(details['unknown_categories'], ['NOT A REAL CATEGORY'])
+        self.assertEqual((details['created'], details['updated'], details['unrated']), (3, 0, 1))
+        self.assertEqual(details['new_categories'], ['Not A Real Category'])
+        self.assertTrue(RiskEntry.objects.filter(project=self.psp, sub_risk__category__name='Not A Real Category',
+                                                 sub_risk__name='Orphan').exists())
 
         unrated = RiskEntry.objects.get(project=self.psp, sub_risk__name='Unrated Risk')
         self.assertEqual((unrated.likelihood, unrated.impact), (1, 1))
         self.assertEqual(unrated.owner, self.dept)
-        self.assertEqual(details['unowned'], 0)
+        self.assertEqual(details['unowned'], 1)  # Orphan row: blank owner, no master data
         # A blank cell on re-import must not wipe a rating set in the app.
         unrated.likelihood = 4
         unrated.save()
@@ -73,15 +75,15 @@ class PspImportTest(APITestCase):
 
         # Re-import updates in place rather than duplicating.
         res = self.client.post(self.url(self.psp), {'file': psp_workbook()}, format='multipart')
-        self.assertEqual(res.data['details']['updated'], 2)
-        self.assertEqual(RiskEntry.objects.filter(project=self.psp).count(), 2)
+        self.assertEqual(res.data['details']['updated'], 3)
+        self.assertEqual(RiskEntry.objects.filter(project=self.psp).count(), 3)
         unrated.refresh_from_db()
         self.assertEqual(unrated.likelihood, 4)
 
     def test_imports_serial_number_layout(self):
         res = self.client.post(self.url(self.psp), {'file': psp_workbook(serial_no=True)}, format='multipart')
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
-        self.assertEqual((res.data['details']['created'], res.data['details']['unrated']), (2, 1))
+        self.assertEqual((res.data['details']['created'], res.data['details']['unrated']), (3, 1))
         entry = RiskEntry.objects.get(project=self.psp, sub_risk__name='Market Demand Risk')
         self.assertEqual((entry.likelihood, entry.impact, entry.owner), (4, 3, self.dept))
         self.assertEqual(entry.mitigation_action, 'mitigate')
