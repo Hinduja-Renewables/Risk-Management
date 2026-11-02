@@ -55,6 +55,8 @@ class Project(models.Model):
     taken_type = models.CharField(max_length=100, blank=True, choices=TAKEN_TYPE_CHOICES)
     installation_type = models.CharField(max_length=100, blank=True, choices=INSTALLATION_TYPE_CHOICES)
     capacity_mw = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # Beta: risk register follows the PSP Excel template and can be imported from it (see psp_import.py).
+    is_psp = models.BooleanField(default=False)
     assessment_date = models.DateField(null=True, blank=True)
     next_review_date = models.DateField(null=True, blank=True)
     # Snapshot of assessment_date at the time an approver acknowledged it; only valid

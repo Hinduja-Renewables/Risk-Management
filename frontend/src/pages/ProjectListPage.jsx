@@ -37,6 +37,7 @@ const ProjectListPage = () => {
         stage: 'Pipeline', 
         location: '', 
         technology: '',
+        is_psp: false,
         next_review_date: '',
         assessment_date: ''
     });
@@ -167,6 +168,7 @@ const ProjectListPage = () => {
                 stage: 'Pipeline', 
                 location: '', 
                 technology: '',
+                is_psp: false,
                 next_review_date: '',
                 assessment_date: ''
             });
@@ -184,6 +186,7 @@ const ProjectListPage = () => {
             stage: project.stage,
             location: project.location,
             technology: project.technology,
+            is_psp: !!project.is_psp,
             next_review_date: project.next_review_date || '',
             assessment_date: project.assessment_date || ''
         });
@@ -198,6 +201,7 @@ const ProjectListPage = () => {
             stage: 'Pipeline', 
             location: '', 
             technology: '',
+            is_psp: false,
             next_review_date: '',
             assessment_date: ''
         });
@@ -275,6 +279,16 @@ const ProjectListPage = () => {
                                     placeholder="e.g. Solar Photovoltaic"
                                 />
                             </div>
+                            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    className="h-4 w-4 rounded border-slate-300"
+                                    checked={formData.is_psp}
+                                    onChange={e => setFormData({...formData, is_psp: e.target.checked})}
+                                />
+                                PSP (Beta)
+                                <span className="text-[11px] font-normal text-slate-400">Risk register follows the PSP Excel template</span>
+                            </label>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="field-label">Next Review Date</label>

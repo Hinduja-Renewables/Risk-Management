@@ -1133,13 +1133,62 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 
             return Response({
                 'status': 'success',
-                'message': f'Monthly snapshot for {month_str} imported successfully as of {snapshot_date}.',
+                'message': f'Monthly snapshot for {month_str} imported successfully as of {snapshot_date}; '
+                           f'{stats["live_updated"]} live risks synced.',
                 'details': stats
             })
         except Exception as e:
             if os.path.exists(tmp_path):
                 os.unlink(tmp_path)
             return Response({'detail': f'Error importing excel data: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'], parser_classes=[MultiPartParser])
+    def import_psp(self, request, pk=None):
+        import os
+        import tempfile
+        from .psp_import import import_psp_register
+
+        # Same gate as import_snapshot: writes entries directly, bypassing the approval flow.
+        user = request.user
+        if not (user.is_superuser or (
+            hasattr(user, 'profile') and user.profile.role and
+            user.profile.role.module_permissions.get('system_approvals')
+        )):
+            return Response({'detail': 'Only system approvers can import a PSP register.'}, status=status.HTTP_403_FORBIDDEN)
+
+        project = self.get_object()
+        if not project.is_psp:
+            return Response({'detail': 'Project is not flagged as PSP (Beta).'}, status=status.HTTP_400_BAD_REQUEST)
+        excel_file = request.FILES.get('file')
+        if not excel_file:
+            return Response({'detail': 'Excel file is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
+            for chunk in excel_file.chunks():
+                tmp.write(chunk)
+        try:
+            stats = import_psp_register(project, tmp.name, sheet_name=request.data.get('sheet') or None, user=user)
+        except Exception as e:
+            return Response({'detail': f'Error importing PSP register: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+        finally:
+            os.unlink(tmp.name)
+
+        create_audit_log(
+            user, "IMPORT", "Project",
+            f"Imported PSP register sheet '{stats['sheet']}' into {project.code}: "
+            f"created {stats['created']}, updated {stats['updated']}, unrated {stats['unrated']}",
+            request,
+        )
+        return Response({
+            'status': 'success',
+            'message': f"Imported {stats['created'] + stats['updated']} risks into {project.code} "
+                       f"({stats['created']} new, {stats['updated']} updated, {stats['unrated']} unrated rows kept their rating or defaulted to L1/I1)."
+                       + (f" New categories added: {', '.join(stats['new_categories'])}." if stats['new_categories'] else '')
+                       + (f" {stats['unowned']} risks have no owner department and are hidden from department users"
+                          + (f" (unmatched: {', '.join(stats['unknown_owners'])})" if stats['unknown_owners'] else '')
+                          + '.' if stats['unowned'] else ''),
+            'details': stats,
+        })
 
 class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
@@ -1358,7 +1407,11 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             # departments is the user profile departments
             depts = self.request.user.profile.departments.all()
             if depts.exists():
-                qs = qs.filter(Q(owner__in=depts) | Q(cross_function_departments__in=depts)).distinct()
+                # Unowned risks (e.g. fresh PSP imports) stay visible to every department until assigned.
+                qs = qs.filter(
+                    Q(owner__in=depts) | Q(cross_function_departments__in=depts)
+                    | Q(owner__isnull=True, owner_role__isnull=True)
+                ).distinct()
             else:
                 return qs.none()
 
@@ -1564,7 +1617,9 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         if get_effective_risk_access_level(self.request.user) in ('department', 'all_edit_own'):
             risk = self.get_object()
 
-            if not (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists()):
+            # Unowned risks are open to any department's proposals (still via change request).
+            unowned = not risk.owner_id and not risk.owner_role_id
+            if not (unowned or (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists())):
                 raise PermissionDenied("You can only edit risks owned by your own department. Cross-functional risks are view-only.")
 
             # Find an existing PENDING UPDATE request for this risk entry

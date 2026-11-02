@@ -545,9 +545,11 @@ const ProjectRiskSheet = () => {
     const canEditRisks = !selectedMonth && (riskAccess === 'all' || riskAccess === 'department' || riskAccess === 'all_edit_own' || isProjectApprovalOnly);
     // Whether the user can edit this specific risk row. For 'department' and 'all_edit_own',
     // visibility includes cross-functional risks, but edits are restricted to risks owned
-    // by the user's own department(s) -- cross-functional risks are view-only.
+    // by the user's own department(s) -- cross-functional risks are view-only. Unowned risks
+    // are open to any department until assigned (mirrors RiskEntryViewSet.perform_update).
+    const isUnownedRisk = (risk) => risk?.owner == null && risk?.owner_role == null;
     const canEditRow = (risk) => canEditRisks && (
-        (riskAccess !== 'department' && riskAccess !== 'all_edit_own') || isOwnDepartmentRisk(risk)
+        (riskAccess !== 'department' && riskAccess !== 'all_edit_own') || isOwnDepartmentRisk(risk) || isUnownedRisk(risk)
     );
     const canEditRiskDetails = !selectedMonth && canEditApprovals();
     // Mirrors backend _maybe_ack_owner: only the owning department/role can vouch for a risk.
@@ -2288,7 +2290,7 @@ const ProjectRiskSheet = () => {
                                                         <div className="space-y-4">
                                                             <div className="grid grid-cols-2 gap-6">
                                                                 <div>
-                                                                    <label className="field-label">Category</label>
+                                                                    <label className="field-label">Category<span className="text-rose-500 ml-0.5">*</span></label>
                                                                     <select
                                                                         className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
                                                                         required
@@ -2303,7 +2305,7 @@ const ProjectRiskSheet = () => {
                                                                     </select>
                                                                 </div>
                                                                 <div>
-                                                                    <label className="field-label">Sub-Risk</label>
+                                                                    <label className="field-label">Sub-Risk<span className="text-rose-500 ml-0.5">*</span></label>
                                                                     <input
                                                                         type="text"
                                                                         className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
@@ -2315,9 +2317,10 @@ const ProjectRiskSheet = () => {
                                                                     />
                                                                 </div>
                                                                 <div className="col-span-2">
-                                                                    <label className="field-label">Risk Description</label>
+                                                                    <label className="field-label">Risk Description<span className="text-rose-500 ml-0.5">*</span></label>
                                                                     <textarea
                                                                         className="field-input disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-500"
+                                                                        required
                                                                         rows={3}
                                                                         value={riskFormData.description}
                                                                         onChange={e => setRiskFormData({...riskFormData, description: e.target.value})}
