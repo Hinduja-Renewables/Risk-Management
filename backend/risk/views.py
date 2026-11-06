@@ -3149,6 +3149,15 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     'quarterly_risk_rating': get_cell_val('quarterly_risk_rating'),
                 }
                 
+                # Postgres enforces varchar limits (SQLite doesn't): clamp every
+                # CharField to its max_length and stringify non-text cells so a
+                # long cell or numeric value can't abort the whole import.
+                for fname, fval in row_data.items():
+                    mf = EnterpriseRisk._meta.get_field(fname)
+                    max_len = getattr(mf, 'max_length', None)
+                    if max_len and fval is not None:
+                        row_data[fname] = str(fval).strip()[:max_len]
+
                 rows_to_create.append(EnterpriseRisk(**row_data))
 
             if rows_to_create:
