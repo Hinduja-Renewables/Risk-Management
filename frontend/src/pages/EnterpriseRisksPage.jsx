@@ -62,6 +62,9 @@ const EnterpriseRisksPage = () => {
     risk_description: "",
     risk_category: "",
     risk_sub_category: "",
+    likelihood: "",
+    impact: "",
+    is_sufficient: "",
     criticality: "",
     risk_owner: "",
     impact_area: "",
@@ -123,6 +126,9 @@ const EnterpriseRisksPage = () => {
       risk_description: "",
       risk_category: "",
       risk_sub_category: "",
+      likelihood: "",
+      impact: "",
+      is_sufficient: "",
       criticality: "Medium",
       risk_owner: "",
       impact_area: "",
@@ -152,6 +158,9 @@ const EnterpriseRisksPage = () => {
       criticality: risk.criticality || "Medium",
       risk_owner: risk.risk_owner || "",
       impact_area: risk.impact_area || "",
+      likelihood: risk.likelihood ?? "",
+      impact: risk.impact ?? "",
+      is_sufficient: risk.is_sufficient || "",
       existing_controls: risk.existing_controls || "",
       mitigation_measures: risk.mitigation_measures || "",
       timeline: risk.timeline || "",
@@ -394,6 +403,9 @@ const EnterpriseRisksPage = () => {
     },
     { key: 'risk_sub_category', label: 'Sub-category', width: '240px', render: wrap },
     { key: 'risk_owner', label: 'Owner', width: '240px', render: wrap },
+    { key: 'likelihood', label: 'Likelihood', width: '120px', render: wrap },
+    { key: 'impact', label: 'Impact', width: '100px', render: wrap },
+    { key: 'is_sufficient', label: 'Sufficient? (Y/N)', width: '140px', render: wrap },
     { key: 'impact_area', label: 'Impact Area', width: '220px', render: wrap },
     { key: 'existing_controls', label: 'Existing Controls', width: '350px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
     { key: 'mitigation_measures', label: 'Mitigation Measures', width: '350px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
@@ -818,6 +830,22 @@ const EnterpriseRisksPage = () => {
               </select>
             </div>
             <div>
+              <label className="field-label">Likelihood (1-5)</label>
+              <input type="number" min="1" max="5" name="likelihood" value={formData.likelihood} onChange={handleFormChange} className="field-input" />
+            </div>
+            <div>
+              <label className="field-label">Impact (1-5)</label>
+              <input type="number" min="1" max="5" name="impact" value={formData.impact} onChange={handleFormChange} className="field-input" />
+            </div>
+            <div>
+              <label className="field-label">Is it sufficient? (Y/N)</label>
+              <select name="is_sufficient" value={formData.is_sufficient} onChange={handleFormChange} className="field-input">
+                <option value="">-</option>
+                <option value="Y">Y</option>
+                <option value="N">N</option>
+              </select>
+            </div>
+            <div>
               <label className="field-label">Quarterly Rating Update</label>
               <input 
                 type="text" 
@@ -1040,6 +1068,9 @@ const EnterpriseRisksPage = () => {
                 ['Category', viewingRisk.risk_category],
                 ['Sub-category', viewingRisk.risk_sub_category],
                 ['Owner (Department)', viewingRisk.risk_owner],
+                ['Likelihood', viewingRisk.likelihood],
+                ['Impact', viewingRisk.impact],
+                ['Sufficient? (Y/N)', viewingRisk.is_sufficient],
                 ['Impact Area', viewingRisk.impact_area],
                 ['Target Risk Rating', viewingRisk.target_risk_rating],
                 ['Mitigation Status', viewingRisk.action_plan_status],
