@@ -92,7 +92,7 @@
      this factor, so it under-covers the screen by exactly --app-zoom. Divide by
      the variable to compensate -- see #app-main-layout's height. */
   :root {
-    --app-zoom: 1.0;
+    --app-zoom: 0.8;
   }
 
   html {

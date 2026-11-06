@@ -2921,7 +2921,7 @@ class DashboardViewSet(viewsets.ViewSet):
         total_risks_count = total_risks_qs.count()
 
         # Heatmap calculation
-        all_db_risks = RiskEntry.objects.select_related('project')
+        all_db_risks = RiskEntry.objects.select_related('project', 'sub_risk')
         if not user.is_superuser:
             all_db_risks = all_db_risks.filter(project__assigned_users__user=user)
             
@@ -2944,7 +2944,17 @@ class DashboardViewSet(viewsets.ViewSet):
                     'impact': i,
                     'count': count,
                     'avg_score': round(avg_score, 2),
-                    'avg_weight': round(avg_weight, 2)
+                    'avg_weight': round(avg_weight, 2),
+                    'risks': sorted([
+                        {
+                            'id': r.id,
+                            'project_id': r.project_id,
+                            'project_name': r.project.name,
+                            'project_code': r.project.code,
+                            'risk_name': r.sub_risk.name if r.sub_risk else 'Unnamed risk',
+                            'score': round(float(r.risk_score), 1),
+                        } for r in cell_risks
+                    ], key=lambda x: x['score'], reverse=True),
                 })
 
         highest_department = max(dept_stats, key=lambda d: d['avg_score']) if dept_stats else None

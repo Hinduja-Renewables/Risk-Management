@@ -181,7 +181,7 @@ const MasterDataPage = () => {
     }
 
     return (
-        <div className="w-full flex-1 flex flex-col space-y-3">
+        <div className="w-full flex-1 min-h-0 flex flex-col space-y-3">
             <PageTitleBar 
                 title="Risk Master Data" 
             />
@@ -199,7 +199,7 @@ const MasterDataPage = () => {
                 </button>
             </div>
 
-            <div className="flex-1 min-h-[500px] bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-visible flex flex-col">
+            <div className="flex-1 min-h-0 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-visible flex flex-col">
                 {loading ? (
                     <div className="flex-1 flex items-center justify-center">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>

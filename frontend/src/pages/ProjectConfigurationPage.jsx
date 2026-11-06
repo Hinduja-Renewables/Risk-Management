@@ -854,8 +854,8 @@ const ProjectConfigurationPage = () => {
     };
 
     return (
-        <div className="space-y-6">
-            <div className="animate-slide-in space-y-6">
+        <div className="flex-1 min-h-0 flex flex-col">
+            <div className="animate-slide-in flex-1 min-h-0 flex flex-col gap-6">
                 <PageTitleBar 
                     title="Project Configuration" 
                     rightNode={
@@ -875,7 +875,7 @@ const ProjectConfigurationPage = () => {
                     }
                 />
 
-                <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none !overflow-visible">
+                <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none !overflow-visible flex-1 min-h-0">
                     <DataTable
                         columns={columns}
                         rows={projects}
