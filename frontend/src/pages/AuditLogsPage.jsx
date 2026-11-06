@@ -136,11 +136,11 @@ const AuditLogsPage = () => {
     if (loading) return <div className="p-8"><Skeleton className="h-64" /></div>;
 
     return (
-        <div className="space-y-6 animate-fade-in h-full flex flex-col">
+        <div className="animate-fade-in flex-1 min-h-0 flex flex-col gap-6">
             <PageTitleBar title="Audit Logs" sticky />
 
             <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md flex-1 min-h-0" noPadding>
-                <div className="flex-1 flex flex-col min-h-[400px] p-3">
+                <div className="flex-1 flex flex-col min-h-0 p-3">
                     <DataTable
                         columns={columns}
                         rows={logs}

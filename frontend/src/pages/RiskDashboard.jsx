@@ -1318,7 +1318,7 @@ const ProjectCapacityChart = ({ data }) => {
     );
 };
 
-const LikelihoodImpactHeatmap = ({ heatmapData }) => {
+const LikelihoodImpactHeatmap = ({ heatmapData, onCellClick }) => {
     if (!heatmapData || heatmapData.length === 0) return null;
 
     const rows = [5, 4, 3, 2, 1];
@@ -1369,7 +1369,11 @@ const LikelihoodImpactHeatmap = ({ heatmapData }) => {
                                     return (
                                         <div
                                             key={c}
-                                            className={`rounded-md sm:rounded-xl p-1 sm:p-3 border flex flex-col items-center justify-center min-h-[50px] sm:min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${colorClass}`}
+                                            role={cell.count > 0 ? 'button' : undefined}
+                                            tabIndex={cell.count > 0 ? 0 : undefined}
+                                            onClick={cell.count > 0 && onCellClick ? () => onCellClick(cell) : undefined}
+                                            onKeyDown={cell.count > 0 && onCellClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCellClick(cell); } } : undefined}
+                                            className={`rounded-md sm:rounded-xl p-1 sm:p-3 border flex flex-col items-center justify-center min-h-[50px] sm:min-h-[90px] transition-all duration-350 hover:scale-[1.03] ${cell.count > 0 ? 'cursor-pointer' : ''} ${colorClass}`}
                                         >
                                             <span className="text-[11px] sm:text-lg font-black italic">
                                                 {cell.count === 0 ? ((r * c * 1.0) / 5).toFixed(1) : cell.avg_score.toFixed(1)}
@@ -1565,6 +1569,7 @@ const RiskDashboard = () => {
     const [agingView, setAgingView] = useState('table');
     const [deltaView, setDeltaView] = useState('table');
     const [highestEverView, setHighestEverView] = useState('table');
+    const [activeHeatCell, setActiveHeatCell] = useState(null);
     const [activeModalRating, setActiveModalRating] = useState(null);
     const [activeModalDept, setActiveModalDept] = useState(null);
     const [activeModalCategory, setActiveModalCategory] = useState(null);
@@ -1804,7 +1809,7 @@ const RiskDashboard = () => {
                         </span>
                     }
                 >
-                    <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} />
+                    <LikelihoodImpactHeatmap heatmapData={data.heatmap_data} onCellClick={setActiveHeatCell} />
                 </GraphCard>
 
                 <GraphCard
@@ -2171,6 +2176,50 @@ const RiskDashboard = () => {
                     </div>
                 </GraphCard>
             </div>
+
+            {/* Likelihood x Impact cell popup */}
+            {activeHeatCell && createPortal(
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4" onClick={() => setActiveHeatCell(null)}>
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-[90vw] p-6 shadow-2xl border border-slate-200/50 dark:border-slate-800 animate-scale-in" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                                Likelihood {activeHeatCell.likelihood} × Impact {activeHeatCell.impact} Risks ({activeHeatCell.count})
+                            </h3>
+                            <button
+                                onClick={() => setActiveHeatCell(null)}
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div className="my-4 overflow-y-auto max-h-[60vh] pr-2 space-y-3">
+                            {(activeHeatCell.risks || []).length > 0 ? (
+                                activeHeatCell.risks.map((risk) => (
+                                    <Link
+                                        key={risk.id}
+                                        to={`/projects/${risk.project_id}/risks?highlight=${risk.id}`}
+                                        onClick={() => setActiveHeatCell(null)}
+                                        className="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/50 hover:bg-slate-100/50 dark:hover:bg-slate-800/80 transition-colors duration-200 group/risk"
+                                    >
+                                        <div className="min-w-0 flex-1">
+                                            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate group-hover/risk:text-blue-600 dark:group-hover/risk:text-blue-400 transition-colors">{risk.risk_name}</h4>
+                                            <p className="text-xs text-slate-400 font-bold mt-1 truncate">{risk.project_name} ({risk.project_code})</p>
+                                        </div>
+                                        <span className="text-sm font-black text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-3.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm min-w-[58px] text-center ml-4 shrink-0">
+                                            {risk.score}
+                                        </span>
+                                    </Link>
+                                ))
+                            ) : (
+                                <p className="text-center text-sm font-bold text-slate-400 py-8">No risks in this cell.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
 
             {/* Rating Category Popup Modal */}
             {activeModalRating && createPortal(

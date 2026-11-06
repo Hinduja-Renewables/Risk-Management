@@ -136,7 +136,7 @@ const HistoricalRepositoryPage = () => {
   }, [snapshots]);
 
   return (
-    <div className="space-y-4 animate-fade-in h-full flex flex-col pb-4 min-h-0">
+    <div className="space-y-4 animate-fade-in flex-1 flex flex-col pb-4 min-h-0">
       <PageTitleBar title="Historical Repository" sticky />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 shrink-0">
         <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
