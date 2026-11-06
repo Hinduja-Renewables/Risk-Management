@@ -91,6 +91,9 @@ const EnterpriseRiskDetailPage = () => {
                         <Field label="Category">{risk.risk_category}</Field>
                         <Field label="Sub-category">{risk.risk_sub_category}</Field>
                         <Field label="Owner (Department)">{risk.risk_owner}</Field>
+                        <Field label="Likelihood">{risk.likelihood}</Field>
+                        <Field label="Impact">{risk.impact}</Field>
+                        <Field label="Sufficient? (Y/N)">{risk.is_sufficient}</Field>
                         <Field label="Impact Area">{risk.impact_area}</Field>
                         <Field label="Target Risk Rating">{risk.target_risk_rating}</Field>
                         <Field label="Mitigation Status">{risk.action_plan_status}</Field>

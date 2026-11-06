@@ -3036,6 +3036,12 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     col_map['s_no'] = col_idx
                 elif 'code' in val:
                     col_map['risk_code'] = col_idx
+                elif 'likelihood' in val:
+                    col_map['likelihood'] = col_idx
+                elif val == 'impact':
+                    col_map['impact'] = col_idx
+                elif 'sufficient' in val:
+                    col_map['is_sufficient'] = col_idx
                 elif 'title' in val or 'cause' in val:
                     col_map['risk_title'] = col_idx
                 elif 'description' in val or 'desc' in val:
@@ -3110,6 +3116,12 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                             except:
                                 return None
 
+                def parse_scale(val):
+                    try:
+                        return int(round(float(val))) if val is not None and str(val).strip() != '' else None
+                    except (TypeError, ValueError):
+                        return None
+
                 s_no_val = get_cell_val('s_no')
                 try:
                     s_no_float = float(s_no_val) if s_no_val is not None else None
@@ -3135,6 +3147,9 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     'risk_description': desc_val or title_val or '',
                     'risk_category': get_cell_val('risk_category'),
                     'risk_sub_category': get_cell_val('risk_sub_category'),
+                    'likelihood': parse_scale(get_cell_val('likelihood')),
+                    'impact': parse_scale(get_cell_val('impact')),
+                    'is_sufficient': get_cell_val('is_sufficient'),
                     'criticality': criticality_val or 'Medium',
                     'risk_owner': get_cell_val('risk_owner'),
                     'impact_area': get_cell_val('impact_area'),
