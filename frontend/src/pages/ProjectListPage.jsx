@@ -869,8 +869,8 @@ const ProjectListPage = () => {
                         </div>
                     </>
                 ) : (
-                    <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden" noPadding>
-                        <div className="p-3">
+                    <SectionCard className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden flex-1 min-h-0" noPadding>
+                        <div className="p-3 flex-1 flex flex-col min-h-0">
                             <DataTable
                                 rowKey="id"
                                 rows={filteredProjects}
