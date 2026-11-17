@@ -392,6 +392,7 @@ const EnterpriseRisksPage = () => {
         </span>
       ),
     },
+    { key: 'risk_score', label: 'Risk Score', width: '110px', className: 'text-center', render: (val) => val ?? '-' },
     { key: 'risk_description', label: 'Risk Description', width: '450px', render: wrap },
     {
       key: 'risk_category',
