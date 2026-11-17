@@ -422,6 +422,7 @@ class EnterpriseRisk(models.Model):
     impact = models.PositiveSmallIntegerField(null=True, blank=True)
     criticality = models.CharField(max_length=50, blank=True, null=True)
     is_sufficient = models.CharField(max_length=10, blank=True, null=True)
+    risk_score = models.FloatField(null=True, blank=True)
     risk_owner = models.CharField(max_length=255, blank=True, null=True)
     impact_area = models.CharField(max_length=255, blank=True, null=True)
     existing_controls = models.TextField(blank=True, null=True)

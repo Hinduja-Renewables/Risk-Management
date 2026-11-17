@@ -3050,6 +3050,8 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     col_map['risk_sub_category'] = col_idx
                 elif 'category' in val:
                     col_map['risk_category'] = col_idx
+                elif 'score' in val and 'target' not in val and 'justification' not in val:
+                    col_map['risk_score'] = col_idx
                 elif 'criticality' in val or 'rating' in val or 'score' in val:
                     if 'justification' in val:
                         col_map['remarks'] = col_idx
@@ -3139,6 +3141,10 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                 criticality_val = get_cell_val('criticality')
                 if criticality_val is None:
                     criticality_val = 'Low'
+                try:
+                    score_val = float(get_cell_val('risk_score'))
+                except (TypeError, ValueError):
+                    score_val = None
 
                 row_data = {
                     's_no': s_no_float or (row_idx - header_row),
@@ -3151,6 +3157,7 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     'impact': parse_scale(get_cell_val('impact')),
                     'is_sufficient': get_cell_val('is_sufficient'),
                     'criticality': criticality_val or 'Medium',
+                    'risk_score': score_val,
                     'risk_owner': get_cell_val('risk_owner'),
                     'impact_area': get_cell_val('impact_area'),
                     'existing_controls': get_cell_val('existing_controls'),
