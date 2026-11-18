@@ -20,8 +20,27 @@ const MasterDataPage = () => {
     
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingRisk, setEditingRisk] = useState(null);
-    
-    const { register, handleSubmit, reset, formState: { errors } } = useForm();
+    const [newCategory, setNewCategory] = useState(null); // null = hidden, string = input open
+
+    const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm();
+
+    const addCategory = async () => {
+        const name = (newCategory || '').trim();
+        if (!name) return;
+        try {
+            const { data } = await axios.post('/api/risk-categories/', {
+                name,
+                display_order: Math.max(0, ...categories.map(c => c.display_order || 0)) + 1,
+            });
+            setCategories(prev => [...prev, data]);
+            setValue('category_id', String(data.id), { shouldValidate: true });
+            setNewCategory(null);
+            pushToast({ type: 'success', title: 'Success', message: `Category "${data.name}" created` });
+        } catch (err) {
+            const msg = err.response?.data?.name?.[0] || err.response?.data?.detail || 'Failed to create category';
+            pushToast({ type: 'error', title: 'Error', message: msg });
+        }
+    };
 
     const fetchData = useCallback(async (silent = false) => {
         try {
@@ -51,6 +70,7 @@ const MasterDataPage = () => {
 
     const openAddModal = () => {
         setEditingRisk(null);
+        setNewCategory(null);
         reset({
             category_id: '',
             sub_risk_name: '',
@@ -233,6 +253,25 @@ const MasterDataPage = () => {
                                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
                                 {errors.category_id && <p className="text-xs text-rose-500 mt-1">{errors.category_id.message}</p>}
+                                {newCategory === null ? (
+                                    <button type="button" onClick={() => setNewCategory('')} className="text-xs font-bold text-emerald-600 hover:underline mt-1.5 inline-flex items-center gap-1">
+                                        <Plus size={12} /> Add new category
+                                    </button>
+                                ) : (
+                                    <div className="flex gap-2 mt-2">
+                                        <input
+                                            autoFocus
+                                            value={newCategory}
+                                            maxLength={255}
+                                            onChange={(e) => setNewCategory(e.target.value)}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } }}
+                                            placeholder="New category name"
+                                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-sm outline-none"
+                                        />
+                                        <button type="button" onClick={addCategory} className="btn-primary px-3 text-xs font-bold">Add</button>
+                                        <button type="button" onClick={() => setNewCategory(null)} className="px-3 text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                                    </div>
+                                )}
                             </div>
                             <div>
                                 <label className="block text-sm font-bold mb-1">Sub Risk Name *</label>

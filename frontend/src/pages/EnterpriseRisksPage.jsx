@@ -7,6 +7,7 @@ import Modal from "../components/common/Modal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import EmptyState from "../components/common/EmptyState";
 import DataTable from "../components/common/DataTable";
+import BulkEditModal from "../components/common/BulkEditModal";
 import DetailPageHeader from "../components/common/DetailPageHeader";
 import useIsDesktop from "../hooks/useIsDesktop";
 import { useLiveRefresh } from "../contexts/RealtimeContext";
@@ -51,6 +52,9 @@ const EnterpriseRisksPage = () => {
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
   const [editingRisk, setEditingRisk] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
+  const [bulkApplying, setBulkApplying] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [riskToDelete, setRiskToDelete] = useState(null);
   
@@ -237,6 +241,21 @@ const EnterpriseRisksPage = () => {
       console.error("Error saving enterprise risk:", err);
       alert("Failed to save entry. Please check the fields.");
       setLoading(false);
+    }
+  };
+
+  const handleBulkApply = async (changes) => {
+    setBulkApplying(true);
+    try {
+      await axios.post("/api/enterprise-risks/bulk_update/", { ids: selectedIds, changes });
+      setSelectedIds([]);
+      loadRisks();
+      return true;
+    } catch (err) {
+      alert(err.response?.data?.detail || "Bulk update failed. Please check the values.");
+      return false;
+    } finally {
+      setBulkApplying(false);
     }
   };
 
@@ -640,21 +659,53 @@ const EnterpriseRisksPage = () => {
                 loading={loading}
                 onRowClick={(risk) => openRisk(risk)}
                 minWidth="3970px"
+                selectable={canEdit('enterprise_risk')}
+                selectedRows={selectedIds}
+                onSelectedRowsChange={setSelectedIds}
                 exportFileName="Enterprise_Risk_Register"
                 emptyTitle="No Enterprise Risks Found"
                 emptyDescription={risks.length === 0
                   ? "The enterprise risk register is empty. Import the excel template or add a row manually."
                   : "No rows match your current search queries or filter selections."}
-                actions={canEdit('enterprise_risk') && risks.length === 0 ? (
-                  <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary !h-7 !px-3 text-[11px]">
-                    Import Template
-                  </button>
+                actions={canEdit('enterprise_risk') ? (
+                  <>
+                    {selectedIds.length > 0 && (
+                      <button onClick={() => setIsBulkEditOpen(true)} className="btn-primary !h-7 !px-3 text-[11px]">
+                        Bulk Edit ({selectedIds.length})
+                      </button>
+                    )}
+                    {risks.length === 0 && (
+                      <button onClick={() => setIsImportModalOpen(true)} className="btn-secondary !h-7 !px-3 text-[11px]">
+                        Import Template
+                      </button>
+                    )}
+                  </>
                 ) : null}
               />
             </div>
           </>
         )}
       </SectionCard>
+
+      <BulkEditModal
+        isOpen={isBulkEditOpen}
+        onClose={() => setIsBulkEditOpen(false)}
+        count={selectedIds.length}
+        applying={bulkApplying}
+        onApply={handleBulkApply}
+        fields={[
+          { key: 'risk_owner', label: 'Risk Owner', type: 'text' },
+          { key: 'risk_category', label: 'Risk Category', type: 'text' },
+          { key: 'risk_sub_category', label: 'Risk Sub-Category', type: 'text' },
+          { key: 'impact_area', label: 'Impact Area', type: 'text' },
+          { key: 'criticality', label: 'Criticality', type: 'text' },
+          { key: 'is_sufficient', label: 'Controls Sufficient?', type: 'select', options: [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }] },
+          { key: 'action_plan_status', label: 'Action Plan Status', type: 'text' },
+          { key: 'timeline', label: 'Timeline', type: 'text' },
+          { key: 'target_risk_rating', label: 'Target Risk Rating', type: 'text' },
+          { key: 'next_review_date', label: 'Next Review Date', type: 'date' },
+        ]}
+      />
 
       {/* Add Row Modal / Edit Row Subpage */}
       {(() => {
