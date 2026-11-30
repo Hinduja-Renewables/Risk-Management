@@ -103,7 +103,7 @@ const DocxPreview = ({ url }) => {
     return <div ref={containerRef} className="w-full h-full overflow-auto bg-white rounded" />;
 };
 
-const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, onSave, footer }) => {
+const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inputType, rawValue, onSave, footer }) => {
     const [editing, setEditing] = React.useState(false);
     const [inputVal, setInputVal] = React.useState('');
     const themes = {
@@ -117,19 +117,16 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
 
     const handleClick = () => {
       if (!editable) return;
-      // Parse existing date value or empty
-      const isDate = value && value !== 'TBD' && value !== 'Pending';
-      setInputVal(isDate ? value : '');
+      setInputVal(rawValue || '');
       setEditing(true);
     };
 
-    const handleChange = async (e) => {
-      const val = e.target.value;
-      setInputVal(val);
-      if (onSave) {
-        try { await onSave(val); } catch {}
-      }
+    // Commit on blur/Enter, not on every change: scrolling the native picker through
+    // months fires change with a carried-over day (30 Nov -> 30 Dec) and saved it instantly.
+    const commit = async () => {
       setEditing(false);
+      if (inputVal === (rawValue || '')) return;
+      try { await onSave?.(inputVal); } catch {}
     };
   
     return (
@@ -156,8 +153,12 @@ const KpiCard = ({ label, value, sub, icon: Icon, theme = 'rose', editable, inpu
               type={inputType || 'text'}
               autoFocus
               value={inputVal}
-              onChange={handleChange}
-              onBlur={() => setEditing(false)}
+              onChange={e => setInputVal(e.target.value)}
+              onBlur={commit}
+              onKeyDown={e => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') { setInputVal(rawValue || ''); setEditing(false); }
+              }}
               className="text-[16px] sm:text-[18px] font-bold text-[#1e293b] dark:text-white bg-transparent border-b-2 border-blue-500 outline-none w-full mb-2 leading-tight"
             />
           ) : (
@@ -1850,6 +1851,7 @@ const ProjectRiskSheet = () => {
                             theme={project.is_overdue ? 'rose' : 'indigo'}
                             editable={canSystemApprove()}
                             inputType="date"
+                            rawValue={project.assessment_date}
                             onSave={async (val) => {
                                 await axios.patch(`/api/projects/${id}/`, { assessment_date: val || null });
                                 pushToast({ type: 'success', title: 'Updated', message: 'Assessment date saved.' });
@@ -1873,6 +1875,7 @@ const ProjectRiskSheet = () => {
                             theme="emerald"
                             editable={canSystemApprove()}
                             inputType="date"
+                            rawValue={project.next_review_date}
                             onSave={async (val) => {
                                 await axios.patch(`/api/projects/${id}/`, { next_review_date: val || null });
                                 pushToast({ type: 'success', title: 'Updated', message: 'Next review date saved.' });
