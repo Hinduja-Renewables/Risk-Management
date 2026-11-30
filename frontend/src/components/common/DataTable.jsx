@@ -133,6 +133,8 @@ const DataTable = ({
   onRowClick,
   defaultSort,
   pageSize = 25,
+  // false: render every row and let the table body scroll on its own (no pager).
+  paginated = true,
   exportable = true,
   exportFileName = 'export',
   onVisibleRowsChange,
@@ -230,7 +232,7 @@ const DataTable = ({
   useEffect(() => {
     const el = bodyRef.current;
     // No ResizeObserver (jsdom, older browsers): keep the given page size.
-    if (serverMode || !el || typeof ResizeObserver === 'undefined') return;
+    if (serverMode || !paginated || !el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       // Data rows only: the tall empty-state row (shown while loading) or an
       // expanded detail row would otherwise pass for the row height.
@@ -251,18 +253,19 @@ const DataTable = ({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [serverMode]);
+  }, [serverMode, paginated]);
   // Rows arriving after load don't resize the box, so the observer won't fire.
   const hasRows = filteredRows.length > 0;
   useEffect(() => { if (hasRows) measureRef.current(); }, [hasRows]);
   const effectivePageSize = serverMode ? pageSize : (fitPageSize ?? pageSize);
+  const paging = serverMode || paginated;
 
   const recordCount = serverMode ? (totalRows ?? rows.length) : filteredRows.length;
   const totalPages = Math.max(1, Math.ceil(recordCount / effectivePageSize));
   const safePage = serverMode ? (controlledPage ?? 1) : Math.min(page, totalPages);
   const pagedRows = useMemo(
-    () => (serverMode ? rows : filteredRows.slice((safePage - 1) * effectivePageSize, safePage * effectivePageSize)),
-    [serverMode, rows, filteredRows, safePage, effectivePageSize]
+    () => (serverMode ? rows : !paginated ? filteredRows : filteredRows.slice((safePage - 1) * effectivePageSize, safePage * effectivePageSize)),
+    [serverMode, paginated, rows, filteredRows, safePage, effectivePageSize]
   );
 
   useEffect(() => {
@@ -575,13 +578,13 @@ const DataTable = ({
           ) : null}
         </table>
       </div>
-      <Pagination
+      {paging && <Pagination
         page={safePage}
         totalPages={totalPages}
         onPageChange={serverMode ? (onPageChange ?? setPage) : setPage}
         total={recordCount}
         pageSize={effectivePageSize}
-      />
+      />}
     </div>
   );
 };
