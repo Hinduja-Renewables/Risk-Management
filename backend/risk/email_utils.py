@@ -658,6 +658,8 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
         sorted(r.id for r in rejected),
         sorted(l.id for l in direct_activity_list),
         sorted(n.id for n in alert_list_objs),
+        # Pending items are an outstanding to-do: keep reminding every day even if unchanged.
+        today_start.date() if pending_list else None,
     )
     if content_unchanged_since_last_send(user, f'digest_{role_type}_{digest_kind}', fingerprint):
         return False
