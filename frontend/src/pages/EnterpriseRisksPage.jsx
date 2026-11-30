@@ -46,7 +46,6 @@ const EnterpriseRisksPage = () => {
   
   // Search & Filter state
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [selectedCriticality, setSelectedCriticality] = useState("All");
   
   // Modal states
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
@@ -335,127 +334,47 @@ const EnterpriseRisksPage = () => {
 
   // Filter and search risks
   const categories = ["All", ...new Set(risks.map(r => r.risk_category).filter(Boolean))];
-  const criticalities = ["All", "High", "Medium", "Low"];
 
-  // The page keeps its own Category / Criticality selects (they sit above the
+  // The page keeps its own Category select (they sit above the
   // table alongside Import / Add); DataTable owns search, per-column filters,
   // sorting, paging and export from here on.
   const filteredRisks = risks.filter(risk => {
-    const matchesCategory = selectedCategory === "All" || risk.risk_category === selectedCategory;
-    const matchesCriticality = selectedCriticality === "All" ||
-      (risk.criticality || "").toLowerCase() === selectedCriticality.toLowerCase();
-    return matchesCategory && matchesCriticality;
+    return selectedCategory === "All" || risk.risk_category === selectedCategory;
   });
 
   const wrap = (val) => (
     <div className="whitespace-normal break-words py-1 leading-normal" title={val}>{val}</div>
   );
 
-  // Criticality tag styles
-  const getCriticalityBadge = (criticality) => {
-    const term = (criticality || "").toLowerCase();
-    if (term === "high" || term === "critical") {
-      return "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50";
-    }
-    if (term === "medium") {
-      return "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50";
-    }
-    return "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50";
-  };
+  const pre = (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div>;
 
-  // Status Plan style
-  const getStatusBadge = (status) => {
-    const term = (status || "").toLowerCase();
-    if (term === "in progress") {
-      return "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50";
-    }
-    if (term === "completed") {
-      return "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50";
-    }
-    return "bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800";
-  };
-
+  // Columns mirror the Enterprise Risk Register workbook, in the same order.
+  // (Stored as: cause -> risk_title, justification -> remarks, mitigation -> existing_controls,
+  // additional mitigation plan -> mitigation_measures.)
   const columns = [
     {
-      key: 's_no',
-      label: 'S.No.',
-      width: '60px',
-      sticky: 'left',
-      className: 'text-center',
-      render: (val, risk) => <span className="font-semibold text-slate-400">{val !== null ? val : risks.indexOf(risk) + 1}</span>,
-    },
-    {
-      key: 'risk_code',
-      label: 'Code',
-      width: '100px',
-      sticky: 'left',
-      render: (val, risk) => <span className="font-bold text-slate-800 dark:text-slate-100">{val || `ER-${String(risks.indexOf(risk) + 1).padStart(2, '0')}`}</span>,
-    },
-    {
-      key: 'risk_title',
-      label: 'Risk Title',
-      width: '350px',
-      sticky: 'left',
-      render: (val) => <div className="whitespace-normal break-words py-1 leading-normal font-bold text-slate-800 dark:text-slate-100" title={val}>{val}</div>,
-    },
-    {
-      key: 'criticality',
-      label: 'Criticality',
-      width: '130px',
-      className: 'text-center',
-      filterType: 'select',
-      filterOptions: ['High', 'Medium', 'Low'],
-      render: (val) => (
-        <span className={clsx("inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider", getCriticalityBadge(val))}>
-          {val || "Medium"}
-        </span>
-      ),
-    },
-    { key: 'risk_score', label: 'Risk Score', width: '110px', className: 'text-center', render: (val) => val ?? '-' },
-    { key: 'risk_description', label: 'Risk Description', width: '450px', render: wrap },
-    {
       key: 'risk_category',
-      label: 'Category',
+      label: 'Risk Category',
       width: '240px',
       filterType: 'select',
       filterOptions: categories.filter(c => c !== 'All'),
       render: wrap,
     },
-    { key: 'risk_sub_category', label: 'Sub-category', width: '240px', render: wrap },
+    {
+      key: 'risk_title',
+      label: 'Cause of Risk',
+      width: '350px',
+      render: (val) => <div className="whitespace-normal break-words py-1 leading-normal font-bold text-slate-800 dark:text-slate-100" title={val}>{val}</div>,
+    },
+    { key: 'risk_description', label: 'Description', width: '450px', render: pre },
+    { key: 'likelihood', label: 'Likelihood', width: '110px', className: 'text-center', render: wrap },
+    { key: 'impact', label: 'Impact', width: '100px', className: 'text-center', render: wrap },
+    { key: 'risk_score', label: 'Risk Score', width: '110px', className: 'text-center', render: (val) => val ?? '-' },
+    { key: 'remarks', label: 'Justification for Rating', width: '400px', render: pre },
+    { key: 'existing_controls', label: 'Mitigation', width: '400px', render: pre },
+    { key: 'is_sufficient', label: 'Is it sufficient? (Y/N)', width: '150px', className: 'text-center', render: wrap },
+    { key: 'mitigation_measures', label: 'Additional Mitigation Plan', width: '400px', render: pre },
     { key: 'risk_owner', label: 'Owner', width: '240px', render: wrap },
-    { key: 'likelihood', label: 'Likelihood', width: '120px', render: wrap },
-    { key: 'impact', label: 'Impact', width: '100px', render: wrap },
-    { key: 'is_sufficient', label: 'Sufficient? (Y/N)', width: '140px', render: wrap },
-    { key: 'impact_area', label: 'Impact Area', width: '220px', render: wrap },
-    { key: 'existing_controls', label: 'Existing Controls', width: '350px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
-    { key: 'mitigation_measures', label: 'Mitigation Measures', width: '350px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
-    { key: 'timeline', label: 'Timeline', width: '160px', render: wrap },
-    {
-      key: 'target_risk_rating',
-      label: 'Target Rating',
-      width: '130px',
-      className: 'text-center',
-      filterType: 'select',
-      filterOptions: ['High', 'Medium', 'Low'],
-      render: (val) => (
-        <span className={clsx("inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", getCriticalityBadge(val))}>{val || "Medium"}</span>
-      ),
-    },
-    {
-      key: 'action_plan_status',
-      label: 'Mitigation Status',
-      width: '150px',
-      className: 'text-center',
-      filterType: 'select',
-      filterOptions: [...new Set(risks.map(r => r.action_plan_status).filter(Boolean))],
-      render: (val) => (
-        <span className={clsx("inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold", getStatusBadge(val))}>{val || "Planned"}</span>
-      ),
-    },
-    { key: 'remarks', label: 'Remarks', width: '300px', render: (val) => <div className="whitespace-pre-line break-words py-1 leading-normal" title={val}>{val}</div> },
-    { key: 'review_date', label: 'Review Date', width: '130px', className: 'text-center', filterType: 'date-range', render: (val) => val || '-' },
-    { key: 'next_review_date', label: 'Next Review', width: '130px', className: 'text-center', filterType: 'date-range', render: (val) => val || '-' },
-    { key: 'quarterly_risk_rating', label: 'Quarterly Rating', width: '180px', render: wrap },
     ...(canEdit('enterprise_risk') ? [{
       key: 'actions',
       label: 'Actions',
@@ -485,12 +404,6 @@ const EnterpriseRisksPage = () => {
       ),
     }] : []),
   ];
-
-  // Dashboard Stats calculations
-  const highCount = risks.filter(r => (r.criticality || "").toLowerCase() === "high").length;
-  const medCount = risks.filter(r => (r.criticality || "").toLowerCase() === "medium").length;
-  const lowCount = risks.filter(r => (r.criticality || "").toLowerCase() === "low").length;
-  const inProgressCount = risks.filter(r => (r.action_plan_status || "").toLowerCase() === "in progress").length;
 
   // Access control check
   if (!canView('enterprise_risk')) {
@@ -546,20 +459,6 @@ const EnterpriseRisksPage = () => {
           </select>
         </div>
 
-        {/* Criticality Filter */}
-        <div className="flex gap-2 items-center shrink-0">
-          <span className="text-xs font-bold text-slate-400 whitespace-nowrap hidden sm:inline"><Shield size={12} className="inline mr-1" /> Criticality:</span>
-          <select 
-            value={selectedCriticality} 
-            onChange={(e) => setSelectedCriticality(e.target.value)}
-            className="w-36 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-slate-100 focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500"
-          >
-            {criticalities.map(crit => (
-              <option key={crit} value={crit} className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">{crit}</option>
-            ))}
-          </select>
-        </div>
-        
         {/* Refresh button */}
         <button 
           onClick={loadRisks}
@@ -583,7 +482,7 @@ const EnterpriseRisksPage = () => {
           </div>
         ) : (
           <>
-            {/* Mobile: minimal S.No/Code/Title list + subpage */}
+            {/* Mobile: minimal cause list + subpage */}
             <div className="sm:hidden flex-1 flex flex-col min-h-0">
               {loading ? (
                 <div className="flex-1 flex flex-col gap-2 p-3">
@@ -607,7 +506,7 @@ const EnterpriseRisksPage = () => {
                 </div>
               ) : (
                 <div className="flex-1 overflow-y-auto min-h-0 p-3 flex flex-col gap-2">
-                  {filteredRisks.map((risk, idx) => (
+                  {filteredRisks.map((risk) => (
                     <div
                       key={risk.id}
                       role="button"
@@ -616,12 +515,6 @@ const EnterpriseRisksPage = () => {
                       onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/enterprise-risks/${risk.id}`, { state: { risk } }); }}
                       className="flex items-center gap-3 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-left cursor-pointer hover:border-blue-300 dark:hover:border-blue-800 hover:shadow-sm transition-all"
                     >
-                      <span className="shrink-0 w-8 text-center text-[12px] font-semibold text-slate-400">
-                        {risk.s_no !== null && risk.s_no !== undefined ? risk.s_no : idx + 1}
-                      </span>
-                      <span className="shrink-0 w-24 text-[12px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                        {risk.risk_code || `ER-${String(idx + 1).padStart(2, '0')}`}
-                      </span>
                       <span className="min-w-0 flex-1 text-[13px] font-semibold text-slate-700 dark:text-slate-300 truncate" title={risk.risk_title}>
                         {risk.risk_title}
                       </span>
@@ -658,7 +551,7 @@ const EnterpriseRisksPage = () => {
                 rowKey="id"
                 loading={loading}
                 onRowClick={(risk) => openRisk(risk)}
-                minWidth="3970px"
+                minWidth="2700px"
                 selectable={canEdit('enterprise_risk')}
                 selectedRows={selectedIds}
                 onSelectedRowsChange={setSelectedIds}
@@ -694,16 +587,9 @@ const EnterpriseRisksPage = () => {
         applying={bulkApplying}
         onApply={handleBulkApply}
         fields={[
-          { key: 'risk_owner', label: 'Risk Owner', type: 'text' },
+          { key: 'risk_owner', label: 'Owner', type: 'text' },
           { key: 'risk_category', label: 'Risk Category', type: 'text' },
-          { key: 'risk_sub_category', label: 'Risk Sub-Category', type: 'text' },
-          { key: 'impact_area', label: 'Impact Area', type: 'text' },
-          { key: 'criticality', label: 'Criticality', type: 'text' },
-          { key: 'is_sufficient', label: 'Controls Sufficient?', type: 'select', options: [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }] },
-          { key: 'action_plan_status', label: 'Action Plan Status', type: 'text' },
-          { key: 'timeline', label: 'Timeline', type: 'text' },
-          { key: 'target_risk_rating', label: 'Target Risk Rating', type: 'text' },
-          { key: 'next_review_date', label: 'Next Review Date', type: 'date' },
+          { key: 'is_sufficient', label: 'Is it sufficient? (Y/N)', type: 'select', options: [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }] },
         ]}
       />
 
@@ -713,173 +599,16 @@ const EnterpriseRisksPage = () => {
         <form onSubmit={handleFormSubmit} className="space-y-6 py-2">
           <div className={clsx("space-y-6", isEditRoute ? "pb-2" : "pb-16")}>
             <div>
-              <label className="field-label">S. No.</label>
-              <input 
-                type="number" 
-                name="s_no" 
-                value={formData.s_no} 
-                onChange={handleFormChange}
-                className="field-input" 
-                required
-              />
-            </div>
-            <div>
-              <label className="field-label">Risk Code</label>
-              <input 
-                type="text" 
-                name="risk_code" 
-                value={formData.risk_code} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="e.g. ER-01"
-                required
-              />
-            </div>
-            <div>
-              <label className="field-label">Criticality</label>
-              <select 
-                name="criticality" 
-                value={formData.criticality} 
-                onChange={handleFormChange}
-                className="field-input"
-              >
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="field-label">Risk Title</label>
-              <input 
-                type="text" 
-                name="risk_title" 
-                value={formData.risk_title} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="Provide a clear, brief risk title"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="field-label">Risk Description</label>
-              <textarea 
-                name="risk_description" 
-                value={formData.risk_description} 
-                onChange={handleFormChange}
-                rows={4}
-                className="field-input min-h-[100px]" 
-                placeholder="Describe the risk causes, event, and consequences..."
-                required
-              />
-            </div>
-
-            <div>
               <label className="field-label">Risk Category</label>
-              <input 
-                type="text" 
-                name="risk_category" 
-                value={formData.risk_category} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="e.g. Strategic"
-              />
+              <input type="text" name="risk_category" value={formData.risk_category} onChange={handleFormChange} className="field-input" />
             </div>
             <div>
-              <label className="field-label">Risk Sub-category</label>
-              <input 
-                type="text" 
-                name="risk_sub_category" 
-                value={formData.risk_sub_category} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="e.g. Project Execution"
-              />
+              <label className="field-label">Cause of Risk</label>
+              <input type="text" name="risk_title" value={formData.risk_title} onChange={handleFormChange} className="field-input" required />
             </div>
             <div>
-              <label className="field-label">Risk Owner (Department)</label>
-              <input 
-                type="text" 
-                name="risk_owner" 
-                value={formData.risk_owner} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="Department or Role"
-              />
-            </div>
-
-            <div>
-              <label className="field-label">Impact Area</label>
-              <input 
-                type="text" 
-                name="impact_area" 
-                value={formData.impact_area} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="e.g. Financial, Operational"
-              />
-            </div>
-            <div>
-              <label className="field-label">Timeline</label>
-              <input 
-                type="text" 
-                name="timeline" 
-                value={formData.timeline} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="e.g. By Q3 FY26-27"
-              />
-            </div>
-
-            <div>
-              <label className="field-label">Existing Controls</label>
-              <textarea 
-                name="existing_controls" 
-                value={formData.existing_controls} 
-                onChange={handleFormChange}
-                rows={3}
-                className="field-input min-h-[80px]" 
-                placeholder="List existing protocols or active safety measures..."
-              />
-            </div>
-            <div>
-              <label className="field-label">Action Plan / Mitigation Measures</label>
-              <textarea 
-                name="mitigation_measures" 
-                value={formData.mitigation_measures} 
-                onChange={handleFormChange}
-                rows={3}
-                className="field-input min-h-[80px]" 
-                placeholder="Outline future action plan to lower criticality..."
-              />
-            </div>
-
-            <div>
-              <label className="field-label">Target Risk Rating</label>
-              <select 
-                name="target_risk_rating" 
-                value={formData.target_risk_rating} 
-                onChange={handleFormChange}
-                className="field-input"
-              >
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-            </div>
-            <div>
-              <label className="field-label">Action Plan Status</label>
-              <select 
-                name="action_plan_status" 
-                value={formData.action_plan_status} 
-                onChange={handleFormChange}
-                className="field-input"
-              >
-                <option value="Planned">Planned</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Completed">Completed</option>
-              </select>
+              <label className="field-label">Description</label>
+              <textarea name="risk_description" value={formData.risk_description} onChange={handleFormChange} rows={4} className="field-input min-h-[100px]" required />
             </div>
             <div>
               <label className="field-label">Likelihood (1-5)</label>
@@ -890,6 +619,18 @@ const EnterpriseRisksPage = () => {
               <input type="number" min="1" max="5" name="impact" value={formData.impact} onChange={handleFormChange} className="field-input" />
             </div>
             <div>
+              <label className="field-label">Risk Score (Likelihood × Impact ÷ 5)</label>
+              <input type="text" readOnly disabled value={formData.likelihood && formData.impact ? +(formData.likelihood * formData.impact / 5).toFixed(2) : '-'} className="field-input" />
+            </div>
+            <div>
+              <label className="field-label">Justification for Rating</label>
+              <textarea name="remarks" value={formData.remarks} onChange={handleFormChange} rows={3} className="field-input min-h-[80px]" />
+            </div>
+            <div>
+              <label className="field-label">Mitigation</label>
+              <textarea name="existing_controls" value={formData.existing_controls} onChange={handleFormChange} rows={3} className="field-input min-h-[80px]" />
+            </div>
+            <div>
               <label className="field-label">Is it sufficient? (Y/N)</label>
               <select name="is_sufficient" value={formData.is_sufficient} onChange={handleFormChange} className="field-input">
                 <option value="">-</option>
@@ -898,48 +639,12 @@ const EnterpriseRisksPage = () => {
               </select>
             </div>
             <div>
-              <label className="field-label">Quarterly Rating Update</label>
-              <input 
-                type="text" 
-                name="quarterly_risk_rating" 
-                value={formData.quarterly_risk_rating} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="e.g. Q1 - Medium"
-              />
-            </div>
-
-            <div>
-              <label className="field-label">Review Date</label>
-              <input 
-                type="date" 
-                name="review_date" 
-                value={formData.review_date} 
-                onChange={handleFormChange}
-                className="field-input" 
-              />
+              <label className="field-label">Additional Mitigation Plan</label>
+              <textarea name="mitigation_measures" value={formData.mitigation_measures} onChange={handleFormChange} rows={3} className="field-input min-h-[80px]" />
             </div>
             <div>
-              <label className="field-label">Next Review Date</label>
-              <input 
-                type="date" 
-                name="next_review_date" 
-                value={formData.next_review_date} 
-                onChange={handleFormChange}
-                className="field-input" 
-              />
-            </div>
-
-            <div>
-              <label className="field-label">Remarks</label>
-              <input 
-                type="text" 
-                name="remarks" 
-                value={formData.remarks} 
-                onChange={handleFormChange}
-                className="field-input" 
-                placeholder="Additional comments or MD/CEO action notes"
-              />
+              <label className="field-label">Owner</label>
+              <input type="text" name="risk_owner" value={formData.risk_owner} onChange={handleFormChange} className="field-input" />
             </div>
           </div>
 
@@ -1106,50 +811,33 @@ const EnterpriseRisksPage = () => {
       >
         {viewingRisk && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[10px] font-normal uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                {viewingRisk.risk_code}
-              </span>
-              <span className={clsx("inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide", getCriticalityBadge(viewingRisk.criticality))}>
-                {viewingRisk.criticality || 'Medium'}
-              </span>
-            </div>
-            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">{viewingRisk.risk_description || 'No description'}</p>
+            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">{viewingRisk.risk_description || 'No description'}</p>
             <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-5 text-[12px]">
               {[
-                ['Category', viewingRisk.risk_category],
-                ['Sub-category', viewingRisk.risk_sub_category],
-                ['Owner (Department)', viewingRisk.risk_owner],
+                ['Risk Category', viewingRisk.risk_category],
+                ['Owner', viewingRisk.risk_owner],
                 ['Likelihood', viewingRisk.likelihood],
                 ['Impact', viewingRisk.impact],
-                ['Sufficient? (Y/N)', viewingRisk.is_sufficient],
-                ['Impact Area', viewingRisk.impact_area],
-                ['Target Risk Rating', viewingRisk.target_risk_rating],
-                ['Mitigation Status', viewingRisk.action_plan_status],
-                ['Timeline', viewingRisk.timeline],
-                ['Quarterly Rating', viewingRisk.quarterly_risk_rating],
-                ['Review Date', viewingRisk.review_date],
-                ['Next Review Date', viewingRisk.next_review_date],
+                ['Risk Score', viewingRisk.risk_score],
+                ['Is it sufficient? (Y/N)', viewingRisk.is_sufficient],
               ].map(([label, val]) => (
                 <div key={label}>
                   <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">{label}</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">{val || '-'}</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{val ?? '-'}</span>
                 </div>
               ))}
             </div>
             <div className="space-y-4 border-t border-enterprise-line dark:border-slate-800 pt-5">
-              <div>
-                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Existing Controls</span>
-                <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.existing_controls || '-'}</p>
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Mitigation Measures</span>
-                <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.mitigation_measures || '-'}</p>
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Remarks</span>
-                <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{viewingRisk.remarks || '-'}</p>
-              </div>
+              {[
+                ['Justification for Rating', viewingRisk.remarks],
+                ['Mitigation', viewingRisk.existing_controls],
+                ['Additional Mitigation Plan', viewingRisk.mitigation_measures],
+              ].map(([label, val]) => (
+                <div key={label}>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">{label}</span>
+                  <p className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-pre-line">{val || '-'}</p>
+                </div>
+              ))}
             </div>
           </div>
         )}

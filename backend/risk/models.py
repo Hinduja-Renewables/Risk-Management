@@ -440,6 +440,17 @@ class EnterpriseRisk(models.Model):
     class Meta:
         ordering = ['s_no', 'id']
 
+    @staticmethod
+    def compute_score(likelihood, impact):
+        """Risk Score exactly as in the register workbook: Likelihood x Impact / 5."""
+        if likelihood is None or impact is None:
+            return None
+        return round(likelihood * impact / 5, 2)
+
+    def save(self, *args, **kwargs):
+        self.risk_score = self.compute_score(self.likelihood, self.impact)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.risk_code or 'N/A'} - {self.risk_title or 'N/A'}"
 

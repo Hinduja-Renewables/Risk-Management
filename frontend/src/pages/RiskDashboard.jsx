@@ -336,7 +336,7 @@ const PortfolioTable = ({ data, onProjectClick }) => {
 
     return (
         <div className="w-full flex flex-col" style={{ height: '450px' }}>
-            <DataTable columns={columns} rows={rows} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
+            <DataTable paginated={false} columns={columns} rows={rows} rowKey="id" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
 };
@@ -423,6 +423,7 @@ const PortfolioTrendTable = ({ data }) => {
     return (
         <div className="w-full flex flex-col" style={{ height: '400px' }}>
             <DataTable
+                paginated={false}
                 columns={columns}
                 rows={rows}
                 rowKey="month"
@@ -771,7 +772,7 @@ const CategoryIntensityTable = ({ data, onCategoryClick }) => {
 
     return (
         <div className="w-full flex flex-col" style={{ height: '450px' }}>
-            <DataTable columns={columns} rows={data} rowKey="name" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
+            <DataTable paginated={false} columns={columns} rows={data} rowKey="name" defaultSort={{ key: 'avg_score', direction: 'desc' }} />
         </div>
     );
 };
@@ -819,7 +820,7 @@ const CategoryStageExposureTable = ({ data, stage, onCategoryClick }) => {
 
     return (
         <div className="w-full flex flex-col" style={{ height: '400px' }}>
-            <DataTable columns={columns} rows={rows} rowKey="category" defaultSort={{ key: 'pct', direction: 'desc' }} />
+            <DataTable paginated={false} columns={columns} rows={rows} rowKey="category" defaultSort={{ key: 'pct', direction: 'desc' }} />
         </div>
     );
 };
@@ -1130,6 +1131,7 @@ const CategoryTrendTable = ({ data }) => {
     return (
         <div className="w-full flex flex-col" style={{ height: '450px' }}>
             <DataTable
+                paginated={false}
                 columns={columns}
                 rows={rows}
                 rowKey="category"
@@ -1187,6 +1189,7 @@ const DeptHistoricalTable = ({ data, departmentStats, onDeptClick }) => {
     return (
         <div className="w-full flex flex-col" style={{ height: '450px' }}>
             <DataTable
+                paginated={false}
                 columns={columns}
                 rows={rows}
                 rowKey="department"
@@ -1541,6 +1544,7 @@ const DeptTrendTable = ({ data }) => {
     return (
         <div className="w-full flex flex-col" style={{ height: '450px' }}>
             <DataTable
+                paginated={false}
                 columns={columns}
                 rows={rows}
                 rowKey="department"

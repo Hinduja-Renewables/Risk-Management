@@ -3000,9 +3000,7 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
     # Score inputs (likelihood/impact/risk_score) are deliberately not bulk-editable:
     # the register stores risk_score separately, so changing them in bulk would desync it.
     BULK_EDIT_FIELDS = (
-        'risk_owner', 'risk_category', 'risk_sub_category', 'impact_area', 'criticality',
-        'is_sufficient', 'action_plan_status', 'timeline', 'target_risk_rating',
-        'review_date', 'next_review_date',
+        'risk_owner', 'risk_category', 'is_sufficient',
     )
 
     @action(detail=False, methods=['post'])
@@ -3171,11 +3169,6 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                 criticality_val = get_cell_val('criticality')
                 if criticality_val is None:
                     criticality_val = 'Low'
-                try:
-                    score_val = float(get_cell_val('risk_score'))
-                except (TypeError, ValueError):
-                    score_val = None
-
                 row_data = {
                     's_no': s_no_float or (row_idx - header_row),
                     'risk_code': str(get_cell_val('risk_code') or f"ER-{str(row_idx - header_row).zfill(2)}" if 'risk_code' in col_map else f"ER-{str(row_idx - header_row).zfill(2)}").strip(),
@@ -3187,7 +3180,6 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     'impact': parse_scale(get_cell_val('impact')),
                     'is_sufficient': get_cell_val('is_sufficient'),
                     'criticality': criticality_val or 'Medium',
-                    'risk_score': score_val,
                     'risk_owner': get_cell_val('risk_owner'),
                     'impact_area': get_cell_val('impact_area'),
                     'existing_controls': get_cell_val('existing_controls'),
@@ -3210,7 +3202,9 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
                     if max_len and fval is not None:
                         row_data[fname] = str(fval).strip()[:max_len]
 
-                rows_to_create.append(EnterpriseRisk(**row_data))
+                risk = EnterpriseRisk(**row_data)
+                risk.risk_score = EnterpriseRisk.compute_score(risk.likelihood, risk.impact)  # bulk_create skips save()
+                rows_to_create.append(risk)
 
             if rows_to_create:
                 with transaction.atomic():
