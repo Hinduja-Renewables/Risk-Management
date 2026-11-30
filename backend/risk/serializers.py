@@ -479,4 +479,5 @@ class EnterpriseRiskSerializer(serializers.ModelSerializer):
     class Meta:
         model = EnterpriseRisk
         fields = '__all__'
+        read_only_fields = ['risk_score']  # derived in EnterpriseRisk.save()
 

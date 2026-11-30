@@ -1,24 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import clsx from 'clsx';
 import { Edit2 } from 'lucide-react';
 import DetailPageHeader from '../components/common/DetailPageHeader';
 import SectionCard from '../components/common/SectionCard';
 import Skeleton from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { ROUTES } from '../constants/routes';
-
-const getCriticalityBadge = (criticality) => {
-    const term = (criticality || '').toLowerCase();
-    if (term === 'high' || term === 'critical') {
-        return 'bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50';
-    }
-    if (term === 'medium') {
-        return 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50';
-    }
-    return 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50';
-};
 
 const Field = ({ label, children, full }) => (
     <div className={full ? 'col-span-2' : ''}>
@@ -72,41 +60,25 @@ const EnterpriseRiskDetailPage = () => {
 
     return (
         <div className="flex flex-col gap-4 min-h-full animate-fade-in">
-            <DetailPageHeader
-                title={risk.risk_title}
-                subtitle={risk.risk_code}
-                backTo={ROUTES.ENTERPRISE_RISKS}
-                rightNode={
-                    <span className={clsx('inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide', getCriticalityBadge(risk.criticality))}>
-                        {risk.criticality || 'Medium'}
-                    </span>
-                }
-            />
+            <DetailPageHeader title={risk.risk_title} backTo={ROUTES.ENTERPRISE_RISKS} />
 
             <SectionCard className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-md">
                 <div className="space-y-6">
-                    <Field label="Risk Description" full>{risk.risk_description}</Field>
+                    <Field label="Description" full>{risk.risk_description}</Field>
 
                     <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-5">
-                        <Field label="Category">{risk.risk_category}</Field>
-                        <Field label="Sub-category">{risk.risk_sub_category}</Field>
-                        <Field label="Owner (Department)">{risk.risk_owner}</Field>
+                        <Field label="Risk Category">{risk.risk_category}</Field>
+                        <Field label="Owner">{risk.risk_owner}</Field>
                         <Field label="Likelihood">{risk.likelihood}</Field>
                         <Field label="Impact">{risk.impact}</Field>
-                        <Field label="Sufficient? (Y/N)">{risk.is_sufficient}</Field>
-                        <Field label="Impact Area">{risk.impact_area}</Field>
-                        <Field label="Target Risk Rating">{risk.target_risk_rating}</Field>
-                        <Field label="Mitigation Status">{risk.action_plan_status}</Field>
-                        <Field label="Timeline">{risk.timeline}</Field>
-                        <Field label="Quarterly Rating">{risk.quarterly_risk_rating}</Field>
-                        <Field label="Review Date">{risk.review_date}</Field>
-                        <Field label="Next Review Date">{risk.next_review_date}</Field>
+                        <Field label="Risk Score">{risk.risk_score}</Field>
+                        <Field label="Is it sufficient? (Y/N)">{risk.is_sufficient}</Field>
                     </div>
 
                     <div className="space-y-4 border-t border-enterprise-line dark:border-slate-800 pt-5">
-                        <Field label="Existing Controls">{risk.existing_controls}</Field>
-                        <Field label="Mitigation Measures">{risk.mitigation_measures}</Field>
-                        <Field label="Remarks">{risk.remarks}</Field>
+                        <Field label="Justification for Rating">{risk.remarks}</Field>
+                        <Field label="Mitigation">{risk.existing_controls}</Field>
+                        <Field label="Additional Mitigation Plan">{risk.mitigation_measures}</Field>
                     </div>
                 </div>
             </SectionCard>
