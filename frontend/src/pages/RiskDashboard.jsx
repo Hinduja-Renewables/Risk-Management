@@ -1715,14 +1715,31 @@ const RiskDashboard = () => {
             )}>
 
             {data.reporting_summary && (data.reporting_summary.highest_category || data.reporting_summary.highest_department || data.reporting_summary.total_financial_exposure_cr > 0) && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-                    {data.reporting_summary.highest_category && (
-                        <>Highest risk category: <strong className="text-slate-900 dark:text-slate-100">{data.reporting_summary.highest_category.name}</strong> ({data.reporting_summary.highest_category.avg_score.toFixed(1)}). </>
-                    )}
-                    {data.reporting_summary.highest_department && (
-                        <>Highest risk department: <strong className="text-slate-900 dark:text-slate-100">{data.reporting_summary.highest_department.name}</strong> ({data.reporting_summary.highest_department.avg_score.toFixed(1)}). </>
-                    )}
-                    Total financial exposure: <strong className="text-slate-900 dark:text-slate-100">₹{data.reporting_summary.total_financial_exposure_cr.toLocaleString()} Cr</strong>.
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <KpiCard
+                        label="Highest Risk Category"
+                        value={data.reporting_summary.highest_category?.name || '-'}
+                        sub={data.reporting_summary.highest_category ? `Avg score ${data.reporting_summary.highest_category.avg_score.toFixed(1)}` : 'No risks scored'}
+                        icon={Award}
+                        theme="rose"
+                        dataSource="Risk category with the highest average risk score across all risks in the current dashboard filter."
+                    />
+                    <KpiCard
+                        label="Highest Risk Department"
+                        value={data.reporting_summary.highest_department?.name || '-'}
+                        sub={data.reporting_summary.highest_department ? `Avg score ${data.reporting_summary.highest_department.avg_score.toFixed(1)}` : 'No risks scored'}
+                        icon={Users}
+                        theme="amber"
+                        dataSource="Owning department with the highest average risk score across all risks in the current dashboard filter."
+                    />
+                    <KpiCard
+                        label="Total Financial Exposure"
+                        value={`₹${(data.reporting_summary.total_financial_exposure_cr || 0).toLocaleString()} Cr`}
+                        sub="Across filtered projects"
+                        icon={TrendingUp}
+                        theme="indigo"
+                        dataSource="Sum of financial exposure recorded on risks in the current dashboard filter, in crores."
+                    />
                 </div>
             )}
 

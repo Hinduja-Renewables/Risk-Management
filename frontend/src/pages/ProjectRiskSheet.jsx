@@ -12,6 +12,7 @@ import PageTitleBar from '../components/common/PageTitleBar';
 import MultiSelect from '../components/common/MultiSelect';
 import clsx from 'clsx';
 import Modal from '../components/common/Modal';
+import BulkEditModal from '../components/common/BulkEditModal';
 import useIsDesktop from '../hooks/useIsDesktop';
 import { loadXlsx } from '../utils/lazyXlsx';
 import { matchesRiskFilters } from '../utils/riskFilters';
@@ -468,6 +469,10 @@ const ProjectRiskSheet = () => {
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [riskView, setRiskView] = useState('cards');
+    const [bulkMode, setBulkMode] = useState(false);
+    const [bulkSelected, setBulkSelected] = useState(() => new Set());
+    const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
+    const [bulkApplying, setBulkApplying] = useState(false);
     // Risk matrix filters. Empty array = no filter on that facet.
     const [intensityFilter, setIntensityFilter] = useState([]);
     const [scoreFilter, setScoreFilter] = useState([]);
@@ -764,6 +769,46 @@ const ProjectRiskSheet = () => {
             fetchData(true);
         } catch (err) {
             pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to acknowledge risk.' });
+        }
+    };
+
+    const exitBulkMode = () => { setBulkMode(false); setBulkSelected(new Set()); };
+    const toggleBulkSelect = (riskId) => setBulkSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(riskId)) next.delete(riskId); else next.add(riskId);
+        return next;
+    });
+
+    // One PATCH per risk through the normal endpoint, so each row keeps its own
+    // permission checks and department users still go through change requests.
+    const handleBulkApply = async (changes) => {
+        setBulkApplying(true);
+        const payload = { ...changes };
+        if (payload.owner) payload.owner_role = null;
+        const ids = [...bulkSelected];
+        const results = await Promise.allSettled(ids.map((riskId) => axios.patch(`/api/risks/${riskId}/`, payload)));
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        setBulkApplying(false);
+        pushToast({
+            type: failed ? 'error' : 'success',
+            title: failed ? 'Partly applied' : (isDeptLevel ? 'Submitted' : 'Success'),
+            message: failed
+                ? `${ids.length - failed} updated, ${failed} failed (no permission or invalid value).`
+                : `${ids.length} ${ids.length === 1 ? 'risk' : 'risks'} ${isDeptLevel ? 'sent for admin approval.' : 'updated.'}`,
+        });
+        fetchData(true);
+        if (failed === 0) { exitBulkMode(); return true; }
+        return false;
+    };
+
+    const handleAcknowledgeJustification = async (riskId) => {
+        try {
+            await axios.post(`/api/risks/${riskId}/acknowledge_justification/`);
+            setEditingRisk((prev) => (prev && prev.id === riskId ? { ...prev, is_justification_acknowledged: true } : prev));
+            pushToast({ type: 'success', title: 'Acknowledged', message: 'Justification acknowledged.' });
+            fetchData(true);
+        } catch (err) {
+            pushToast({ type: 'error', title: 'Error', message: err.response?.data?.detail || 'Failed to acknowledge justification.' });
         }
     };
 
@@ -1909,6 +1954,33 @@ const ProjectRiskSheet = () => {
                         <div className="w-52">
                             <MultiSelect options={categoryOptions} selected={categoryFilter} onChange={setCategoryFilter} placeholder="All Categories" />
                         </div>
+                        {canEditRisks && riskView === 'cards' && (
+                            <div className="ml-auto flex items-center gap-2">
+                                {bulkMode && (
+                                    <>
+                                        <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">{bulkSelected.size} selected</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setBulkSelected(new Set(matrixRows.filter((r) => canEditRow(r.risk)).map((r) => r.id)))}
+                                            className="text-[12px] font-bold text-blue-600 hover:underline"
+                                        >
+                                            Select all
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={bulkSelected.size === 0}
+                                            onClick={() => setIsBulkEditOpen(true)}
+                                            className="btn-primary !h-8 !px-3 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            <Edit2 size={14} /> Edit selected
+                                        </button>
+                                    </>
+                                )}
+                                <button type="button" onClick={() => (bulkMode ? exitBulkMode() : setBulkMode(true))} className="btn-secondary !h-8 !px-3 text-xs">
+                                    {bulkMode ? 'Cancel' : 'Bulk Edit'}
+                                </button>
+                            </div>
+                        )}
                         {activeFilterCount > 0 && (
                             <button
                                 type="button"
@@ -1951,8 +2023,10 @@ const ProjectRiskSheet = () => {
                                             <div
                                                 key={row.id}
                                                 id={`risk-row-${row.id}`}
-                                                onClick={() => openRisk(row)}
+                                                onClick={() => (bulkMode ? (canEditRow(risk) && toggleBulkSelect(row.id)) : openRisk(row))}
                                                 className={clsx(
+                                                    bulkMode && bulkSelected.has(row.id) && 'ring-2 ring-blue-500',
+                                                    bulkMode && !canEditRow(risk) && 'opacity-50 cursor-not-allowed',
                                                     "group cursor-pointer rounded-xl border bg-white dark:bg-slate-900 p-4 shadow-sm transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 flex flex-col gap-3",
                                                     flashIds.has(row.id) && 'animate-row-flash',
                                                     String(row.id) === highlightRiskId
@@ -2154,6 +2228,19 @@ const ProjectRiskSheet = () => {
                     </div>
                 );
             })()}
+
+            <BulkEditModal
+                isOpen={isBulkEditOpen}
+                onClose={() => setIsBulkEditOpen(false)}
+                count={bulkSelected.size}
+                applying={bulkApplying}
+                onApply={handleBulkApply}
+                fields={[
+                    { key: 'owner', label: 'Owner (Department)', type: 'select', options: departments.map((d) => ({ value: d.id, label: d.name })) },
+                    { key: 'likelihood', label: 'Likelihood', type: 'select', options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) })) },
+                    { key: 'impact', label: 'Impact', type: 'select', options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) })) },
+                ]}
+            />
 
             {/* Desktop only: view opens as a modal over the matrix instead of the mobile subpage. */}
             {isDesktop && detailRisk && (
@@ -2533,7 +2620,19 @@ const ProjectRiskSheet = () => {
                                             {showAssessment && (
                                                 <div className="p-4 space-y-6 bg-white dark:bg-slate-900 animate-fade-in border-t border-slate-100 dark:border-slate-800">
                                                     <div>
-                                                        <label className="field-label">Justification / Current Assessment</label>
+                                                        <label className="field-label flex items-center gap-2">
+                                                            Justification / Current Assessment
+                                                            {editingRisk && editingRisk.is_justification_acknowledged === false && (
+                                                                <>
+                                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">Acknowledgement pending</span>
+                                                                    {isRowEditable && (
+                                                                        <button type="button" onClick={() => handleAcknowledgeJustification(editingRisk.id)} className="text-[11px] font-bold text-emerald-600 hover:underline inline-flex items-center gap-1">
+                                                                            <Check size={12} /> Acknowledge
+                                                                        </button>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </label>
                                                         <textarea 
                                                             disabled={!canEditField('justification')}
                                                             className={clsx(
@@ -2729,6 +2828,16 @@ const ProjectRiskSheet = () => {
                                     >
                                         Cancel
                                     </button>
+                                    {editingRisk && canAcknowledge(editingRisk) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleAcknowledgeRisk(editingRisk.id)}
+                                            title="Confirm the current assessment still holds -- resets aging without editing"
+                                            className="btn-secondary"
+                                        >
+                                            <Check size={16} /> Acknowledge
+                                        </button>
+                                    )}
                                     <button type="submit" disabled={saving || !isRowEditable} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                                         {saving ? <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : (editingRisk ? <Save size={18} /> : <Plus size={18} />)}
                                         {saving ? 'Processing...' : (editingRisk ? 'Update Entry' : 'Create Entry')}

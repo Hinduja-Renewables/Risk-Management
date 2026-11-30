@@ -2807,6 +2807,10 @@ class DashboardViewSet(viewsets.ViewSet):
                         'delta': delta,
                     })
 
+            # Only risks whose live score has just crossed above every prior snapshot's
+            # score (a new all-time high), not every risk in the portfolio.
+            if prior_max is None or score <= prior_max:
+                continue
             highest_ever_candidates.append({
                 'risk_id': entry.id,
                 'project_id': entry.project_id,
@@ -2992,6 +2996,32 @@ class EnterpriseRiskViewSet(viewsets.ModelViewSet):
     serializer_class = EnterpriseRiskSerializer
     permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
     module_name = 'enterprise_risk'
+
+    # Score inputs (likelihood/impact/risk_score) are deliberately not bulk-editable:
+    # the register stores risk_score separately, so changing them in bulk would desync it.
+    BULK_EDIT_FIELDS = (
+        'risk_owner', 'risk_category', 'risk_sub_category', 'impact_area', 'criticality',
+        'is_sufficient', 'action_plan_status', 'timeline', 'target_risk_rating',
+        'review_date', 'next_review_date',
+    )
+
+    @action(detail=False, methods=['post'])
+    def bulk_update(self, request):
+        ids = request.data.get('ids')
+        changes = request.data.get('changes')
+        if not isinstance(ids, list) or not ids or not isinstance(changes, dict):
+            return Response({'detail': 'ids (list) and changes (object) are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        changes = {k: v for k, v in changes.items() if k in self.BULK_EDIT_FIELDS}
+        if not changes:
+            return Response({'detail': 'No editable fields supplied.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            risks = list(EnterpriseRisk.objects.filter(pk__in=ids))
+            for risk in risks:
+                serializer = self.get_serializer(risk, data=changes, partial=True)
+                serializer.is_valid(raise_exception=True)
+                serializer.save()  # per-row save so signals/realtime fire like a normal edit
+        return Response({'updated': len(risks)})
 
     @action(detail=False, methods=['post'], parser_classes=[MultiPartParser])
     def import_excel(self, request):
