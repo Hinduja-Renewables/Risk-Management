@@ -149,29 +149,9 @@ PSP risk registers have one sheet per project and no Dashboard / taxonomy sheets
 - Section rows (a category name with no sub-risk) define categories; new categories and sub-risks are created automatically.
 - Uploading a PSP register under a **Utility-only** account imports nothing.
 
-A sample file with dummy data is in `backend/risk/tests/fixtures/psp_register_dummy.xlsx`.
-
 ---
 
-## 10. Quick checklist for setting up PSP on UAT
-
-1. Deploy and run migrations (`python manage.py migrate` – migrations 0048 to 0051).
-2. **Re-flag PSP projects.** The earlier PSP flag was removed in this release, so tick **PSP project** on each existing PSP project (or import the PSP register).
-3. In **User Management**, tick **PSP access** (and untick Utility if appropriate) for each PSP user.
-4. Make sure the people who will approve have PSP access and are **not Risk Analysts**.
-5. In **Settings → PSP approval flow**, create the flow(s), stages and approvers, and attach the projects.
-6. Make a test change on a PSP project and confirm: Stage 1 gets the email, Stage 2 cannot see it, approving moves it forward, and the last approval applies the change.
-
----
-
-## 11. Known limitations
-
-- **SLA / TAT** values are stored and shown but not yet enforced (no automatic escalation or overdue alerts).
-- **Audit logs** and the **daily digest email** are not yet split by portfolio.
-- Risk Analysts are identified by the role name "Risk Analyst".
-- Project list/cards still show "N/A" for Taken/Installation type on PSP projects.
-
-## 12. Troubleshooting
+## 10. Troubleshooting
 
 | Problem | Likely cause |
 |---|---|
