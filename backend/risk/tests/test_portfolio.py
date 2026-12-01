@@ -126,6 +126,49 @@ class PspApprovalFlowTest(APITestCase):
         self.assertEqual(self.change.status, 'APPROVED')
         self.assertEqual(self.risk.likelihood, 4)
 
+    def _stale_post(self, user, action):
+        """POST as `user` while the view still holds a pre-race copy of the request,
+        i.e. the other approver's action landed between our read and our write."""
+        from unittest import mock
+        from risk.models import RiskChangeRequest
+        from risk.views import RiskChangeRequestViewSet
+        stale = RiskChangeRequest.objects.get(pk=self.change.pk)
+        self.client.force_authenticate(user=user)
+        with mock.patch.object(RiskChangeRequestViewSet, 'get_object', return_value=stale):
+            return self.client.post(f'/api/risk-change-requests/{self.change.id}/{action}/', {'review_comment': 'no'}, format='json')
+
+    def test_simultaneous_stage_approval_advances_only_once(self):
+        self.client.force_authenticate(user=self.l1)
+        self.assertEqual(self.client.post(f'/api/risk-change-requests/{self.change.id}/approve/').status_code, 200)
+        # A second L1 click that read the request before the first one finished.
+        from risk.models import RiskChangeRequest
+        stale = RiskChangeRequest.objects.get(pk=self.change.pk)
+        stale.current_level = 1
+        from unittest import mock
+        from risk.views import RiskChangeRequestViewSet
+        with mock.patch.object(RiskChangeRequestViewSet, 'get_object', return_value=stale):
+            res = self.client.post(f'/api/risk-change-requests/{self.change.id}/approve/')
+        self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
+        self.change.refresh_from_db()
+        self.assertEqual((self.change.status, self.change.current_level), ('PENDING', 2))
+
+    def test_simultaneous_final_approval_and_reject_only_one_wins(self):
+        self.stage2.delete()
+        self.assertEqual(self._stale_post(self.l1, 'approve').status_code, 200)
+        # The other approver's reject was based on the same pending snapshot.
+        from risk.models import RiskChangeRequest
+        from unittest import mock
+        from risk.views import RiskChangeRequestViewSet
+        stale = RiskChangeRequest.objects.get(pk=self.change.pk)
+        stale.status = 'PENDING'
+        with mock.patch.object(RiskChangeRequestViewSet, 'get_object', return_value=stale):
+            res = self.client.post(f'/api/risk-change-requests/{self.change.id}/reject/', {'review_comment': 'no'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_409_CONFLICT)
+        self.change.refresh_from_db()
+        self.assertEqual(self.change.status, 'APPROVED')
+        self.risk.refresh_from_db()
+        self.assertEqual(self.risk.likelihood, 4)
+
     def test_l1_only_flow_is_final(self):
         self.stage2.delete()
         self.client.force_authenticate(user=self.l1)

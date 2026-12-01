@@ -1920,6 +1920,13 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                 qs = qs.exclude(hidden)
         return scope_projects(qs, self.request, 'project__')
 
+    @staticmethod
+    def _claim(change, **fields):
+        # Compare-and-swap on (status, stage): when two approvers act on the same request at
+        # once, exactly one UPDATE matches and the other gets a 409 instead of double-applying.
+        return RiskChangeRequest.objects.filter(
+            pk=change.pk, status='PENDING', current_level=change.current_level).update(**fields) == 1
+
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         change = self.get_object()
@@ -1947,6 +1954,8 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         nxt = next_level(route, change) if route else None
         if nxt:
             done = stage_label(route, effective_level(route, change))
+            if not self._claim(change, current_level=nxt):
+                return Response({'error': 'This request was just handled by another approver. Refresh to see its current state.'}, status=status.HTTP_409_CONFLICT)
             change.current_level = nxt
             change.last_stage_approved_by = request.user
             change.last_stage_approved_at = timezone.now()
@@ -1977,6 +1986,8 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
 
         try:
           with transaction.atomic():
+            if not self._claim(change, status='APPROVED'):
+                return Response({'error': 'This request was just handled by another approver. Refresh to see its current state.'}, status=status.HTTP_409_CONFLICT)
             if change.request_type == 'CREATE':
                 # Normalize nullable numeric/FK values that may come through as empty strings.
                 if payload.get('financial_impact', None) == '':
@@ -1992,6 +2003,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
                     # Defensive: risk_entry is CASCADE-deleted along with this request
                     # today, so this shouldn't be reachable in practice -- but guard
                     # it anyway rather than crash on risk.sub_risk_id below.
+                    RiskChangeRequest.objects.filter(pk=change.pk).update(status='PENDING')  # undo the claim
                     return Response(
                         {'error': 'The risk this change request refers to no longer exists. Reject this request instead.'},
                         status=status.HTTP_400_BAD_REQUEST
@@ -2144,6 +2156,8 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         if not reason:
             return Response({'error': 'A rejection reason is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        if not self._claim(change, status='REJECTED'):
+            return Response({'error': 'This request was just handled by another approver. Refresh to see its current state.'}, status=status.HTTP_409_CONFLICT)
         change.status = 'REJECTED'
         change.reviewed_by = request.user
         change.reviewed_at = timezone.now()
