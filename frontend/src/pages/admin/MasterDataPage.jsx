@@ -9,6 +9,10 @@ import { useForm } from 'react-hook-form';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
+const PspBadge = () => (
+    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">PSP</span>
+);
+
 const MasterDataPage = () => {
     const { canSystemApprove } = useAuth();
     const { pushToast } = useToast();
@@ -137,6 +141,8 @@ const MasterDataPage = () => {
         }
     };
 
+    const pspOnlyNames = new Set(categories.filter(c => c.psp_only).map(c => c.name));
+
     const columns = [
         {
             key: 'category_name',
@@ -148,6 +154,7 @@ const MasterDataPage = () => {
                         style={{ backgroundColor: row.category_color || '#ccc' }} 
                     />
                     <span className="font-medium text-slate-700 dark:text-slate-200">{val}</span>
+                    {pspOnlyNames.has(val) && <PspBadge />}
                 </div>
             )
         },
@@ -250,7 +257,7 @@ const MasterDataPage = () => {
                                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none"
                                 >
                                     <option value="">Select Category</option>
-                                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}{c.psp_only ? ' (PSP)' : ''}</option>)}
                                 </select>
                                 {errors.category_id && <p className="text-xs text-rose-500 mt-1">{errors.category_id.message}</p>}
                                 {newCategory === null ? (

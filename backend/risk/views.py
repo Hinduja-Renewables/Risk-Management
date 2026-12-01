@@ -1247,7 +1247,11 @@ class ProjectAttachmentViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 class RiskCategoryViewSet(viewsets.ModelViewSet):
-    queryset = RiskCategory.objects.prefetch_related('sub_risks').order_by('display_order')
+    # psp_only: the category is used by PSP projects and by no Utility project.
+    queryset = RiskCategory.objects.prefetch_related('sub_risks').annotate(
+        psp_only=Exists(RiskEntry.objects.filter(sub_risk__category=OuterRef('pk'), project__is_psp=True))
+        & ~Exists(RiskEntry.objects.filter(sub_risk__category=OuterRef('pk'), project__is_psp=False))
+    ).order_by('display_order')
     serializer_class = RiskCategorySerializer
     # Reads stay open (the taxonomy is meant to be globally readable -- every
     # project's risk form needs it), but writes used to have no gate at all: any

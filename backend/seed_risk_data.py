@@ -1,5 +1,6 @@
 import calendar
 import os
+import re
 import django
 import openpyxl
 import sys
@@ -60,6 +61,40 @@ def is_category_cell(cell):
     return rgb.endswith('006666')
 
 
+LEGACY_COLS = {'category': 1, 'sub': 2, 'desc': 3, 'likelihood': 4, 'impact': 5,
+               'weight': 6, 'justification': 9, 'control': 10, 'mitigation': 11, 'owner': 12}
+_HEADERS = {'risk category': 'category', 'sub-risk': 'sub', 'description': 'desc', 'likelihood': 'likelihood',
+            'impact': 'impact', 'weightage': 'weight', 'existing control': 'control',
+            'mitigation action': 'mitigation', 'owner': 'owner'}
+
+
+def sheet_layout(ws):
+    """(header_row, {field: column}) from the sheet's header row, so registers with an
+    extra leading S.No column work too. None if the sheet has no risk table."""
+    for r in range(1, 16):
+        cols = {}
+        for c in range(1, 20):
+            v = ' '.join(str(ws.cell(r, c).value or '').lower().split())
+            if v.startswith('justification'):
+                cols['justification'] = c
+            elif v in _HEADERS:
+                cols[_HEADERS[v]] = c
+        if 'category' in cols and 'sub' in cols:
+            return r, {**LEGACY_COLS, **cols}
+    return None
+
+
+def sheet_meta(ws, label):
+    """Value next to a 'Label:' cell in the sheet's top block (e.g. 'Project Name:')."""
+    for r in range(1, 8):
+        for c in range(1, 14):
+            if str(ws.cell(r, c).value or '').strip().rstrip(':').lower() == label.lower():
+                for c2 in range(c + 1, 14):
+                    if ws.cell(r, c2).value not in (None, ''):
+                        return ws.cell(r, c2).value
+    return None
+
+
 def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfolio=None):
     """
     Seed risk data from the Excel register.
@@ -109,11 +144,14 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
     # NOTE: Bootstrap admin/roles are managed by init_admin.py (called at
     # deploy time). The seed script intentionally does NOT create or restore
     # departments or users — so deleted items stay deleted.
-    ws_tax = wb['HRSPL-336']
+    # A PSP register has no taxonomy/Dashboard sheets: every sheet with a risk table is a
+    # PSP project, and its categories / sub-risks are created from the sheet itself.
+    register_mode = 'Dashboard' not in wb.sheetnames or 'HRSPL-336' not in wb.sheetnames
+    ws_tax = None if register_mode else wb['HRSPL-336']
     current_category = None
 
     print("Parsing Taxonomy...")
-    for row in range(8, 80):
+    for row in ([] if register_mode else range(8, 80)):
         c1 = ws_tax.cell(row=row, column=1)
         c2 = ws_tax.cell(row=row, column=2)
 
@@ -129,29 +167,40 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
             SubRisk.objects.get_or_create(category=current_category, name=sub_name)
 
     # ── 2. Projects from Dashboard ───────────────────────────────────────────
-    ws_dash = wb['Dashboard']
     project_codes = []
-    for row in range(6, 40):
-        name_cell = ws_dash.cell(row=row, column=1)
-        capacity_cell = ws_dash.cell(row=row, column=8)  # Col H in May 2026 register
-        if not name_cell.value or 'Instructions' in str(name_cell.value):
-            continue
-
-        proj_code = clean_val(name_cell.value)
-        capacity_mw = to_decimal_or_none(capacity_cell.value)
+    if register_mode:
+        entries = []
+        for ws_r in wb.worksheets:
+            if not sheet_layout(ws_r):
+                continue
+            tech = clean_val(sheet_meta(ws_r, 'Technology'))
+            mw = re.search(r'([\d,.]+)\s*MW', tech, re.I)
+            entries.append((ws_r.title, to_decimal_or_none(mw.group(1)) if mw else None))
+    else:
+        ws_dash = wb['Dashboard']
+        entries = []
+        for row in range(6, 40):
+            name_cell = ws_dash.cell(row=row, column=1)
+            capacity_cell = ws_dash.cell(row=row, column=8)  # Col H in May 2026 register
+            if not name_cell.value or 'Instructions' in str(name_cell.value):
+                continue
+            entries.append((clean_val(name_cell.value), to_decimal_or_none(capacity_cell.value)))
+    for proj_code, capacity_mw in entries:
         # Only set stage on creation; never overwrite a stage that was manually
         # updated in production.
         project = Project.objects.filter(code=proj_code).first()
         proj_created = project is None
         # portfolio='psp' imports PSP projects only (new ones are created as PSP);
         # portfolio='utility' imports non-PSP projects only; None imports everything.
+        if register_mode and portfolio == 'utility':
+            continue  # PSP registers are never imported into the Utility portfolio
         if project and ((portfolio == 'psp' and not project.is_psp) or (portfolio == 'utility' and project.is_psp)):
             print(f"  Skipping {proj_code} (not in the selected portfolio)")
             continue
         if proj_created:
             project = Project.objects.create(
                 code=proj_code, name=proj_code, stage='Pipeline', capacity_mw=capacity_mw,
-                is_psp=(portfolio == 'psp'),
+                is_psp=(portfolio == 'psp' or register_mode),
             )
         else:
             project.capacity_mw = capacity_mw
@@ -189,11 +238,23 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
         if first_import:
             first_import_projects.append(proj_code)
 
+        layout = sheet_layout(ws_p)
+        header_row, cols = layout if layout else (7, LEGACY_COLS)
+
         # Sync project metadata from the sheet
-        proj_name = clean_val(ws_p.cell(row=2, column=2).value)
-        proj_stage = clean_val(ws_p.cell(row=2, column=4).value)
-        proj_location = clean_val(ws_p.cell(row=3, column=2).value)
-        proj_technology = clean_val(ws_p.cell(row=3, column=4).value)
+        if register_mode:
+            proj_name = clean_val(sheet_meta(ws_p, 'Project Name'))
+            proj_stage = clean_val(sheet_meta(ws_p, 'Stage'))
+            proj_location = clean_val(sheet_meta(ws_p, 'Location'))
+            proj_technology = clean_val(sheet_meta(ws_p, 'Technology'))
+            review = sheet_meta(ws_p, 'Next Review')
+            if hasattr(review, 'date'):
+                project.next_review_date = review.date()
+        else:
+            proj_name = clean_val(ws_p.cell(row=2, column=2).value)
+            proj_stage = clean_val(ws_p.cell(row=2, column=4).value)
+            proj_location = clean_val(ws_p.cell(row=3, column=2).value)
+            proj_technology = clean_val(ws_p.cell(row=3, column=4).value)
         
         if proj_name:
             project.name = proj_name
@@ -219,28 +280,40 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
         print(f"  Processing {proj_code}...", end=" ")
         p_created = p_skipped = p_updated = 0
 
-        for r_row in range(8, 80):
-            c1 = ws_p.cell(row=r_row, column=1)
-            c2 = ws_p.cell(row=r_row, column=2)
+        def cell(r, field):
+            return ws_p.cell(row=r, column=cols[field])
 
-            if is_category_cell(c1):
+        for r_row in range(header_row + 1 if register_mode else 8, (ws_p.max_row + 1) if register_mode else 80):
+            c1 = cell(r_row, 'category')
+            c2 = cell(r_row, 'sub')
+
+            if register_mode:
+                # Section row: a category name with no sub-risk on it.
+                if c1.value and not c2.value and cell(r_row, 'likelihood').value in (None, ''):
+                    cat_name = ' '.join(clean_val(c1.value).split()).title()
+                    current_cat, _ = RiskCategory.objects.get_or_create(name=cat_name)
+                    continue
+            elif is_category_cell(c1):
                 cat_name = clean_val(c1.value).title()
                 current_cat = RiskCategory.objects.filter(name=cat_name).first()
                 continue
 
             if current_cat and c2.value:
-                sub_name = clean_val(c2.value)
+                sub_name = ' '.join(clean_val(c2.value).split())
                 # Normalize spelling mismatches (e.g. correct 'Evacuation' to 'Evactuation' to match DB taxonomy typo)
                 normalized_name = sub_name.replace('Evacuation', 'Evactuation')
-                sub_risk = SubRisk.objects.filter(category=current_cat, name=normalized_name).first()
+                if register_mode:
+                    sub_risk, _ = SubRisk.objects.get_or_create(category=current_cat, name=normalized_name)
+                else:
+                    sub_risk = SubRisk.objects.filter(category=current_cat, name=normalized_name).first()
 
                 if not sub_risk:
                     continue
 
                 if as_snapshot_date:
-                    likelihood = to_int(ws_p.cell(row=r_row, column=4).value)
-                    impact = to_int(ws_p.cell(row=r_row, column=5).value)
-                    weight = to_decimal(ws_p.cell(row=r_row, column=6).value)
+                    likelihood = to_int(cell(r_row, 'likelihood').value)
+                    impact = to_int(cell(r_row, 'impact').value)
+                    weight = to_decimal(cell(r_row, 'weight').value)
                     risk_score = (likelihood * impact * weight) / Decimal('5.0')
 
                     snapshot, snap_created = RiskSnapshot.objects.update_or_create(
@@ -252,8 +325,8 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
                             'likelihood': likelihood,
                             'impact': impact,
                             'weightage': weight,
-                            'justification': clean_val(ws_p.cell(row=r_row, column=9).value),
-                            'mitigation_action': clean_val(ws_p.cell(row=r_row, column=11).value),
+                            'justification': clean_val(cell(r_row, 'justification').value),
+                            'mitigation_action': clean_val(cell(r_row, 'mitigation').value),
                         }
                     )
                     if snap_created:
@@ -281,7 +354,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
                 existing = RiskEntry.objects.filter(project=project, sub_risk=sub_risk).first()
 
                 # Resolve owner department from column 12
-                owner_raw = clean_val(ws_p.cell(row=r_row, column=12).value)
+                owner_raw = clean_val(cell(r_row, 'owner').value)
                 owner_name = owner_raw.split('/')[0].strip()
                 owner_dept = None
                 if owner_name:
@@ -291,7 +364,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
                     # Safe mode: only update non-editable structural fields
                     # (description, owner, owner_legacy) — never touch live edits.
                     changed = False
-                    new_desc = clean_val(ws_p.cell(row=r_row, column=3).value)
+                    new_desc = clean_val(cell(r_row, 'desc').value)
                     if existing.description != new_desc:
                         existing.description = new_desc
                         changed = True
@@ -312,20 +385,20 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfoli
                         p_skipped += 1
                 else:
                     # New entry OR force mode: full upsert from Excel.
-                    likelihood = to_int(ws_p.cell(row=r_row, column=4).value)
-                    impact = to_int(ws_p.cell(row=r_row, column=5).value)
-                    weight = to_decimal(ws_p.cell(row=r_row, column=6).value)
+                    likelihood = to_int(cell(r_row, 'likelihood').value)
+                    impact = to_int(cell(r_row, 'impact').value)
+                    weight = to_decimal(cell(r_row, 'weight').value)
 
                     RiskEntry.objects.update_or_create(
                         project=project, sub_risk=sub_risk,
                         defaults={
-                            'description': clean_val(ws_p.cell(row=r_row, column=3).value),
+                            'description': clean_val(cell(r_row, 'desc').value),
                             'likelihood': likelihood,
                             'impact': impact,
                             'weightage': weight,
-                            'justification': clean_val(ws_p.cell(row=r_row, column=9).value),
-                            'existing_control': clean_val(ws_p.cell(row=r_row, column=10).value),
-                            'mitigation_action': clean_val(ws_p.cell(row=r_row, column=11).value),
+                            'justification': clean_val(cell(r_row, 'justification').value),
+                            'existing_control': clean_val(cell(r_row, 'control').value),
+                            'mitigation_action': clean_val(cell(r_row, 'mitigation').value),
                             'owner': owner_dept,
                             'owner_legacy': owner_raw,
                         }

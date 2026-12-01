@@ -249,7 +249,8 @@ class SubRiskSerializer(serializers.ModelSerializer):
 
 class RiskCategorySerializer(serializers.ModelSerializer):
     sub_risks = SubRiskSerializer(many=True, read_only=True)
-    
+    psp_only = serializers.BooleanField(read_only=True, default=False)
+
     class Meta:
         model = RiskCategory
         fields = '__all__'

@@ -96,3 +96,27 @@ class FirstSnapshotBecomesLiveTest(TestCase):
         Project.objects.filter(code='P1').delete()
         self.run_import(datetime.date(2026, 9, 30), portfolio='psp')
         self.assertTrue(Project.objects.get(code='P1').is_psp)
+
+
+PSP_REGISTER = os.path.join(os.path.dirname(__file__), 'fixtures', 'psp_register_dummy.xlsx')
+
+
+class PspRegisterImportTest(TestCase):
+    def test_register_without_dashboard_imports_as_psp_projects(self):
+        stats = seed_data(PSP_REGISTER, force=True, as_snapshot_date=datetime.date(2026, 10, 31))
+        p = Project.objects.get(code='PSP-Dummy-B')
+        self.assertTrue(p.is_psp)
+        self.assertEqual((p.name, p.stage, p.technology), ('Dummy PSP 1360 MW', 'Pipeline', 'PSP 1360 MW'))
+        self.assertEqual(float(p.capacity_mw), 1360)
+        self.assertEqual(p.next_review_date, datetime.date(2026, 11, 16))
+        # 109 risk rows (all distinct), each a snapshot and (first import) a live risk.
+        self.assertEqual(RiskEntry.objects.filter(project=p).count(), 109)
+        self.assertEqual(RiskSnapshot.objects.filter(project=p).count(), 109)
+        e = RiskEntry.objects.get(project=p, sub_risk__name='Sub-Risk 1')
+        self.assertEqual((e.likelihood >= 1, e.impact >= 1), (True, True))
+        self.assertTrue(Project.objects.get(code='PSP-Dummy-A').is_psp)
+        self.assertEqual(stats['first_import_projects'], ['PSP-Dummy-A', 'PSP-Dummy-B'])
+
+    def test_utility_portfolio_never_imports_a_psp_register(self):
+        seed_data(PSP_REGISTER, force=True, as_snapshot_date=datetime.date(2026, 10, 31), portfolio='utility')
+        self.assertFalse(Project.objects.exists())
