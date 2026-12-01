@@ -60,7 +60,7 @@ def is_category_cell(cell):
     return rgb.endswith('006666')
 
 
-def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
+def seed_data(file_path, force=False, as_snapshot_date=None, user=None, portfolio=None):
     """
     Seed risk data from the Excel register.
 
@@ -141,11 +141,19 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
         capacity_mw = to_decimal_or_none(capacity_cell.value)
         # Only set stage on creation; never overwrite a stage that was manually
         # updated in production.
-        project, proj_created = Project.objects.get_or_create(
-            code=proj_code,
-            defaults={'name': proj_code, 'stage': 'Pipeline', 'capacity_mw': capacity_mw}
-        )
-        if not proj_created:
+        project = Project.objects.filter(code=proj_code).first()
+        proj_created = project is None
+        # portfolio='psp' imports PSP projects only (new ones are created as PSP);
+        # portfolio='utility' imports non-PSP projects only; None imports everything.
+        if project and ((portfolio == 'psp' and not project.is_psp) or (portfolio == 'utility' and project.is_psp)):
+            print(f"  Skipping {proj_code} (not in the selected portfolio)")
+            continue
+        if proj_created:
+            project = Project.objects.create(
+                code=proj_code, name=proj_code, stage='Pipeline', capacity_mw=capacity_mw,
+                is_psp=(portfolio == 'psp'),
+            )
+        else:
             project.capacity_mw = capacity_mw
             project.save(update_fields=['capacity_mw', 'updated_at'])
         if proj_created:
@@ -154,9 +162,11 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
 
     # ── 3. Assign new projects to all existing users ─────────────────────────
     # add() is idempotent — duplicate M2M relations are silently ignored.
-    all_projects = Project.objects.all()
-    for profile in UserProfile.objects.all():
-        profile.assigned_projects.add(*all_projects)
+    from risk.portfolio import portfolio_access
+    all_projects = list(Project.objects.all())
+    for profile in UserProfile.objects.select_related('user'):
+        access = portfolio_access(profile.user)
+        profile.assigned_projects.add(*[p for p in all_projects if ('psp' if p.is_psp else 'utility') in access])
 
     print(f"Importing risks for {len(project_codes)} projects...")
 
@@ -164,6 +174,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
     skipped_count = 0
     updated_count = 0
     live_count = 0
+    first_import_projects = []
 
     for proj_code in project_codes:
         if proj_code not in wb.sheetnames:
@@ -172,7 +183,12 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
 
         ws_p = wb[proj_code]
         project = Project.objects.get(code=proj_code)
-        
+        # First monthly snapshot ever imported for this project: it also becomes the
+        # full live risk sheet, not just a history point.
+        first_import = bool(as_snapshot_date) and not RiskSnapshot.objects.filter(project=project).exists()
+        if first_import:
+            first_import_projects.append(proj_code)
+
         # Sync project metadata from the sheet
         proj_name = clean_val(ws_p.cell(row=2, column=2).value)
         proj_stage = clean_val(ws_p.cell(row=2, column=4).value)
@@ -249,7 +265,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
                     # Latest snapshot is the live state too. Only the fields the
                     # snapshot carries; save() recalculates score/trend.
                     existing = RiskEntry.objects.filter(project=project, sub_risk=sub_risk).first()
-                    if existing:
+                    if existing and not first_import:
                         existing.likelihood = likelihood
                         existing.impact = impact
                         existing.weightage = weight
@@ -258,7 +274,8 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
                         existing.save()
                         live_count += 1
                         continue
-                    # No live risk yet: fall through and create it from the full row.
+                    # No live risk yet (or the project's first import): fall through and
+                    # write the live risk from the full row.
                     live_count += 1
 
                 existing = RiskEntry.objects.filter(project=project, sub_risk=sub_risk).first()
@@ -270,7 +287,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
                 if owner_name:
                     owner_dept, _ = Department.objects.get_or_create(name=owner_name)
 
-                if existing and not force:
+                if existing and not force and not first_import:
                     # Safe mode: only update non-editable structural fields
                     # (description, owner, owner_legacy) — never touch live edits.
                     changed = False
@@ -360,6 +377,7 @@ def seed_data(file_path, force=False, as_snapshot_date=None, user=None):
         'updated': updated_count,
         'skipped': skipped_count,
         'live_updated': live_count,
+        'first_import_projects': first_import_projects,
     }
 
 

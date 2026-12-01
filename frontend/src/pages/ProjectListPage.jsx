@@ -9,11 +9,13 @@ import DataTable from '../components/common/DataTable';
 import { LayoutGrid, List, MapPin, Zap, Plus, X, Edit2, ChevronRight, Activity, Search, Download } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
+import { usePortfolio } from '../contexts/PortfolioContext';
 import { useLiveRefresh } from '../contexts/RealtimeContext';
 import clsx from 'clsx';
 
 const ProjectListPage = () => {
     const auth = useAuth();
+    const { pspOnly, hasBoth } = usePortfolio();
     const canSystemApprove = auth.canSystemApprove;
     const canProjectApprove = auth.canProjectApprove;
     const [loading, setLoading] = useState(true);
@@ -37,7 +39,7 @@ const ProjectListPage = () => {
         stage: 'Pipeline', 
         location: '', 
         technology: '',
-        is_psp: false,
+        is_psp: pspOnly,
         next_review_date: '',
         assessment_date: ''
     });
@@ -168,7 +170,7 @@ const ProjectListPage = () => {
                 stage: 'Pipeline', 
                 location: '', 
                 technology: '',
-                is_psp: false,
+                is_psp: pspOnly,
                 next_review_date: '',
                 assessment_date: ''
             });
@@ -201,7 +203,7 @@ const ProjectListPage = () => {
             stage: 'Pipeline', 
             location: '', 
             technology: '',
-            is_psp: false,
+            is_psp: pspOnly,
             next_review_date: '',
             assessment_date: ''
         });
@@ -279,16 +281,18 @@ const ProjectListPage = () => {
                                     placeholder="e.g. Solar Photovoltaic"
                                 />
                             </div>
-                            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    className="h-4 w-4 rounded border-slate-300"
-                                    checked={formData.is_psp}
-                                    onChange={e => setFormData({...formData, is_psp: e.target.checked})}
-                                />
-                                PSP (Beta)
-                                <span className="text-[11px] font-normal text-slate-400">Risk register follows the PSP Excel template</span>
-                            </label>
+                            {hasBoth && (
+                                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        className="h-4 w-4 rounded border-slate-300"
+                                        checked={!!formData.is_psp}
+                                        onChange={e => setFormData({...formData, is_psp: e.target.checked})}
+                                    />
+                                    PSP project
+                                    <span className="text-[11px] font-normal text-slate-400">Tracked in the PSP portfolio instead of Utility</span>
+                                </label>
+                            )}
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="field-label">Next Review Date</label>

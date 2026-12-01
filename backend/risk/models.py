@@ -55,8 +55,10 @@ class Project(models.Model):
     taken_type = models.CharField(max_length=100, blank=True, choices=TAKEN_TYPE_CHOICES)
     installation_type = models.CharField(max_length=100, blank=True, choices=INSTALLATION_TYPE_CHOICES)
     capacity_mw = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    # Beta: risk register follows the PSP Excel template and can be imported from it (see psp_import.py).
+    # PSP projects are scoped separately from Utility (solar/wind/hybrid) ones.
     is_psp = models.BooleanField(default=False)
+    # Approval flow (L1/L2) that PSP risk changes on this project route through.
+    psp_flow = models.ForeignKey('PspApprovalFlow', on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
     assessment_date = models.DateField(null=True, blank=True)
     next_review_date = models.DateField(null=True, blank=True)
     # Snapshot of assessment_date at the time an approver acknowledged it; only valid
@@ -115,6 +117,8 @@ class UserProfile(models.Model):
     designation = models.CharField(max_length=255, blank=True)
     phone = models.CharField(max_length=20, blank=True)
     is_active = models.BooleanField(default=True)
+    psp_access = models.BooleanField(default=False)
+    utility_access = models.BooleanField(default=True)
     profile_picture = models.TextField(blank=True, null=True)
 
     def __str__(self):
@@ -276,12 +280,41 @@ class RiskChangeRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_comment = models.TextField(blank=True)
+    # PSP multi-stage approval: the order of the PspApprovalStage this request is waiting at.
+    current_level = models.PositiveSmallIntegerField(default=1)
+    last_stage_approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='stage_approved_risk_change_requests')
+    last_stage_approved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
         return f"{self.request_type} {self.project.code} - {self.status}"
+
+class PspApprovalFlow(models.Model):
+    """A named, ordered chain of approval stages applied to a set of PSP projects (Project.psp_flow)."""
+    name = models.CharField(max_length=255, unique=True)
+
+    def __str__(self):
+        return self.name
+
+
+class PspApprovalStage(models.Model):
+    """One step of a flow. Any of its approvers can pass a request on to the next stage."""
+    flow = models.ForeignKey(PspApprovalFlow, on_delete=models.CASCADE, related_name='stages')
+    order = models.PositiveSmallIntegerField()
+    label = models.CharField(max_length=255, blank=True)
+    sla_hours = models.PositiveIntegerField(default=24)
+    tat_days = models.PositiveIntegerField(default=1)
+    approvers = models.ManyToManyField(User, blank=True, related_name='psp_approval_stages')
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('flow', 'order')
+
+    def __str__(self):
+        return f"{self.flow.name}: {self.order}. {self.label}"
+
 
 class RiskEscalation(models.Model):
     risk_entry = models.ForeignKey(RiskEntry, on_delete=models.CASCADE, related_name='escalations')

@@ -11,7 +11,8 @@ from .views import (
     AzureLoginView, UserViewSet,
     ProjectAttachmentViewSet, CheckUserView, DigiVerseCheckUserView,
     InAppNotificationViewSet, RiskChangeRequestViewSet, LoginView, EnterpriseRiskViewSet, LogoutView,
-    ForgotPasswordView, ResetPasswordView, ValidateResetTokenView, EscalationSettingViewSet
+    ForgotPasswordView, ResetPasswordView, ValidateResetTokenView, EscalationSettingViewSet,
+    PspApprovalFlowViewSet,
 )
 
 
@@ -30,6 +31,7 @@ router.register(r'users', UserViewSet)
 router.register(r'project-attachments', ProjectAttachmentViewSet)
 router.register(r'in-app-notifications', InAppNotificationViewSet, basename='in_app_notification')
 router.register(r'risk-change-requests', RiskChangeRequestViewSet, basename='risk_change_request')
+router.register(r'psp-approval-flows', PspApprovalFlowViewSet, basename='psp_approval_flow')
 router.register(r'enterprise-risks', EnterpriseRiskViewSet, basename='enterprise_risk')
 
 urlpatterns = [

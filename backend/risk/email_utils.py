@@ -177,6 +177,10 @@ def notify_new_risk_request(change_request):
     Notifies all Super Admins.
     """
     from .permissions import get_super_admins
+    from .portfolio import psp_route
+
+    if psp_route(change_request):
+        return notify_psp_level(change_request, 1)
 
     project = change_request.project
     requester = change_request.requested_by
@@ -232,6 +236,52 @@ def notify_new_risk_request(change_request):
         )
 
 
+def notify_psp_level(change_request, level):
+    """Email + in-app notify the approvers of one stage of a PSP approval flow."""
+    from .portfolio import psp_route, flow_users, stage_label
+
+    route = psp_route(change_request)
+    if not route:
+        return
+    project = change_request.project
+    requester = change_request.requested_by
+    payload = change_request.payload or {}
+    risk_name = _get_risk_name(change_request)
+    verb = 'a new risk' if change_request.request_type == 'CREATE' else 'changes to a risk'
+    stage = f"approval at '{stage_label(route, level)}'"
+    title = f"PSP approval needed ({stage_label(route, level)}): {project.code} — {risk_name}"
+    message = (
+        f"{_get_user_display_name(requester) if requester else 'A user'} has submitted {verb} "
+        f"'{risk_name}' for project '{project.name}' ({project.code}). "
+        f"It is awaiting your {stage}."
+    )
+    context = {
+        'requested_by': _get_user_display_name(requester) if requester else '—',
+        'project_name': project.name,
+        'project_code': project.code,
+        'category_name': payload.get('category_name', ''),
+        'sub_risk_name': risk_name,
+        'description': payload.get('description', ''),
+        'likelihood': payload.get('likelihood'),
+        'impact': payload.get('impact'),
+        'action_url': f"{_get_frontend_url()}/projects/{project.id}/risks",
+    }
+    for approver in flow_users(route['flow'], level):
+        if requester and approver.id == requester.id:
+            continue
+        context['recipient_name'] = _get_user_display_name(approver)
+        _create_in_app_and_email(
+            user=approver,
+            title=title,
+            message=message,
+            project=project,
+            link=f"/projects/{project.id}/risks",
+            template_name='email/risk_created_notification.html',
+            context=context.copy(),
+            email=True,
+        )
+
+
 # ---------------------------------------------------------------------------
 # 2. Field Change Request → Admin (project-level)
 # ---------------------------------------------------------------------------
@@ -242,6 +292,10 @@ def notify_field_change_request(change_request):
     Notifies project-level Admins.
     """
     from .permissions import get_project_admins
+    from .portfolio import psp_route
+
+    if psp_route(change_request):
+        return notify_psp_level(change_request, 1)
 
     project = change_request.project
     requester = change_request.requested_by
@@ -804,7 +858,24 @@ def send_pending_action_reminders():
     # Build request list
     request_data = []
     projects_involved = set()
+    from .portfolio import psp_route, flow_users, effective_level, stage_label
     for req in stale_requests:
+        route = psp_route(req)
+        if route:
+            # PSP flow: only the approvers of the level it is waiting at get reminded.
+            level = effective_level(route, req)
+            for approver in flow_users(route['flow'], level):
+                if content_unchanged_since_last_send(approver, 'pending_action_reminder', [req.id]):
+                    continue
+                _create_in_app_and_email(
+                    user=approver,
+                    title=f"Pending PSP approval ({stage_label(route, level)}): {req.project.code}",
+                    message=f"'{_get_risk_name(req)}' has been awaiting your approval at '{stage_label(route, level)}' for more than 2 days.",
+                    project=req.project,
+                    link=f"/projects/{req.project_id}/risks",
+                    email=False,
+                )
+            continue
         risk_name = _get_risk_name(req)
         request_data.append({
             'project_code': req.project.code,
@@ -814,6 +885,9 @@ def send_pending_action_reminders():
             'created_at': req.created_at.strftime('%d %b %Y'),
         })
         projects_involved.add(req.project)
+
+    if not request_data:
+        return 0
 
     # Notify super admins + project admins
     users_to_notify = set()

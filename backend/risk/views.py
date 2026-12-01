@@ -5,7 +5,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField, F
+from django.db.models import Min, Avg, Count, Q, Exists, OuterRef, Subquery, Value, BooleanField, F
 from django.db.models.functions import Coalesce
 from django.db.models import Prefetch
 from django.db import transaction, IntegrityError
@@ -33,6 +33,7 @@ from .models import (
     Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog,
     ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation,
+    PspApprovalFlow, PspApprovalStage,
 )
 from .serializers import (
     DepartmentSerializer, RoleSerializer, UserProfileSerializer,
@@ -40,8 +41,11 @@ from .serializers import (
     RiskEntrySerializer, RiskSnapshotSerializer, UserSerializer,
     AuditLogSerializer,
     ProjectAttachmentSerializer, DepartmentRiskEntrySerializer, InAppNotificationSerializer,
-    RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer
+    RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer,
+    PspApprovalFlowSerializer,
 )
+from .portfolio import portfolio_access, scope_projects, psp_route, can_act_on, effective_level, next_level, stage_label
+from .email_utils import notify_psp_level
 from .realtime import broadcast
 from .permissions import (
     HasModuleAccess, get_effective_risk_access_level, is_project_approver_only, is_admin_or_approver,
@@ -730,8 +734,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, HasModuleAccess]
     module_name = 'projects'
 
+    def _clamped_is_psp(self, requested):
+        # PSP-only users always create PSP projects, Utility-only users never do;
+        # users with both get to choose.
+        access = portfolio_access(self.request.user)
+        if access == {'psp'}:
+            return True
+        if 'psp' not in access:
+            return False
+        return bool(requested)
+
     def perform_create(self, serializer):
-        project = serializer.save()
+        project = serializer.save(is_psp=self._clamped_is_psp(serializer.validated_data.get('is_psp', False)))
         user = self.request.user
         if hasattr(user, 'profile'):
             user.profile.assigned_projects.add(project)
@@ -754,7 +768,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
         }
 
         original_review_date = old_instance.next_review_date
-        project = serializer.save()
+        extra = {}
+        if 'is_psp' in serializer.validated_data:
+            extra['is_psp'] = self._clamped_is_psp(serializer.validated_data['is_psp'])
+            if not extra['is_psp']:
+                extra['psp_flow'] = None
+        project = serializer.save(**extra)
         
         # If next_review_date changed, synchronize it to all other projects
         if project.next_review_date != original_review_date:
@@ -816,10 +835,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         # requirement, so that's the real on/off switch for scoping Leadership
         # down to their assigned_projects vs. the whole portfolio.
         if user.is_superuser or (is_leadership(user) and leadership_assigned_department_ids(user) is None):
-            return Project.objects.all().annotate(
-                _has_pending_approvals=pending_exists
-            ).prefetch_related('attachments', 'risk_entries')
-        return Project.objects.filter(assigned_users__user=user).annotate(
+            qs = Project.objects.all()
+        else:
+            qs = Project.objects.filter(assigned_users__user=user)
+        return scope_projects(qs, self.request).annotate(
             _has_pending_approvals=pending_exists
         ).prefetch_related('attachments', 'risk_entries')
 
@@ -878,7 +897,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         month = request.query_params.get('month')
         project_id = request.query_params.get('project')
         latest = request.query_params.get('latest')
-        snapshots = RiskSnapshot.objects.select_related('project', 'sub_risk__category').all()
+        snapshots = scope_projects(RiskSnapshot.objects.select_related('project', 'sub_risk__category').all(), request, 'project__')
 
         # `date` takes precedence over `month` when both are supplied.
         if date_str:
@@ -918,7 +937,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def snapshot_dates(self, request):
         project_id = request.query_params.get('project')
-        snapshots = RiskSnapshot.objects.all()
+        snapshots = scope_projects(RiskSnapshot.objects.all(), request, 'project__')
 
         if project_id:
             snapshots = snapshots.filter(project_id=project_id)
@@ -1098,6 +1117,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
         month_str = request.data.get('month')  # expected format: "YYYY-MM"
         excel_file = request.FILES.get('file')
 
+        # PSP-only users always import PSP projects, Utility-only users never do; users
+        # with both choose via the "PSP projects only" option (omitted = every project).
+        access = portfolio_access(user)
+        psp_only = str(request.data.get('psp_only', '')).lower() in ('1', 'true', 'on')
+        if access == {'psp'}:
+            portfolio = 'psp'
+        elif 'psp' not in access:
+            portfolio = 'utility'
+        else:
+            portfolio = 'psp' if psp_only else None
+
         if not month_str:
             return Response({'detail': 'Month is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if not excel_file:
@@ -1125,7 +1155,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             from seed_risk_data import seed_data
             
             # Run the seed in snapshot mode for the specified date
-            stats = seed_data(tmp_path, force=True, as_snapshot_date=snapshot_date, user=request.user)
+            stats = seed_data(tmp_path, force=True, as_snapshot_date=snapshot_date, user=request.user, portfolio=portfolio)
             
             # Clean up
             if os.path.exists(tmp_path):
@@ -1134,7 +1164,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({
                 'status': 'success',
                 'message': f'Monthly snapshot for {month_str} imported successfully as of {snapshot_date}; '
-                           f'{stats["live_updated"]} live risks synced.',
+                           f'{stats["live_updated"]} live risks synced.'
+                           + (f' First snapshot for {len(stats["first_import_projects"])} project(s): also set as their live risk sheet.'
+                              if stats['first_import_projects'] else ''),
                 'details': stats
             })
         except Exception as e:
@@ -1142,53 +1174,41 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 os.unlink(tmp_path)
             return Response({'detail': f'Error importing excel data: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['post'], parser_classes=[MultiPartParser])
-    def import_psp(self, request, pk=None):
-        import os
-        import tempfile
-        from .psp_import import import_psp_register
 
-        # Same gate as import_snapshot: writes entries directly, bypassing the approval flow.
-        user = request.user
-        if not (user.is_superuser or (
-            hasattr(user, 'profile') and user.profile.role and
-            user.profile.role.module_permissions.get('system_approvals')
-        )):
-            return Response({'detail': 'Only system approvers can import a PSP register.'}, status=status.HTTP_403_FORBIDDEN)
+class PspApprovalFlowViewSet(viewsets.ModelViewSet):
+    """Settings for the PSP L1/L2 approval flows. Managed by system approvers; visible to
+    anyone with PSP access."""
+    queryset = PspApprovalFlow.objects.prefetch_related('stages__approvers', 'projects').all()
+    serializer_class = PspApprovalFlowSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
-        project = self.get_object()
-        if not project.is_psp:
-            return Response({'detail': 'Project is not flagged as PSP (Beta).'}, status=status.HTTP_400_BAD_REQUEST)
-        excel_file = request.FILES.get('file')
-        if not excel_file:
-            return Response({'detail': 'Excel file is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    def _can_manage(self):
+        user = self.request.user
+        if user.is_superuser:
+            return True
+        role = getattr(getattr(user, 'profile', None), 'role', None)
+        return bool(role and role.module_permissions.get('system_approvals'))
 
-        with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
-            for chunk in excel_file.chunks():
-                tmp.write(chunk)
-        try:
-            stats = import_psp_register(project, tmp.name, sheet_name=request.data.get('sheet') or None, user=user)
-        except Exception as e:
-            return Response({'detail': f'Error importing PSP register: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
-        finally:
-            os.unlink(tmp.name)
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if 'psp' not in portfolio_access(request.user):
+            raise PermissionDenied('PSP access is required.')
+        if request.method not in permissions.SAFE_METHODS and not self._can_manage():
+            raise PermissionDenied('Only system approvers can change approval flows.')
 
-        create_audit_log(
-            user, "IMPORT", "Project",
-            f"Imported PSP register sheet '{stats['sheet']}' into {project.code}: "
-            f"created {stats['created']}, updated {stats['updated']}, unrated {stats['unrated']}",
-            request,
-        )
-        return Response({
-            'status': 'success',
-            'message': f"Imported {stats['created'] + stats['updated']} risks into {project.code} "
-                       f"({stats['created']} new, {stats['updated']} updated, {stats['unrated']} unrated rows kept their rating or defaulted to L1/I1)."
-                       + (f" New categories added: {', '.join(stats['new_categories'])}." if stats['new_categories'] else '')
-                       + (f" {stats['unowned']} risks have no owner department and are hidden from department users"
-                          + (f" (unmatched: {', '.join(stats['unknown_owners'])})" if stats['unknown_owners'] else '')
-                          + '.' if stats['unowned'] else ''),
-            'details': stats,
-        })
+    def perform_create(self, serializer):
+        flow = serializer.save()
+        create_audit_log(self.request.user, "CREATE", "Settings", f"Created PSP approval flow: {flow.name}", self.request)
+
+    def perform_update(self, serializer):
+        flow = serializer.save()
+        create_audit_log(self.request.user, "UPDATE", "Settings", f"Updated PSP approval flow: {flow.name}", self.request)
+
+    def perform_destroy(self, instance):
+        name = instance.name
+        instance.delete()
+        create_audit_log(self.request.user, "DELETE", "Settings", f"Deleted PSP approval flow: {name}", self.request)
+
 
 class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     queryset = ProjectAttachment.objects.all()
@@ -1202,7 +1222,7 @@ class ProjectAttachmentViewSet(viewsets.ModelViewSet):
     # actual gap this closes is queryset scoping, not a module permission.
 
     def get_queryset(self):
-        qs = ProjectAttachment.objects.all()
+        qs = scope_projects(ProjectAttachment.objects.all(), self.request, 'project__')
         if self.request.user.is_superuser:
             return qs
         return qs.filter(project__assigned_users__user=self.request.user)
@@ -1407,7 +1427,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             # departments is the user profile departments
             depts = self.request.user.profile.departments.all()
             if depts.exists():
-                # Unowned risks (e.g. fresh PSP imports) stay visible to every department until assigned.
+                # Unowned risks stay visible to every department until assigned.
                 qs = qs.filter(
                     Q(owner__in=depts) | Q(cross_function_departments__in=depts)
                     | Q(owner__isnull=True, owner_role__isnull=True)
@@ -1422,6 +1442,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             leadership_project_ids = leadership_assigned_project_ids(self.request.user)
             if leadership_project_ids is not None:
                 qs = qs.filter(project_id__in=leadership_project_ids)
+
+        qs = scope_projects(qs, self.request, 'project__')
 
         # Optional filtering by project
         project_id = self.request.query_params.get('project', None)
@@ -1804,7 +1826,10 @@ class InAppNotificationViewSet(viewsets.ModelViewSet):
         if not breach_already_checked:
             notify_mitigation_breaches(self.request.user)
 
-        return InAppNotification.objects.select_related('project').filter(user=self.request.user)
+        mine = InAppNotification.objects.select_related('project').filter(user=self.request.user)
+        # Notifications tied to a project follow the portfolio switcher; general ones always show.
+        in_scope = scope_projects(mine, self.request, 'project__').values('pk')
+        return mine.filter(Q(project__isnull=True) | Q(pk__in=in_scope))
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):
@@ -1876,9 +1901,20 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         except Exception:
             has_system_approvals = False
 
-        if not self.request.user.is_superuser and not has_system_approvals:
-            qs = qs.filter(project__assigned_users__user=self.request.user)
-        return qs
+        user = self.request.user
+        if not user.is_superuser:
+            # PSP flow members see the requests of their flow's projects even when not
+            # assigned to them directly; system approvers keep their portfolio-wide view.
+            if not has_system_approvals:
+                qs = qs.filter(Q(project__assigned_users__user=user) | Q(project__psp_flow__stages__approvers=user)).distinct()
+            # A later-stage approver doesn't see a request until it has reached their stage.
+            hidden = Q()
+            for row in PspApprovalStage.objects.filter(approvers=user).values('flow').annotate(first=Min('order')):
+                if row['first'] > 1:
+                    hidden |= Q(project__psp_flow_id=row['flow'], current_level__lt=row['first'])
+            if hidden:
+                qs = qs.exclude(hidden)
+        return scope_projects(qs, self.request, 'project__')
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
@@ -1886,7 +1922,11 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         if change.status != 'PENDING':
             return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if change.request_type == 'CREATE' and not is_admin_or_approver(request.user):
+        route = psp_route(change)
+        if route and not can_act_on(request.user, change, route):
+            return Response({'error': f'This request is awaiting approval at "{stage_label(route, effective_level(route, change))}".'}, status=status.HTTP_403_FORBIDDEN)
+
+        if change.request_type == 'CREATE' and not route and not is_admin_or_approver(request.user):
             return Response(
                 {'error': 'New risk proposals require project or system approval.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -1898,6 +1938,21 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             payload.update(request.data.get('payload'))
             change.payload = payload
             change.save()
+
+        # PSP multi-stage flow: approving a non-final stage only passes the request on.
+        nxt = next_level(route, change) if route else None
+        if nxt:
+            done = stage_label(route, effective_level(route, change))
+            change.current_level = nxt
+            change.last_stage_approved_by = request.user
+            change.last_stage_approved_at = timezone.now()
+            change.save()
+            try:
+                notify_psp_level(change, nxt)
+            except Exception as e:
+                logger.error(f"Failed to notify next-stage approvers: {e}")
+            create_audit_log(request.user, "APPROVE", "Risk", f"Approved stage '{done}' of {change.request_type.lower()} request for {change.project.code}; awaiting '{stage_label(route, nxt)}'", request, change_request=change, comment=request.data.get('review_comment', ''))
+            return Response(self.get_serializer(change).data)
 
         cross_departments = payload.pop('cross_function_departments', None)
         previous_sub_risk_id = None
@@ -2077,7 +2132,10 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
         change = self.get_object()
         if change.status != 'PENDING':
             return Response({'status': 'Already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
-        
+        route = psp_route(change)
+        if route and not can_act_on(request.user, change, route):
+            return Response({'error': f'This request is awaiting approval at "{stage_label(route, effective_level(route, change))}".'}, status=status.HTTP_403_FORBIDDEN)
+
         reason = request.data.get('review_comment', '').strip()
         if not reason:
             return Response({'error': 'A rejection reason is required.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -2453,13 +2511,14 @@ class DashboardViewSet(viewsets.ViewSet):
                 pass
 
         # Pre-fetch all projects
-        projects_qs = Project.objects.all()
+        projects_qs = scope_projects(Project.objects.all(), request)
         if not user.is_superuser:
             projects_qs = projects_qs.filter(assigned_users__user=user)
         projects = list(projects_qs)
 
         # Pre-fetch all relevant risk entries in a single query (likelihood > 2)
         all_risks_qs = RiskEntry.objects.filter(likelihood__gt=2).select_related('project', 'sub_risk', 'sub_risk__category', 'owner')
+        all_risks_qs = scope_projects(all_risks_qs, request, 'project__')
         if not user.is_superuser:
             all_risks_qs = all_risks_qs.filter(project__assigned_users__user=user)
         all_entries = list(all_risks_qs)
@@ -2630,7 +2689,7 @@ class DashboardViewSet(viewsets.ViewSet):
             })
 
         # Department Historical Data
-        snapshots = RiskSnapshot.objects.all()
+        snapshots = scope_projects(RiskSnapshot.objects.all(), request, 'project__')
         if not user.is_superuser:
             snapshots = snapshots.filter(project__assigned_users__user=user)
 
@@ -2919,13 +2978,13 @@ class DashboardViewSet(viewsets.ViewSet):
         from django.contrib.auth.models import User
         active_users_count = User.objects.filter(is_active=True).count()
 
-        total_risks_qs = RiskEntry.objects.all()
+        total_risks_qs = scope_projects(RiskEntry.objects.all(), request, 'project__')
         if not user.is_superuser:
             total_risks_qs = total_risks_qs.filter(project__assigned_users__user=user)
         total_risks_count = total_risks_qs.count()
 
         # Heatmap calculation
-        all_db_risks = RiskEntry.objects.select_related('project', 'sub_risk')
+        all_db_risks = scope_projects(RiskEntry.objects.select_related('project', 'sub_risk'), request, 'project__')
         if not user.is_superuser:
             all_db_risks = all_db_risks.filter(project__assigned_users__user=user)
             

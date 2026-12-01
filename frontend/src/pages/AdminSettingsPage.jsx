@@ -4,17 +4,21 @@ import UserManagementPage from './UserManagementPage';
 import AdminDepartments from './admin/AdminDepartments';
 import AdminRoles from './admin/AdminRoles';
 import AdminEscalationSettings from './admin/AdminEscalationSettings';
-import { Users, Building2, Shield, Settings, UserPlus, Plus, AlertTriangle } from 'lucide-react';
+import AdminPspApprovalFlows from './admin/AdminPspApprovalFlows';
+import { usePortfolio } from '../contexts/PortfolioContext';
+import { Users, Building2, Shield, Settings, UserPlus, Plus, AlertTriangle, GitBranch } from 'lucide-react';
 import clsx from 'clsx';
 
 const AdminSettingsPage = () => {
     const [activeTab, setActiveTab] = useState('users');
+    const { hasPsp } = usePortfolio();
 
     const tabs = [
         { id: 'users', label: 'User management', icon: Users },
         { id: 'departments', label: 'Departments', icon: Building2 },
         { id: 'roles', label: 'Roles & permissions', icon: Shield },
         { id: 'escalation', label: 'Escalation mail settings', icon: AlertTriangle },
+        ...(hasPsp ? [{ id: 'psp_flow', label: 'PSP approval flow', icon: GitBranch }] : []),
     ];
 
     const renderContent = () => {
@@ -23,6 +27,7 @@ const AdminSettingsPage = () => {
             case 'departments': return <AdminDepartments />;
             case 'roles': return <AdminRoles />;
             case 'escalation': return <AdminEscalationSettings />;
+            case 'psp_flow': return <AdminPspApprovalFlows />;
             default: return null;
         }
     };

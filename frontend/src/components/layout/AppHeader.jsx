@@ -9,6 +9,7 @@ import { useUi } from '../../contexts/UiContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLiveRefresh } from '../../contexts/RealtimeContext';
 import ProfileSettingsModal from './ProfileSettingsModal';
+import PortfolioSwitcher from './PortfolioSwitcher';
 import clsx from 'clsx';
 import { ROUTES } from '../../constants/routes';
 import CompanyLogoLight from "../../utils/images/companylogo.svg";
@@ -213,7 +214,7 @@ const AppHeader = () => {
 
 
   return (
-    <header className="sticky top-0 z-20 h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
+    <header className="sticky top-0 z-[45] h-14 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95">
       <div className="flex h-full w-full items-center justify-between gap-4 px-5">
         <div className="flex h-full min-w-0 items-center">
           {/* Fixed width matches the sidebar's expanded width (w-52) minus this
@@ -235,6 +236,7 @@ const AppHeader = () => {
         </div>
 
         <div className="flex items-center gap-2" ref={panelRef}>
+          <PortfolioSwitcher />
           <div className="relative" ref={notifRef}>
             <Tooltip text="Notifications">
               <button

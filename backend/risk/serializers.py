@@ -3,7 +3,8 @@ from django.contrib.auth.models import User
 from .models import (
     Department, Role, UserProfile, Project,
     RiskCategory, SubRisk, RiskEntry, RiskSnapshot, AuditLog,
-    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation
+    ProjectAttachment, InAppNotification, RiskChangeRequest, EnterpriseRisk, EscalationSetting, RiskEscalation,
+    PspApprovalFlow, PspApprovalStage,
 )
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -136,6 +137,8 @@ class ProjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = '__all__'
+        # The approval flow is assigned from the flow's own settings page.
+        read_only_fields = ['psp_flow']
 
 class UserProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
@@ -144,6 +147,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
     # Department.head is a separate relationship from profile.departments
     # (membership) -- a head isn't necessarily a member -- so it needs its own field.
     departments_headed = serializers.SerializerMethodField()
+    portfolio_access = serializers.SerializerMethodField()
+
+    def get_portfolio_access(self, obj):
+        from .portfolio import portfolio_access
+        return sorted(portfolio_access(obj.user))
+
+    psp_stage_orders = serializers.SerializerMethodField()
+
+    def get_psp_stage_orders(self, obj):
+        return sorted(set(obj.user.psp_approval_stages.values_list('order', flat=True)))
 
     def get_departments_headed(self, obj):
         return list(Department.objects.filter(head=obj.user).values('id', 'name'))
@@ -461,6 +474,12 @@ class RiskChangeRequestSerializer(serializers.ModelSerializer):
     risk_entry_details = RiskEntrySerializer(source='risk_entry', read_only=True)
     requested_by_name = serializers.ReadOnlyField(source='requested_by.username')
     reviewed_by_name = serializers.ReadOnlyField(source='reviewed_by.username')
+    current_stage_label = serializers.SerializerMethodField()
+
+    def get_current_stage_label(self, obj):
+        from .portfolio import psp_route, effective_level, stage_label
+        route = psp_route(obj)
+        return stage_label(route, effective_level(route, obj)) if route else None
 
     class Meta:
         model = RiskChangeRequest
@@ -473,6 +492,7 @@ class RiskChangeRequestSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'status', 'requested_by', 'reviewed_by', 'reviewed_at',
             'project', 'risk_entry', 'request_type', 'old_payload', 'review_comment',
+            'current_level', 'last_stage_approved_by', 'last_stage_approved_at',
         ]
 
 class EnterpriseRiskSerializer(serializers.ModelSerializer):
@@ -481,3 +501,80 @@ class EnterpriseRiskSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ['risk_score']  # derived in EnterpriseRisk.save()
 
+
+class PspApprovalStageSerializer(serializers.ModelSerializer):
+    approvers = serializers.PrimaryKeyRelatedField(many=True, queryset=User.objects.filter(is_active=True))
+    approver_details = serializers.SerializerMethodField()
+
+    def get_approver_details(self, obj):
+        return [{'id': u.id, 'username': u.username,
+                 'full_name': f"{u.first_name} {u.last_name}".strip() or u.username}
+                for u in obj.approvers.all()]
+
+    class Meta:
+        model = PspApprovalStage
+        fields = ['id', 'order', 'label', 'sla_hours', 'tat_days', 'approvers', 'approver_details']
+        read_only_fields = ['order']
+
+
+class PspApprovalFlowSerializer(serializers.ModelSerializer):
+    """stages / project_ids are replaced wholesale on write; list order is the sequence order."""
+    stages = PspApprovalStageSerializer(many=True, required=False)
+    project_ids = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=Project.objects.filter(is_psp=True), required=False, source='projects')
+
+    class Meta:
+        model = PspApprovalFlow
+        fields = ['id', 'name', 'stages', 'project_ids']
+
+    def validate_stages(self, stages):
+        if not stages:
+            raise serializers.ValidationError('Add at least one approval stage.')
+        for n, stage in enumerate(stages, start=1):
+            if not stage['approvers']:
+                raise serializers.ValidationError(f'Stage {n} needs at least one approver.')
+            for user in stage['approvers']:
+                from .portfolio import is_risk_analyst
+                if is_risk_analyst(user):
+                    raise serializers.ValidationError(f"{user.username} is a Risk Analyst and can't be an approver.")
+                profile = getattr(user, 'profile', None)
+                if not (user.is_superuser or (profile and profile.psp_access)):
+                    raise serializers.ValidationError(f"{user.username} does not have PSP access.")
+        return stages
+
+    def validate_project_ids(self, projects):
+        flow_id = self.instance.id if self.instance else None
+        for project in projects:
+            if project.psp_flow_id and project.psp_flow_id != flow_id:
+                raise serializers.ValidationError(f"{project.code} already belongs to the flow '{project.psp_flow.name}'.")
+        return projects
+
+    def _save_related(self, flow, stages, projects):
+        from django.db import transaction
+        with transaction.atomic():
+            if stages is not None:
+                flow.stages.all().delete()
+                for order, data in enumerate(stages, start=1):
+                    stage = PspApprovalStage.objects.create(
+                        flow=flow, order=order, label=data.get('label', ''),
+                        sla_hours=data.get('sla_hours', 24), tat_days=data.get('tat_days', 1))
+                    stage.approvers.set(data['approvers'])
+            if projects is not None:
+                Project.objects.filter(psp_flow=flow).exclude(id__in=[p.id for p in projects]).update(psp_flow=None)
+                Project.objects.filter(id__in=[p.id for p in projects]).update(psp_flow=flow)
+
+    def create(self, validated_data):
+        stages = validated_data.pop('stages', None)
+        projects = validated_data.pop('projects', None)
+        flow = PspApprovalFlow.objects.create(**validated_data)
+        self._save_related(flow, stages, projects)
+        return flow
+
+    def update(self, instance, validated_data):
+        stages = validated_data.pop('stages', None)
+        projects = validated_data.pop('projects', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        self._save_related(instance, stages, projects)
+        return instance
