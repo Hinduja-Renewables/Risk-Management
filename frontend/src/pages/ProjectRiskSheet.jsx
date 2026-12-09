@@ -2196,7 +2196,6 @@ const ProjectRiskSheet = () => {
                             {renderRiskDetailBody(row)}
                         </SectionCard>
                         <div className="mt-auto sticky bottom-0 z-20 -mx-4 lg:-mx-8 px-4 lg:px-8 flex flex-wrap items-center justify-end gap-2.5 border-t border-enterprise-line dark:border-slate-800 bg-white dark:bg-slate-900 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-                            {canEditApprovals() && (
                                 <button
                                     type="button"
                                     onClick={() => { navigate(`/projects/${id}/risks`); handleEscalateRisk(risk.id); }}
@@ -2204,7 +2203,6 @@ const ProjectRiskSheet = () => {
                                 >
                                     <AlertTriangle size={16} /> Escalate
                                 </button>
-                            )}
                             {canAcknowledge(risk) && (
                                 <button
                                     type="button"
@@ -2254,7 +2252,6 @@ const ProjectRiskSheet = () => {
                     hideCloseButton
                     footer={
                         <>
-                            {canEditApprovals() && (
                                 <button
                                     type="button"
                                     onClick={() => { const riskId = detailRisk.risk.id; setDetailRisk(null); handleEscalateRisk(riskId); }}
@@ -2262,7 +2259,6 @@ const ProjectRiskSheet = () => {
                                 >
                                     <AlertTriangle size={16} /> Escalate
                                 </button>
-                            )}
                             {canAcknowledge(detailRisk.risk) && (
                                 <button
                                     type="button"
