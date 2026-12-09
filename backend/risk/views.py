@@ -1281,6 +1281,13 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     module_name = 'risks'
     filterset_fields = ['project', 'sub_risk__category']
 
+    def get_permissions(self):
+        # Any signed-in user may escalate a risk they can see (get_queryset still
+        # scopes which risks that is), even with a view-only risks role.
+        if getattr(self, 'action', None) in ('escalate', 'escalate_preview'):
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
     # Category, sub-risk and description are taxonomy: the risk sheet renders them
     # read-only when editing and tells the user they can only be changed from
     # Master Data. Enforce that here instead of trusting the form to honour it --
@@ -1342,12 +1349,6 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         """Who a manual escalation would email by default, so the UI can show
         (and let an admin edit) the recipient list before actually sending."""
         risk = self.get_object()
-        if not is_admin_or_approver(request.user):
-            return Response(
-                {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
         dept_head = risk.owner.head if risk.owner else None
         extra_recipients, cc_recipients = resolve_escalation_extra_recipients(risk.project)
         to_users = ([dept_head] if dept_head else []) + list(extra_recipients)
@@ -1362,12 +1363,6 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
     def escalate(self, request, pk=None):
         risk = self.get_object()
         user = request.user
-
-        if not is_admin_or_approver(user):
-            return Response(
-                {'detail': 'Only users with project or system approval permissions can escalate a risk.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
 
         # An admin previewing/editing the recipient list sends explicit id lists;
         # otherwise fall back to the department head + configured escalation rules.
