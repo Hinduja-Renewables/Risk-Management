@@ -25,6 +25,10 @@ class HasModuleAccess(permissions.BasePermission):
             profile = request.user.profile
             role = profile.role
             
+            # PSP approval-flow members can always reach the approvals endpoints.
+            if module_name == 'risk_approvals' and request.user.psp_approval_stages.exists():
+                return True
+
             # If no role is assigned, allow viewing (SAFE_METHODS) but deny editing
             if not role:
                 return request.method in permissions.SAFE_METHODS

@@ -446,7 +446,7 @@ const ProjectRiskSheet = () => {
     // Desktop-only: view opens as a modal over the matrix instead of navigating
     // to the mobile subpage route.
     const [detailRisk, setDetailRisk] = useState(null);
-    const { canView, canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, user } = useAuth();
+    const { canView, canEditColumn, canEdit, canViewApprovals, canEditApprovals, canSystemApprove, canProjectApprove, getRiskAccess, getUserDepartmentId, getUserDepartmentIds, isPspApprover, user } = useAuth();
     const { pushToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [project, setProject] = useState(null);
@@ -498,7 +498,7 @@ const ProjectRiskSheet = () => {
     const [bulkApproving, setBulkApproving] = useState(false);
 
     const [approvalForm, setApprovalForm] = useState({ likelihood: 1, impact: 1, weightage: '1' });
-    const canSeeSystemApprovals = canSystemApprove() || user?.user?.is_superuser;
+    const canSeeSystemApprovals = canSystemApprove() || user?.user?.is_superuser || isPspApprover();
 
     useEffect(() => {
         if (selectedApproval) {
@@ -1688,6 +1688,11 @@ const ProjectRiskSheet = () => {
                                                 <span className="inline-flex items-center rounded bg-amber-100 px-1.5 py-1 text-[10px] leading-none font-black text-amber-700 shrink-0">
                                                     {approval.requested_by_name}
                                                 </span>
+                                                {approval.project_details?.psp_flow && (
+                                                    <span className="inline-flex items-center rounded bg-violet-100 px-1.5 py-1 text-[10px] leading-none font-black text-violet-700 shrink-0">
+                                                        Awaiting {approval.current_stage_label}
+                                                    </span>
+                                                )}
                                                 <span className="inline-flex items-center text-[9px] leading-none font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/30 px-1.5 py-1 rounded shrink-0">
                                                     Click to view details
                                                 </span>

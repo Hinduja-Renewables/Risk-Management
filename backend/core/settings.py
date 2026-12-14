@@ -242,6 +242,8 @@ EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+# Emails are sent inside the request; without this a stalled SMTP server hangs the save forever.
+EMAIL_TIMEOUT = 10  # seconds, per SMTP operation
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='')
 CONTROL_GROUP_EMAIL = config('CONTROL_GROUP_EMAIL', default='')
 

@@ -75,7 +75,7 @@ const UserManagementPage = () => {
     const [editingUser, setEditingUser] = useState(null);
     const [formData, setFormData] = useState({
         username: '', email: '', first_name: '', last_name: '',
-        role: '', departments: [], assigned_projects: []
+        role: '', departments: [], assigned_projects: [], utility_access: true, psp_access: false
     });
     const [assignStageFilter, setAssignStageFilter] = useState('');
     const [assignTakenTypeFilter, setAssignTakenTypeFilter] = useState('');
@@ -94,7 +94,16 @@ const UserManagementPage = () => {
         profile,
     }));
 
+    // Only projects of the portfolios this user is being granted can be assigned.
+    const matchesAccess = (proj, access) => (proj.is_psp ? access.psp_access : access.utility_access);
+    const withAccess = (patch) => {
+        const next = { ...formData, ...patch };
+        const allowed = new Set(projects.filter(p => matchesAccess(p, next)).map(p => p.id));
+        setFormData({ ...next, assigned_projects: next.assigned_projects.filter(id => allowed.has(id)) });
+    };
+
     const filteredAssignProjects = projects.filter(proj =>
+        matchesAccess(proj, formData) &&
         (assignStageFilter === '' || proj.stage === assignStageFilter) &&
         (assignTakenTypeFilter === '' || proj.taken_type === assignTakenTypeFilter)
     );
@@ -104,7 +113,7 @@ const UserManagementPage = () => {
 
         const openModal = () => {
             setEditingUser(null);
-            setFormData({ username: '', email: '', first_name: '', last_name: '', role: '', departments: [], assigned_projects: [] });
+            setFormData({ username: '', email: '', first_name: '', last_name: '', role: '', departments: [], assigned_projects: [], utility_access: true, psp_access: false });
             setIsModalOpen(true);
         };
         
@@ -120,7 +129,7 @@ const UserManagementPage = () => {
                 axios.get('/api/profiles/'),
                 axios.get('/api/roles/'),
                 axios.get('/api/departments/'),
-                axios.get('/api/projects/')
+                axios.get('/api/projects/', { headers: { 'X-Portfolio': 'utility,psp' } })
             ]);
             setUsers(uRes.data);
             setRoles(rRes.data);
@@ -143,6 +152,10 @@ const UserManagementPage = () => {
         }
         if (!submissionData.role) {
             pushToast({ type: 'error', title: 'Role required', message: 'Please assign a security role.' });
+            return;
+        }
+        if (!submissionData.utility_access && !submissionData.psp_access) {
+            pushToast({ type: 'error', title: 'Access required', message: 'Grant Utility access, PSP access, or both.' });
             return;
         }
         if (!submissionData.assigned_projects || submissionData.assigned_projects.length === 0) {
@@ -198,6 +211,8 @@ const UserManagementPage = () => {
             role: profile.role || '',
             departments: profile.departments || [],
             assigned_projects: profile.assigned_projects || [],
+            utility_access: profile.utility_access !== false,
+            psp_access: !!profile.psp_access,
         });
         setIsModalOpen(true);
     };
@@ -444,6 +459,30 @@ const UserManagementPage = () => {
                                         }
                                     />
                                 </div>
+                                <label className="flex items-start gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        className="h-4 w-4 mt-0.5 rounded border-slate-300"
+                                        checked={formData.utility_access}
+                                        onChange={e => withAccess({ utility_access: e.target.checked })}
+                                    />
+                                    <span>
+                                        Grant Utility access
+                                        <span className="block text-[11px] font-normal text-slate-400">Allows this user to open solar, wind and hybrid projects</span>
+                                    </span>
+                                </label>
+                                <label className="flex items-start gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        className="h-4 w-4 mt-0.5 rounded border-slate-300"
+                                        checked={formData.psp_access}
+                                        onChange={e => withAccess({ psp_access: e.target.checked })}
+                                    />
+                                    <span>
+                                        Grant PSP access
+                                        <span className="block text-[11px] font-normal text-slate-400">Allows this user to open and work in the PSP section</span>
+                                    </span>
+                                </label>
                             </div>
                             <div className="flex justify-end gap-2.5 pt-2">
                                 <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">Cancel</button>

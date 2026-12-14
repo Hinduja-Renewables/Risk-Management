@@ -101,8 +101,11 @@ const AuthProvider = ({ children }) => {
         return perm === 'view' || perm === 'edit';
     };
 
-    const canViewApprovals = () => canSystemApprove() || canProjectApprove();
-    const canEditApprovals = () => canSystemApprove() || canProjectApprove();
+    // Member of a PSP L1/L2 approval flow (see Settings > PSP approval flow).
+    const isPspApprover = () => (user?.psp_stage_orders || []).length > 0;
+
+    const canViewApprovals = () => canSystemApprove() || canProjectApprove() || isPspApprover();
+    const canEditApprovals = () => canSystemApprove() || canProjectApprove() || isPspApprover();
 
     const canEditColumn = (columnName) => {
         if (user?.user?.is_superuser) return true;
@@ -143,6 +146,7 @@ const AuthProvider = ({ children }) => {
         canEdit,
         canSystemApprove,
         canProjectApprove,
+        isPspApprover,
         canViewApprovals,
         canEditApprovals,
         canEditColumn,
