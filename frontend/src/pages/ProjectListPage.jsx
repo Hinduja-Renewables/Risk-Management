@@ -290,7 +290,7 @@ const ProjectListPage = () => {
                                         onChange={e => setFormData({...formData, is_psp: e.target.checked})}
                                     />
                                     PSP project
-                                    <span className="text-[11px] font-normal text-slate-400">Tracked in the PSP portfolio instead of Utility</span>
+                                    <span className="text-[11px] font-normal text-slate-400">Tracked in the PSP portfolio instead of RE</span>
                                 </label>
                             )}
                             <div className="grid grid-cols-2 gap-4">
@@ -541,7 +541,7 @@ const ProjectListPage = () => {
                                     className="rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 px-2 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                                 >
                                     <option value="All">All Types</option>
-                                    <option value="Utility">Utility</option>
+                                    <option value="Utility">RE</option>
                                     <option value="C&I">C&I</option>
                                 </select>
                                 <select
@@ -653,7 +653,7 @@ const ProjectListPage = () => {
                                         className="flex-1 min-w-0 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 px-2 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                                     >
                                         <option value="All">All Types</option>
-                                        <option value="Utility">Utility</option>
+                                        <option value="Utility">RE</option>
                                         <option value="C&I">C&I</option>
                                     </select>
                                     <select
@@ -921,7 +921,7 @@ const ProjectListPage = () => {
                                         label: 'Taken type',
                                         filterType: 'select',
                                         filterOptions: ['Utility', 'C&I'],
-                                        render: (val) => val || '-',
+                                        render: (val) => val === 'Utility' ? 'RE' : (val || '-'),
                                     },
                                     {
                                         key: 'installation_type',
