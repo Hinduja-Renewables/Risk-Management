@@ -44,7 +44,7 @@ from .serializers import (
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer,
     PspApprovalFlowSerializer,
 )
-from .portfolio import portfolio_access, scope_projects, psp_route, can_act_on, effective_level, next_level, stage_label, not_yet_at_my_stage
+from .portfolio import portfolio_access, scope_projects, psp_route, can_act_on, is_risk_analyst, effective_level, next_level, stage_label, not_yet_at_my_stage
 from .email_utils import notify_psp_level
 from .realtime import broadcast
 from .permissions import (
@@ -1434,11 +1434,14 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         if access_level in ('department', 'department_view'):
             # departments is the user profile departments
             depts = self.request.user.profile.departments.all()
-            if depts.exists():
+            # Risk Analysts see every PSP risk regardless of department.
+            analyst = is_risk_analyst(self.request.user)
+            psp_all = Q(project__is_psp=True) if analyst else Q()
+            if depts.exists() or analyst:
                 # Unowned risks stay visible to every department until assigned.
                 qs = qs.filter(
                     Q(owner__in=depts) | Q(cross_function_departments__in=depts)
-                    | Q(owner__isnull=True, owner_role__isnull=True)
+                    | Q(owner__isnull=True, owner_role__isnull=True) | psp_all
                 ).distinct()
             else:
                 return qs.none()
@@ -1497,7 +1500,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             if access_level == 'all_edit_own':
                 owner = serializer.validated_data.get('owner')
                 owner_id = owner.id if owner else None
-                if not (owner_id and self.request.user.profile.departments.filter(id=owner_id).exists()):
+                analyst_psp = is_risk_analyst(self.request.user) and serializer.validated_data['project'].is_psp
+                if not (analyst_psp or (owner_id and self.request.user.profile.departments.filter(id=owner_id).exists())):
                     raise PermissionDenied("You can only propose new risks for your own department.")
             payload = dict(serializer.validated_data)
             payload['project'] = payload['project'].id
@@ -1649,7 +1653,8 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
 
             # Unowned risks are open to any department's proposals (still via change request).
             unowned = not risk.owner_id and not risk.owner_role_id
-            if not (unowned or (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists())):
+            analyst_psp = is_risk_analyst(self.request.user) and risk.project.is_psp  # analysts edit any PSP risk
+            if not (unowned or analyst_psp or (risk.owner_id and self.request.user.profile.departments.filter(id=risk.owner_id).exists())):
                 raise PermissionDenied("You can only edit risks owned by your own department. Cross-functional risks are view-only.")
 
             # Find an existing PENDING UPDATE request for this risk entry
