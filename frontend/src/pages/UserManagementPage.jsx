@@ -155,7 +155,7 @@ const UserManagementPage = () => {
             return;
         }
         if (!submissionData.utility_access && !submissionData.psp_access) {
-            pushToast({ type: 'error', title: 'Access required', message: 'Grant Utility access, PSP access, or both.' });
+            pushToast({ type: 'error', title: 'Access required', message: 'Grant RE access, PSP access, or both.' });
             return;
         }
         if (!submissionData.assigned_projects || submissionData.assigned_projects.length === 0) {
@@ -451,8 +451,8 @@ const UserManagementPage = () => {
                                                     value={assignTakenTypeFilter}
                                                     onChange={e => setAssignTakenTypeFilter(e.target.value)}
                                                 >
-                                                    <option value="">Utility & C&I</option>
-                                                    <option value="Utility">Utility</option>
+                                                    <option value="">RE & C&I</option>
+                                                    <option value="Utility">RE</option>
                                                     <option value="C&I">C&I</option>
                                                 </select>
                                             </div>
@@ -467,7 +467,7 @@ const UserManagementPage = () => {
                                         onChange={e => withAccess({ utility_access: e.target.checked })}
                                     />
                                     <span>
-                                        Grant Utility access
+                                        Grant RE access
                                         <span className="block text-[11px] font-normal text-slate-400">Allows this user to open solar, wind and hybrid projects</span>
                                     </span>
                                 </label>

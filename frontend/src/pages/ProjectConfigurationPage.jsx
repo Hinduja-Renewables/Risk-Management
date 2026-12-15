@@ -512,7 +512,7 @@ const ProjectConfigurationPage = () => {
                                                 placeholder="e.g. Solar PV"
                                             />
                                         </div>
-                                        {/* Taken / installation type only apply to Utility (solar, wind, hybrid) projects. */}
+                                        {/* Taken / installation type only apply to RE (solar, wind, hybrid) projects. */}
                                         {!formData.is_psp && (<>
                                         <div>
                                             <label className="field-label">Taken type</label>
@@ -522,7 +522,7 @@ const ProjectConfigurationPage = () => {
                                                 onChange={e => setFormData({...formData, taken_type: e.target.value})}
                                             >
                                                 <option value="">Select taken type</option>
-                                                <option value="Utility">Utility</option>
+                                                <option value="Utility">RE</option>
                                                 <option value="C&I">C&I</option>
                                             </select>
                                         </div>
@@ -548,7 +548,7 @@ const ProjectConfigurationPage = () => {
                                                     onChange={e => setFormData({...formData, is_psp: e.target.checked, ...(e.target.checked ? { taken_type: '', installation_type: '' } : {})})}
                                                 />
                                                 PSP project
-                                                <span className="text-[11px] font-normal text-slate-400">Tracked in the PSP portfolio instead of Utility</span>
+                                                <span className="text-[11px] font-normal text-slate-400">Tracked in the PSP portfolio instead of RE</span>
                                             </label>
                                         )}
                                     </div>

@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { usePortfolio } from '../../contexts/PortfolioContext';
 
 const OPTIONS = [
-  { id: 'utility', label: 'Utility', hint: 'Solar, wind & hybrid' },
+  { id: 'utility', label: 'RE', hint: 'Solar, wind & hybrid' },
   { id: 'psp', label: 'PSP', hint: 'PSP projects only' },
 ];
 
@@ -23,7 +23,7 @@ const PortfolioSwitcher = () => {
 
   if (!hasBoth) return null;
 
-  const label = selected.length === 2 ? 'Utility + PSP' : selected[0] === 'psp' ? 'PSP' : 'Utility';
+  const label = selected.length === 2 ? 'RE + PSP' : selected[0] === 'psp' ? 'PSP' : 'RE';
 
   return (
     <div className="relative" ref={ref}>
