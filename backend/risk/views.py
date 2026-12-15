@@ -44,7 +44,7 @@ from .serializers import (
     RiskChangeRequestSerializer, EnterpriseRiskSerializer, EscalationSettingSerializer,
     PspApprovalFlowSerializer,
 )
-from .portfolio import portfolio_access, scope_projects, psp_route, can_act_on, effective_level, next_level, stage_label
+from .portfolio import portfolio_access, scope_projects, psp_route, can_act_on, effective_level, next_level, stage_label, not_yet_at_my_stage
 from .email_utils import notify_psp_level
 from .realtime import broadcast
 from .permissions import (
@@ -829,6 +829,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status='PENDING'
             )
         )
+        hidden = Q() if user.is_superuser else not_yet_at_my_stage(user)
+        if hidden:
+            pending_exists = Exists(RiskChangeRequest.objects.filter(project=OuterRef('pk'), status='PENDING').exclude(hidden))
         # Leadership's "Assigned projects" field can't itself signal "no subset" --
         # the user admin form requires picking at least one project for every
         # account, Leadership included. Departmental association has no such
@@ -1398,6 +1401,12 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
         )
         return Response({'status': 'escalation email sent'})
 
+    def _visible_pending(self):
+        qs = RiskChangeRequest.objects.filter(status='PENDING')
+        user = self.request.user
+        hidden = Q() if user.is_superuser else not_yet_at_my_stage(user)
+        return qs.exclude(hidden) if hidden else qs
+
     def get_queryset(self):
         # Subquery: latest snapshot justification & mitigation per (project, sub_risk)
         latest_snapshot_qs = RiskSnapshot.objects.filter(
@@ -1411,7 +1420,7 @@ class RiskEntryViewSet(viewsets.ModelViewSet):
             'cross_function_departments',
             Prefetch(
                 'change_requests',
-                queryset=RiskChangeRequest.objects.filter(status='PENDING'),
+                queryset=self._visible_pending(),
                 to_attr='_pending_changes'
             )
         ).annotate(
@@ -1907,10 +1916,7 @@ class RiskChangeRequestViewSet(viewsets.ModelViewSet):
             if not has_system_approvals:
                 qs = qs.filter(Q(project__assigned_users__user=user) | Q(project__psp_flow__stages__approvers=user)).distinct()
             # A later-stage approver doesn't see a request until it has reached their stage.
-            hidden = Q()
-            for row in PspApprovalStage.objects.filter(approvers=user).values('flow').annotate(first=Min('order')):
-                if row['first'] > 1:
-                    hidden |= Q(project__psp_flow_id=row['flow'], current_level__lt=row['first'])
+            hidden = not_yet_at_my_stage(user)
             if hidden:
                 qs = qs.exclude(hidden)
         return scope_projects(qs, self.request, 'project__')
