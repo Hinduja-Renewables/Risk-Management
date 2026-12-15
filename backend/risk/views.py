@@ -692,6 +692,7 @@ class DepartmentViewSet(viewsets.ModelViewSet):
             RiskEntry.objects.filter(owner__in=headed_depts, likelihood__gt=2)
             .select_related('project', 'owner')
         )
+        entries = scope_projects(entries, request, 'project__')
         buckets = {}
         for e in entries:
             key = (e.owner_id, e.project_id)
