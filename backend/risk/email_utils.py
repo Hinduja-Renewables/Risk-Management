@@ -523,6 +523,9 @@ def notify_rejection(change_request):
 # 5. Daily Digest (called by management command at 6:00 PM IST Mon-Fri)
 # ---------------------------------------------------------------------------
 
+from .portfolio import not_yet_at_my_stage
+
+
 def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily'):
     """
     Build and send the detailed tabular digest email for a specific user.
@@ -587,6 +590,9 @@ def send_daily_digest_for_user(user, role_type, since=None, digest_kind='daily')
             rejected = recently_rejected
         # An approver's own submissions/edits aren't news to them.
         pending = pending.exclude(requested_by=user)
+        _hidden = not_yet_at_my_stage(user)
+        if _hidden:
+            pending = pending.exclude(_hidden)
         approved = approved.exclude(requested_by=user)
         rejected = rejected.exclude(requested_by=user)
         direct_activity_qs = direct_activity_qs.exclude(user=user)

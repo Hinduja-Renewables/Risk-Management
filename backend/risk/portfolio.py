@@ -1,5 +1,6 @@
 """Utility / PSP portfolio scoping and the PSP multi-level (L1/L2) approval routing."""
 from django.contrib.auth.models import User
+from django.db.models import Min, Q
 
 
 # ---------------------------------------------------------------------------
@@ -97,3 +98,14 @@ def is_risk_analyst(user):
 
 def is_flow_member(user):
     return user.is_authenticated and user.psp_approval_stages.exists()
+
+
+def not_yet_at_my_stage(user):
+    """Q matching requests that haven't reached this user's first approval stage in a
+    flow, so a later-stage approver doesn't see (or get digests of) them until passed on."""
+    from .models import PspApprovalStage
+    hidden = Q()
+    for row in PspApprovalStage.objects.filter(approvers=user).values('flow').annotate(first=Min('order')):
+        if row['first'] > 1:
+            hidden |= Q(project__psp_flow_id=row['flow'], current_level__lt=row['first'])
+    return hidden
